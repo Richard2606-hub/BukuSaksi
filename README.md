@@ -1,36 +1,93 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Buku Saksi
 
-## Getting Started
+**Hutang dicatat, pelanggan jadi saksi.** (Debts written down, customers as witnesses.)
 
-First, run the development server:
+Buku Saksi is a bill and credit book for kedai runcit, warung and self-employed sellers.
+Snap a handwritten order for a clean bill, import the old 555 book from photos, and let the
+customer confirm every debt over WhatsApp. Confirmed entries are sealed into a hash-chained
+history that neither side can quietly change — verified in the customer's own browser.
+
+Built for the **ILMUcode: Jom Bina Hackathon 2026** (YTL AI Labs), single ILMUcode track.
+
+## Who it's for
+
+Small Malaysian sellers who give credit to regulars — and their customers, who deserve a
+record they agreed to. Customers never install anything or sign up: their WhatsApp link is
+their key.
+
+## The core loop
+
+1. **Record** — owner snaps an order (Bil Kilat) or types one line ("Ali 2 roti 1 milo 8.50").
+   ILMU reads it; code computes the total.
+2. **Confirm** — WhatsApp opens with a confirm link. The customer taps **Ya, betul** or **Tak betul**.
+3. **Seal** — the result is appended to the customer's hash chain with a receipt code.
+4. **Check** — **Semak** recomputes every hash in the browser with Web Crypto.
+
+## ILMU models used
+
+| Job | Model |
+|---|---|
+| Read 555 pages and handwritten orders | `ilmu-vision-v1.3` |
+| Parse one-line entries into JSON | `ilmu-mini-v3.3` |
+| Draft reminders (BM / English / Manglish) | `ilmu-v3.1` |
+
+All money math, totals, balances and hashes are computed in plain code — never by a model.
+The owner reviews every AI output before it is saved.
+
+## Integrity limits (what we claim)
+
+- An edited or deleted entry is detected: the chain breaks and receipt codes stop matching.
+- Confirmation requires the customer's one-time link.
+- `Dah bayar` records the owner's own bank check — it is **not** a bank confirmation.
+  A payment screenshot is never treated as proof.
+- A confirmation proves someone with the message tapped, not who they are.
+- This is a shared record, not a legal document. Not blockchain: no tokens, no wallets.
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
+npm test           # unit + tamper tests (vitest)
+npm run build      # production build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+No keys are needed to try it: without `ILMU_API_KEY`, line parsing and reminders fall back
+to a local parser/draft, and photo reading returns a clear message.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment (.env.local)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+ILMU_API_KEY=          # https://console.ilmu.ai — enables vision, parsing, reminders
+ILMU_BASE_URL=https://api.ilmu.ai/v1
+SHOP_NAME=Kedai Demo
 
-## Learn More
+# Optional: Supabase (Postgres, Singapore region). Without these, a local file store
+# (data/db.json) is used and entries are still append-only (no update/delete path exists).
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Layout
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+app/
+  (owner)     home, snap-bill, customers, add-debt, import, reminders, ukur, about
+  c/[token]/  customer page: balance, history, Ya betul / Tak betul, Semak
+  api/        ocr, parse, entries, confirm, reminder, ukur
+lib/
+  chain.ts    canonical JSON + SHA-256, shared by server and browser
+  totals.ts   money in sen, never floats
+  schemas.ts  zod schemas for every model output
+  pengawal.ts guardrails: schema checks, tone check, privacy scrubbing
+  wa.ts       wa.me message builder
+  ilmu.ts     ILMU client (OpenAI SDK, baseURL api.ilmu.ai/v1)
+supabase/migrations/  tables + trigger blocking UPDATE/DELETE on entries
+tests/unit/           chain, totals, guardrails — incl. tamper tests
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Privacy
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Only nicknames, phone numbers, amounts, items and page photos, with consent.
+No IC numbers, no bank details, no credit scoring. Demos use a made-up shop.
+Keys live only in environment variables, never in the repo.

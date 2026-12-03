@@ -1,0 +1,141 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+
+interface Parsed {
+  customer: string;
+  items: { name: string; qty: number; price_sen: number }[];
+}
+
+function rm(sen: number): string {
+  return (sen / 100).toFixed(2);
+}
+
+export default function AddDebtPage() {
+  const [line, setLine] = useState("");
+  const [parsed, setParsed] = useState<Parsed | null>(null);
+  const [source, setSource] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ wa_link: string; confirm_url: string; code: string; amount: number } | null>(null);
+
+  async function parse() {
+    setBusy(true); setError(""); setParsed(null); setDone(null);
+    try {
+      const res = await fetch("/api/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ line, mode: "debt" }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "gagal");
+      setParsed(json);
+      setSource(json.source ?? "");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Ralat");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    if (!parsed) return;
+    setBusy(true);
+    const total = parsed.items.reduce((t, i) => t + i.qty * i.price_sen, 0);
+    const res = await fetch("/api/entries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "debt.create", customer_nickname: parsed.customer, items: parsed.items, total_sen: total }),
+    });
+    const json = await res.json();
+    setBusy(false);
+    if (res.ok) {
+      setDone({ wa_link: json.wa_link, confirm_url: json.confirm_url, code: json.code, amount: total });
+      setParsed(null); setLine("");
+    } else {
+      setError(json.error ?? "gagal simpan");
+    }
+  }
+
+  function editItem(idx: number, field: "name" | "qty" | "price_sen", value: string) {
+    if (!parsed) return;
+    const items = [...parsed.items];
+    if (field === "name") items[idx].name = value;
+    if (field === "qty") items[idx].qty = Math.max(1, parseInt(value, 10) || 1);
+    if (field === "price_sen") items[idx].price_sen = Math.max(0, Math.round(parseFloat(value) * 100) || 0);
+    setParsed({ ...parsed, items });
+  }
+
+  const total = parsed?.items.reduce((t, i) => t + i.qty * i.price_sen, 0) ?? 0;
+
+  return (
+    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md mx-auto">
+      <div className="flex items-center gap-2 mb-4">
+        <Link href="/" className="text-blue-600">← Utama</Link>
+        <h1 className="text-xl font-bold">Catat Cepat</h1>
+      </div>
+
+      <label className="text-sm text-slate-600">Tulis satu baris, macam buku 555:</label>
+      <textarea
+        value={line}
+        onChange={(e) => setLine(e.target.value)}
+        rows={2}
+        placeholder="cth: Ali 2 roti 1 milo 8.50"
+        className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-lg"
+      />
+      <button
+        onClick={parse}
+        disabled={!line.trim() || busy}
+        className="mt-3 w-full rounded-xl bg-blue-600 text-white py-3 font-semibold disabled:opacity-40"
+      >
+        {busy ? "…" : "Baca baris"}
+      </button>
+
+      {error && <p className="mt-3 text-red-600 text-sm">{error}</p>}
+
+      {parsed && (
+        <div className="mt-6 rounded-xl bg-white border p-4">
+          <div className="flex justify-between items-center mb-2">
+            <span className="text-sm text-slate-500">Semak dulu:</span>
+            {source === "local" && <span className="text-xs bg-slate-100 rounded px-1.5 py-0.5">disunting secara tempatan</span>}
+            {source === "ilmu" && <span className="text-xs bg-blue-50 text-blue-700 rounded px-1.5 py-0.5">dibaca oleh ILMU</span>}
+          </div>
+          <input
+            value={parsed.customer}
+            onChange={(e) => setParsed({ ...parsed, customer: e.target.value })}
+            className="w-full rounded-lg border border-slate-300 p-2 font-semibold"
+            placeholder="Nama pelanggan"
+          />
+          <ul className="mt-3 space-y-2">
+            {parsed.items.map((item, idx) => (
+              <li key={idx} className="grid grid-cols-[2fr_3rem_4.5rem] gap-2">
+                <input value={item.name} onChange={(e) => editItem(idx, "name", e.target.value)} className="rounded border border-slate-300 p-2 text-sm" />
+                <input type="number" min={1} value={item.qty} onChange={(e) => editItem(idx, "qty", e.target.value)} className="rounded border border-slate-300 p-2 text-sm" />
+                <input type="number" step="0.01" min={0} value={rm(item.price_sen)} onChange={(e) => editItem(idx, "price_sen", e.target.value)} className="rounded border border-slate-300 p-2 text-sm" />
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex justify-between font-bold">
+            <span>Jumlah (dikira oleh kod)</span>
+            <span>RM{rm(total)}</span>
+          </div>
+          <button onClick={save} disabled={busy} className="mt-4 w-full rounded-xl bg-blue-600 text-white py-3 font-semibold">
+            Simpan &amp; hantar untuk sah
+          </button>
+        </div>
+      )}
+
+      {done && (
+        <div className="mt-6 rounded-xl bg-emerald-50 border border-emerald-300 p-4">
+          <p className="font-semibold text-emerald-800">Hutang dicatat ✅</p>
+          <p className="text-sm text-emerald-700 mt-1">Jumlah: RM{rm(done.amount)} · Kod resit: <span className="font-mono font-bold">{done.code}</span></p>
+          <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl bg-green-600 text-white py-3 font-semibold">
+            💬 Hantar di WhatsApp
+          </a>
+          <p className="text-xs text-slate-500 mt-2 break-all">Pautkan sah: {done.confirm_url}</p>
+        </div>
+      )}
+    </main>
+  );
+}

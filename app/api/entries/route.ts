@@ -1,0 +1,283 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  getShop, getCustomer, findCustomerByNickname, createCustomer,
+  appendEntry, createBill, markBillPaid, entriesForCustomer,
+  issueConfirmToken, getEntry, getBill, latestLinkForCustomer, logUsage,
+  listCustomers,
+} from "@/lib/store";
+import { receiptCode, balanceSen } from "@/lib/chain";
+import { billTotalSen, senToDisplay } from "@/lib/totals";
+import { billMessage, confirmMessage, receiptMessage, waLink } from "@/lib/wa";
+
+
+interface ItemInput {
+  name: string;
+  qty: number;
+  price_sen: number;
+}
+
+// entries API: the owner appends debts, payments, corrections; marks bills paid.
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => null);
+  const action: string = body?.action ?? "";
+  const shop = await getShop();
+
+  switch (action) {
+    case "customer.create": {
+      const nickname = String(body.nickname ?? "").trim();
+      const phone = String(body.phone ?? "").trim();
+      if (!nickname || !phone) {
+        return NextResponse.json({ error: "nickname and phone required" }, { status: 400 });
+      }
+      const existing = findCustomerByNickname(shop.id, nickname);
+      if (existing) return NextResponse.json({ customer: existing, existing: true });
+      const customer = createCustomer(shop.id, nickname, phone);
+      return NextResponse.json({ customer });
+    }
+
+    case "debt.create": {
+      // Typed-fields path (M2) or a parsed one-liner. Total recomputed in code.
+      const items: ItemInput[] = (body.items ?? []).map((i: ItemInput) => ({
+        name: String(i.name),
+        qty: Math.max(1, Math.round(Number(i.qty) || 1)),
+        price_sen: Math.max(0, Math.round(Number(i.price_sen) || 0)),
+      }));
+      const total = body.total_sen != null ? Math.round(Number(body.total_sen)) : billTotalSen(items);
+      if (!body.customer_nickname || items.length === 0 || !Number.isFinite(total) || total <= 0) {
+        return NextResponse.json({ error: "customer_nickname and items required" }, { status: 400 });
+      }
+      let customer = findCustomerByNickname(shop.id, body.customer_nickname);
+      if (!customer) {
+        customer = createCustomer(shop.id, body.customer_nickname, body.customer_phone ?? "");
+      }
+      const entry = await appendEntry({
+        shop_id: shop.id,
+        customer_id: customer.id,
+        type: "debt",
+        amount_sen: total,
+        items,
+        note: body.note ?? null,
+      });
+      const token = issueConfirmToken(customer.id, entry.id);
+      const base = new URL(req.url).origin;
+      const link = `${base}/c/${token}`;
+      const wa = waLink(
+        customer.phone_e164,
+        confirmMessage({
+          shopName: shop.name,
+          customerNickname: customer.nickname,
+          amountDisplay: senToDisplay(total),
+          date: new Date().toLocaleDateString("en-MY"),
+          itemsLine: items.map((i) => `${i.name} x${i.qty}`).join(", "),
+          url: link,
+          code: receiptCode(entry.hash),
+        })
+      );
+      return NextResponse.json({ entry, customer, confirm_url: link, wa_link: wa, code: receiptCode(entry.hash) });
+    }
+
+    case "payment.record": {
+      const amount = Math.round(Number(body.amount_sen));
+      if (!body.customer_id || !Number.isFinite(amount) || amount <= 0) {
+        return NextResponse.json({ error: "customer_id and amount_sen required" }, { status: 400 });
+      }
+      const entry = await appendEntry({
+        shop_id: shop.id,
+        customer_id: body.customer_id,
+        type: body.bill_id ? "receipt" : "payment",
+        amount_sen: amount,
+        bill_id: body.bill_id ?? null,
+      });
+      const customer = getCustomer(body.customer_id);
+      const base = new URL(req.url).origin;
+      let wa: string | null = null;
+      if (customer && customer.phone_e164) {
+        wa = waLink(
+          customer.phone_e164,
+          receiptMessage({
+            shopName: shop.name,
+            customerNickname: customer.nickname,
+            amountDisplay: senToDisplay(amount),
+            code: receiptCode(entry.hash),
+            url: `${base}/c/${customerLinkToken(customer.id) ?? ""}`,
+          })
+        );
+      }
+      if (body.bill_id) markBillPaid(body.bill_id);
+      return NextResponse.json({ entry, wa_link: wa, code: receiptCode(entry.hash) });
+    }
+
+    case "correction.create": {
+      const ref = getEntry(body.ref_entry_id);
+      if (!ref) return NextResponse.json({ error: "ref_entry_id not found" }, { status: 404 });
+      const amount = Math.round(Number(body.amount_sen));
+      if (!Number.isFinite(amount)) {
+        return NextResponse.json({ error: "amount_sen required" }, { status: 400 });
+      }
+      // Reversal of the old entry, then the corrected one; customer confirms both.
+      const reversal = await appendEntry({
+        shop_id: shop.id,
+        customer_id: ref.customer_id,
+        type: "correction",
+        amount_sen: ref.type === "debt" || ref.type === "opening" ? -ref.amount_sen : ref.amount_sen,
+        ref_entry_id: ref.id,
+        note: `pembetulan untuk ${receiptCode(ref.hash)}`,
+      });
+      let corrected = null;
+      if (amount > 0 && amount !== ref.amount_sen) {
+        corrected = await appendEntry({
+          shop_id: shop.id,
+          customer_id: ref.customer_id,
+          type: "debt",
+          amount_sen: amount,
+          items: ref.items,
+          ref_entry_id: ref.id,
+          note: "jumlah betul",
+        });
+      }
+      const token = issueConfirmToken(ref.customer_id, corrected?.id ?? reversal.id);
+      const base = new URL(req.url).origin;
+      return NextResponse.json({
+        reversal,
+        corrected,
+        confirm_url: `${base}/c/${token}`,
+      });
+    }
+
+    case "bill.create": {
+      const items: ItemInput[] = (body.items ?? []).map((i: ItemInput) => ({
+        name: String(i.name),
+        qty: Math.max(1, Math.round(Number(i.qty) || 1)),
+        price_sen: Math.max(0, Math.round(Number(i.price_sen) || 0)),
+      }));
+      if (!body.customer_nickname || items.length === 0) {
+        return NextResponse.json({ error: "customer_nickname and items required" }, { status: 400 });
+      }
+      const total = billTotalSen(items); // code, never the model
+      let customer = findCustomerByNickname(shop.id, body.customer_nickname);
+      if (!customer) {
+        customer = createCustomer(shop.id, body.customer_nickname, body.customer_phone ?? "");
+      }
+      const bill = createBill({
+        shop_id: shop.id,
+        customer_id: customer.id,
+        items,
+        total_sen: total,
+        photo_path: body.photo_path ?? null,
+      });
+      const base = new URL(req.url).origin;
+      return NextResponse.json({
+        bill,
+        customer,
+        bill_url: `${base}/c/${customerLinkToken(customer.id) ?? ""}`,
+        wa_link: waLink(
+          customer.phone_e164,
+          billMessage({ shopName: shop.name, items, totalDisplay: senToDisplay(total), url: `${base}/c/${customerLinkToken(customer.id) ?? ""}` })
+        ),
+      });
+    }
+
+    case "bill.send_for_confirmation": {
+      // Unpaid bill becomes a witnessed debt (M10 -> M3).
+      const bill = getBill(body.bill_id);
+      if (!bill) return NextResponse.json({ error: "bill not found" }, { status: 404 });
+      const entry = await appendEntry({
+        shop_id: shop.id,
+        customer_id: bill.customer_id,
+        type: "debt",
+        amount_sen: bill.total_sen,
+        items: bill.items_json,
+        bill_id: bill.id,
+      });
+      const customer = getCustomer(bill.customer_id);
+      const token = issueConfirmToken(bill.customer_id, entry.id);
+      const base = new URL(req.url).origin;
+      const link = `${base}/c/${token}`;
+      let wa: string | null = null;
+      if (customer) {
+        wa = waLink(
+          customer.phone_e164,
+          confirmMessage({
+            shopName: shop.name,
+            customerNickname: customer.nickname,
+            amountDisplay: senToDisplay(bill.total_sen),
+            date: new Date(bill.created_at).toLocaleDateString("en-MY"),
+            itemsLine: bill.items_json.map((i) => `${i.name} x${i.qty}`).join(", "),
+            url: link,
+            code: receiptCode(entry.hash),
+          })
+        );
+      }
+      return NextResponse.json({ entry, confirm_url: link, wa_link: wa });
+    }
+
+    case "opening.import": {
+      // M1: approved rows become opening balances, labelled "from book, not yet confirmed".
+      const rows = body.rows as { customer: string; amount_sen: number; item?: string }[];
+      if (!Array.isArray(rows) || rows.length === 0) {
+        return NextResponse.json({ error: "rows required" }, { status: 400 });
+      }
+      const saved = [];
+      for (const row of rows) {
+        let customer = findCustomerByNickname(shop.id, row.customer);
+        if (!customer) {
+          customer = createCustomer(shop.id, row.customer, "");
+        }
+        const entry = await appendEntry({
+          shop_id: shop.id,
+          customer_id: customer.id,
+          type: "opening",
+          amount_sen: Math.round(Number(row.amount_sen)),
+          items: row.item ? [{ name: row.item, qty: 1, price_sen: Math.round(Number(row.amount_sen)) }] : [],
+          note: "from book, not yet confirmed",
+        });
+        saved.push({ customer_id: customer.id, entry_id: entry.id, code: receiptCode(entry.hash) });
+      }
+      return NextResponse.json({ saved });
+    }
+
+    case "summary": {
+      // M5 data: customers with balances computed from entries, never stored.
+      const customers = listCustomers(shop.id).map((c) => {
+        const entries = entriesForCustomer(c.id);
+        return {
+          ...c,
+          balance_sen: balanceSen(entries),
+          entry_count: entries.length,
+          unconfirmed: entries.filter(
+            (e) => (e.type === "debt" || e.type === "opening") &&
+              !entries.some((x) => x.ref_entry_id === e.id && x.type === "confirm")
+          ).length,
+          disputed: entries.some((e) => e.type === "dispute"),
+        };
+      });
+      const now = Date.now();
+      const dayMs = 86400000;
+      const totals = {
+        today: 0, week: 0, month: 0, outstanding: 0,
+      };
+      for (const c of customers) {
+        totals.outstanding += Math.max(0, c.balance_sen);
+        for (const e of entriesForCustomer(c.id)) {
+          const age = now - new Date(e.created_at).getTime();
+          if (e.type !== "debt") continue;
+          if (age < dayMs) totals.today += e.amount_sen;
+          if (age < 7 * dayMs) totals.week += e.amount_sen;
+          if (age < 30 * dayMs) totals.month += e.amount_sen;
+        }
+      }
+      return NextResponse.json({
+        shop,
+        customers: customers.sort((a, b) => b.balance_sen - a.balance_sen),
+        totals,
+      });
+    }
+
+    default:
+      return NextResponse.json({ error: `unknown action: ${action}` }, { status: 400 });
+  }
+}
+
+function customerLinkToken(customerId: string): string | null {
+  return latestLinkForCustomer(customerId);
+}

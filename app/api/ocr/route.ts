@@ -1,0 +1,51 @@
+import { NextRequest, NextResponse } from "next/server";
+import { ilmuAvailable, ilmuJson, MODEL_VISION } from "@/lib/ilmu";
+import { ocrResultSchema } from "@/lib/schemas";
+
+
+// M1/M10 step 1: ilmu-vision-v1.3 reads a photo (555 page or handwritten order).
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => null);
+  const imageBase64: string | undefined = body?.image_base64;
+  const kind: "page" | "order" = body?.kind === "order" ? "order" : "page";
+
+  if (!imageBase64) {
+    return NextResponse.json({ error: "image_base64 required" }, { status: 400 });
+  }
+  if (!ilmuAvailable()) {
+    return NextResponse.json(
+      { error: "ILMU_API_KEY not set — add it to .env.local to enable photo reading", rows: [] },
+      { status: 503 }
+    );
+  }
+
+  const prompt =
+    kind === "page"
+      ? `This is a photo of a handwritten 555 credit book page from a Malaysian shop.
+Each line has a customer name, items, an amount (RM), maybe a date and a paid mark.
+Extract every line as a row. For each row give: customer, item, amount_sen (integer sen),
+amount_text (as written), date_text, paid (true if marked paid), confidence (0-1, your certainty).
+Return JSON: {"rows":[...]}. Never invent rows.`
+      : `This is a photo of a handwritten order for a Malaysian shop.
+Extract the items as: {"items":[{"name":string,"qty":integer,"price_sen":integer}]}.
+price_sen is the unit price in sen. Never invent items.`;
+
+  try {
+    const result = await ilmuJson({
+      model: MODEL_VISION,
+      system: "You read Malaysian handwritten shop documents and return strict JSON only.",
+      user: prompt,
+      imageBase64,
+      validate: (raw) => {
+        const parsed = JSON.parse(raw);
+        return kind === "page" ? ocrResultSchema.parse(parsed) : { rows: [] };
+      },
+    });
+    return NextResponse.json(result);
+  } catch (e) {
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : "vision failed", rows: [] },
+      { status: 502 }
+    );
+  }
+}

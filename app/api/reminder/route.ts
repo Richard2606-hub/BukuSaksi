@@ -1,0 +1,78 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getCustomer, getShop, entriesForCustomer, listCustomers, logUsage } from "@/lib/store";
+import { balanceSen } from "@/lib/chain";
+import { toneCheck } from "@/lib/pengawal";
+import { ilmuAvailable, ilmuJson, MODEL_FLAGSHIP } from "@/lib/ilmu";
+import { senToDisplay } from "@/lib/totals";
+import { waLink } from "@/lib/wa";
+
+
+// M4 Peringatan: flagship model drafts; M8 Pengawal checks; owner edits and presses send.
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => null);
+  const customer_id: string = body?.customer_id ?? "";
+  const tone: "lembut" | "biasa" | "tegas" = ["lembut", "biasa", "tegas"].includes(body?.tone) ? body.tone : "biasa";
+  const language: "bm" | "english" | "manglish" = ["bm", "english", "manglish"].includes(body?.language) ? body.language : "bm";
+
+  const customer = getCustomer(customer_id);
+  if (!customer) return NextResponse.json({ error: "customer not found" }, { status: 404 });
+  const shop = await getShop();
+  const balance = balanceSen(entriesForCustomer(customer_id));
+
+  const fallback = fallbackReminder(customer.nickname, senToDisplay(balance), tone, language);
+
+  if (!ilmuAvailable()) {
+    return NextResponse.json({ draft: fallback, tone_check: toneCheck(fallback, otherNames(shop.id, customer_id)), source: "local" });
+  }
+
+  const langDesc =
+    language === "bm" ? "Bahasa Malaysia, warm but polite" :
+    language === "english" ? "simple English" :
+    "Manglish, casual Malaysian English with BM words mixed in naturally";
+  const toneDesc =
+    tone === "lembut" ? "very gentle and kind" :
+    tone === "biasa" ? "friendly and neutral" :
+    "firm but still respectful";
+
+  try {
+    const draft = await ilmuJson({
+      model: MODEL_FLAGSHIP,
+      system: `You write short WhatsApp payment reminders for Malaysian small shops. Return strict JSON only: {"message": string}.
+Rules: max 4 short lines. Mention the amount and say thank you. Never threaten, never shame, never mention other customers, never give deadlines with consequences.`,
+      user: `Shop: ${shop.name}. Customer nickname: ${customer.nickname}. Amount owed: RM${senToDisplay(balance)}.
+Tone: ${toneDesc}. Language: ${langDesc}. Write the reminder.`,
+      validate: (raw) => JSON.parse(raw) as { message: string },
+    });
+
+    const message = String(draft.message ?? "").slice(0, 600);
+    const check = toneCheck(message, otherNames(shop.id, customer_id));
+    logUsage(shop.id, "reminder_drafted", `${tone}/${language}/ok=${check.ok}`);
+    return NextResponse.json({
+      draft: message,
+      tone_check: check,
+      wa_link: waLink(customer.phone_e164, message),
+      source: "ilmu",
+    });
+  } catch (e) {
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : "reminder failed", draft: fallback, source: "local" },
+      { status: 502 }
+    );
+  }
+}
+
+function otherNames(shopId: string, exceptId: string): string[] {
+  return listCustomers(shopId).filter((c) => c.id !== exceptId).map((c) => c.nickname);
+}
+
+// Offline fallback so reminders still work if the API is down (Risk: AI service).
+function fallbackReminder(nickname: string, amount: string, tone: string, language: string): string {
+  if (language === "english") {
+    return tone === "lembut"
+      ? `Hi ${nickname}! Just a small note from us — your balance is ${amount}. No rush, whenever you're ready. Thank you! 🙏`
+      : `Hi ${nickname}! Your current balance is ${amount}. Do drop by when you're free. Thank you! 🙏`;
+  }
+  return tone === "lembut"
+    ? `Hai ${nickname}! Ingat je, baki anda ${amount}. Tak mengapa, bila ada masa je. Terima kasih banyak! 🙏`
+    : `Hai ${nickname}! Baki terkini anda ${amount}. Bila senggang boleh settle ye. Terima kasih! 🙏`;
+}
