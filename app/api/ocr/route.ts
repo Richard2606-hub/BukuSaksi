@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ilmuAvailable, ilmuJson, MODEL_VISION } from "@/lib/ilmu";
-import { ocrResultSchema } from "@/lib/schemas";
+import { ocrResultSchema, billItemsSchema } from "@/lib/schemas";
 
 
 // M1/M10 step 1: ilmu-vision-v1.3 reads a photo (555 page or handwritten order).
@@ -38,7 +38,8 @@ price_sen is the unit price in sen. Never invent items.`;
       imageBase64,
       validate: (raw) => {
         const parsed = JSON.parse(raw);
-        return kind === "page" ? ocrResultSchema.parse(parsed) : { rows: [] };
+        if (kind === "page") return ocrResultSchema.parse(parsed);
+        return billItemsSchema.parse(parsed);
       },
     });
     return NextResponse.json(result);

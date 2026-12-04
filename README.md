@@ -59,7 +59,7 @@ to a local parser/draft, and photo reading returns a clear message.
 
 ```
 ILMU_API_KEY=          # https://console.ilmu.ai — enables vision, parsing, reminders
-ILMU_BASE_URL=https://api.ilmu.ai/v1
+ILMU_API_BASE_URL=https://api.ilmu.ai/v1
 SHOP_NAME=Kedai Demo
 
 # Optional: Supabase (Postgres, Singapore region). Without these, a local file store

@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 
 // ILMU API is OpenAI-compatible. Keys live only in server env, never in the repo.
-export const ILMU_BASE_URL = process.env.ILMU_BASE_URL ?? "https://api.ilmu.ai/v1";
+export const ILMU_BASE_URL = process.env.ILMU_API_BASE_URL ?? "https://api.ilmu.ai/v1";
 export const MODEL_VISION = process.env.ILMU_VISION_MODEL ?? "ilmu-vision-v1.3";
 export const MODEL_MINI = process.env.ILMU_MINI_MODEL ?? "ilmu-mini-v3.3";
 export const MODEL_FLAGSHIP = process.env.ILMU_FLAGSHIP_MODEL ?? "ilmu-v3.1";
@@ -16,6 +16,8 @@ function getClient(): OpenAI {
     client = new OpenAI({
       apiKey: process.env.ILMU_API_KEY,
       baseURL: ILMU_BASE_URL,
+      // Next's patched fetch caches POSTs unless told not to; ILMU calls must always go through.
+      fetchOptions: { cache: "no-store" },
     });
   }
   return client;
