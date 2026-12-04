@@ -46,3 +46,6 @@ button, a {
 .surface { background: var(--card); border-color: var(--border); color: var(--text); }
 .text-muted { color: var(--muted); }
 .hoverable:hover { background: var(--hover); }
+
+.theme-sun, [data-theme="dark"] .theme-moon { display: none; }
+[data-theme="dark"] .theme-sun { display: inline; }

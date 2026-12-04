@@ -2,10 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
 // Refreshes the owner's auth session cookie and guards owner pages.
+// (Next 16: the middleware file convention is renamed to proxy.)
 // Customer pages (/c/*) are deliberately public: the one-time link is the key.
-const PROTECTED_PREFIXES = ["/customers", "/add-debt", "/snap-bill", "/import", "/reminders", "/account"];
+const PROTECTED_PREFIXES = ["/customers", "/add-debt", "/snap-bill", "/import", "/reminders", "/account", "/ukur"];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   const isProtected = PROTECTED_PREFIXES.some(

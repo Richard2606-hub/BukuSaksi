@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ilmuAvailable, ilmuJson, MODEL_VISION } from "@/lib/ilmu";
 import { ocrResultSchema, billItemsSchema } from "@/lib/schemas";
+import { requireOwner } from "@/lib/auth";
 
 
 // M1/M10 step 1: ilmu-vision-v1.3 reads a photo (555 page or handwritten order).
 export async function POST(req: NextRequest) {
+  const denied = await requireOwner();
+  if (denied) return denied;
   const body = await req.json().catch(() => null);
   const imageBase64: string | undefined = body?.image_base64;
   const kind: "page" | "order" = body?.kind === "order" ? "order" : "page";

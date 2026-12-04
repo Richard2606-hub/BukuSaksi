@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseServer } from "@/lib/auth";
+import { supabaseServer, isAllowedOwner } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
@@ -8,13 +8,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "email required" }, { status: 400 });
   }
 
+  // Allowlist: when OWNER_EMAILS is set, only those emails may request a magic link.
+  if (!isAllowedOwner(email)) {
+    return NextResponse.json({ error: "Emel ini tidak dibenarkan log masuk." }, { status: 403 });
+  }
+
   const origin = new URL(req.url).origin;
   const supabase = supabaseServer();
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {
       emailRedirectTo: `${origin}/api/auth/callback`,
-      shouldCreateUser: true,
+      shouldCreateUser: true, // creation itself is gated by the allowlist above
     },
   });
 

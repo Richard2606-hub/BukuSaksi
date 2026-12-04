@@ -8,6 +8,7 @@ import {
 import { receiptCode, balanceSen } from "@/lib/chain";
 import { billTotalSen, senToDisplay } from "@/lib/totals";
 import { billMessage, confirmMessage, receiptMessage, waLink } from "@/lib/wa";
+import { requireOwner } from "@/lib/auth";
 
 
 interface ItemInput {
@@ -18,6 +19,8 @@ interface ItemInput {
 
 // entries API: the owner appends debts, payments, corrections; marks bills paid.
 export async function POST(req: NextRequest) {
+  const denied = await requireOwner();
+  if (denied) return denied;
   const body = await req.json().catch(() => null);
   const action: string = body?.action ?? "";
   const shop = await getShop();

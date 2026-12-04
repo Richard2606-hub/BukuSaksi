@@ -5,10 +5,13 @@ import { toneCheck } from "@/lib/pengawal";
 import { ilmuAvailable, ilmuJson, MODEL_FLAGSHIP } from "@/lib/ilmu";
 import { senToDisplay } from "@/lib/totals";
 import { waLink } from "@/lib/wa";
+import { requireOwner } from "@/lib/auth";
 
 
 // M4 Peringatan: flagship model drafts; M8 Pengawal checks; owner edits and presses send.
 export async function POST(req: NextRequest) {
+  const denied = await requireOwner();
+  if (denied) return denied;
   const body = await req.json().catch(() => null);
   const customer_id: string = body?.customer_id ?? "";
   const tone: "lembut" | "biasa" | "tegas" = ["lembut", "biasa", "tegas"].includes(body?.tone) ? body.tone : "biasa";

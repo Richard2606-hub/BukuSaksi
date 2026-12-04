@@ -45,6 +45,10 @@ The owner reviews every AI output before it is saved.
 
 ## Run it
 
+Owner APIs (/api/entries, /api/ocr, /api/parse, /api/reminder, /api/ukur) and owner
+pages require a signed-in owner; /api/confirm and customer links (/c/*) stay public —
+the customer's one-time link is their key.
+
 ```bash
 npm install
 npm run dev        # http://localhost:3000
@@ -66,6 +70,8 @@ SHOP_NAME=Kedai Demo
 # (data/db.json) is used and entries are still append-only (no update/delete path exists).
 SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=
+SUPABASE_ANON_KEY=       # public anon key — required for owner magic-link sign-in
+OWNER_EMAILS=            # comma-separated allowlist; empty = any signed-in email
 ```
 
 ## Layout
