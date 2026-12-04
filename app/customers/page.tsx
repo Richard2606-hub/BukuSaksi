@@ -59,53 +59,53 @@ export default function CustomersPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md sm:max-w-2xl mx-auto pb-24">
+    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-2xl mx-auto pb-24">
       <div className="flex items-center gap-2 mb-4">
-        <Link href="/" className="text-blue-600">← Utama</Link>
+        <Link href="/" className="text-blue-400">← Utama</Link>
         <h1 className="text-xl font-bold">Papan Kedai</h1>
       </div>
 
       {data && (
         <div className="grid grid-cols-2 gap-2 mb-6 text-center">
-          <div className="rounded-xl bg-white border p-3">
-            <div className="text-xs text-slate-500">Hari ini</div>
+          <div className="rounded-xl surface border p-3">
+            <div className="text-xs text-muted">Hari ini</div>
             <div className="font-bold">{rm(data.totals.today)}</div>
           </div>
-          <div className="rounded-xl bg-white border p-3">
-            <div className="text-xs text-slate-500">Minggu ini</div>
+          <div className="rounded-xl surface border p-3">
+            <div className="text-xs text-muted">Minggu ini</div>
             <div className="font-bold">{rm(data.totals.week)}</div>
           </div>
-          <div className="rounded-xl bg-white border p-3">
-            <div className="text-xs text-slate-500">Bulan ini</div>
+          <div className="rounded-xl surface border p-3">
+            <div className="text-xs text-muted">Bulan ini</div>
             <div className="font-bold">{rm(data.totals.month)}</div>
           </div>
           <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
-            <div className="text-xs text-emerald-700">Belum bayar</div>
-            <div className="font-bold text-emerald-800">{rm(data.totals.outstanding)}</div>
+            <div className="text-xs text-emerald-300">Belum bayar</div>
+            <div className="font-bold text-emerald-300">{rm(data.totals.outstanding)}</div>
           </div>
         </div>
       )}
 
-      {loading && <p className="text-slate-500">Memuat…</p>}
+      {loading && <p className="text-muted">Memuat…</p>}
       {data && data.customers.length === 0 && (
-        <p className="text-slate-500 text-center mt-10">
-          Belum ada pelanggan. <Link href="/add-debt" className="text-blue-600 underline">Catat hutang pertama →</Link>
+        <p className="text-muted text-center mt-10">
+          Belum ada pelanggan. <Link href="/add-debt" className="text-blue-400 underline">Catat hutang pertama →</Link>
         </p>
       )}
 
       <ul className="space-y-3">
         {data?.customers.map((c) => (
-          <li key={c.id} className="rounded-xl bg-white border border-slate-200 p-4 sm:p-5">
+          <li key={c.id} className="rounded-xl surface border p-4 sm:p-5">
             <div className="flex justify-between items-start">
               <div>
                 <div className="font-semibold flex items-center gap-2">
                   {c.nickname}
-                  {c.disputed && <span className="text-xs bg-red-100 text-red-700 rounded px-1.5 py-0.5">Tak betul</span>}
-                  {c.unconfirmed > 0 && <span className="text-xs bg-amber-100 text-amber-700 rounded px-1.5 py-0.5">{c.unconfirmed} belum sah</span>}
+                  {c.disputed && <span className="text-xs bg-red-100 text-red-400 rounded px-1.5 py-0.5">Tak betul</span>}
+                  {c.unconfirmed > 0 && <span className="text-xs bg-amber-100 text-amber-300 rounded px-1.5 py-0.5">{c.unconfirmed} belum sah</span>}
                 </div>
-                <div className="text-xs text-slate-400">{c.entry_count} catatan</div>
+                <div className="text-xs text-muted">{c.entry_count} catatan</div>
               </div>
-              <div className={`font-bold ${c.balance_sen > 0 ? "text-slate-900" : "text-emerald-600"}`}>{rm(c.balance_sen)}</div>
+              <div className={`font-bold ${c.balance_sen > 0 ? "text-[var(--text)]" : "text-emerald-500"}`}>{rm(c.balance_sen)}</div>
             </div>
             {c.balance_sen > 0 && (
               <button

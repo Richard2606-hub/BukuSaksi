@@ -2,10 +2,10 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 sm:py-14 max-w-md sm:max-w-2xl lg:max-w-4xl mx-auto">
+    <main className="min-h-screen px-4 py-8 sm:py-14 max-w-md sm:max-w-2xl lg:max-w-4xl mx-auto">
       <header className="text-center mb-8 sm:mb-12">
-        <h1 className="text-3xl sm:text-4xl font-bold text-slate-900">Buku Saksi</h1>
-        <p className="text-slate-500 mt-1 text-sm sm:text-base">Hutang dicatat, pelanggan jadi saksi.</p>
+        <h1 className="text-3xl sm:text-4xl font-bold text-[var(--text)]">Buku Saksi</h1>
+        <p className="text-muted mt-1 text-sm sm:text-base">Hutang dicatat, pelanggan jadi saksi.</p>
       </header>
 
       {/* Three big buttons: stacked on phones, row on larger screens */}
@@ -34,21 +34,21 @@ export default function Home() {
       </nav>
 
       <nav className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-8 sm:mt-12 text-sm">
-        <Link href="/customers" className="rounded-xl bg-white text-slate-900 border border-slate-200 p-3 text-center font-medium hover:bg-slate-100 transition">
+        <Link href="/customers" className="rounded-xl surface border p-3 text-center font-medium hover:hoverable transition">
           👥 Pelanggan
         </Link>
-        <Link href="/import" className="rounded-xl bg-white text-slate-900 border border-slate-200 p-3 text-center font-medium hover:bg-slate-100 transition">
+        <Link href="/import" className="rounded-xl surface border p-3 text-center font-medium hover:hoverable transition">
           📖 Import Buku
         </Link>
-        <Link href="/ukur" className="rounded-xl bg-white text-slate-900 border border-slate-200 p-3 text-center font-medium hover:bg-slate-100 transition">
+        <Link href="/ukur" className="rounded-xl surface border p-3 text-center font-medium hover:hoverable transition">
           📊 Ukur
         </Link>
-        <Link href="/about" className="rounded-xl bg-white text-slate-900 border border-slate-200 p-3 text-center font-medium hover:bg-slate-100 transition">
+        <Link href="/about" className="rounded-xl surface border p-3 text-center font-medium hover:hoverable transition">
           ℹ️ Tentang
         </Link>
       </nav>
 
-      <p className="text-center text-xs text-slate-400 mt-10">
+      <p className="text-center text-xs text-muted mt-10">
         Bil &amp; buku hutang untuk kedai runcit, warung dan penjual bebas.
       </p>
     </main>

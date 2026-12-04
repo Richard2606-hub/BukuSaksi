@@ -1,17 +1,48 @@
 @import "tailwindcss";
 
-/* Buku Saksi is a light, high-contrast UI for shop counters and phone screens.
-   Dark-mode auto-switching is disabled on purpose: pages set their own bg classes,
-   and a mixed dark text on light card was rendering washed out in dark OS mode. */
+/* Buku Saksi theme: light by default, dark mode via [data-theme="dark"].
+   The toggle stores the choice in localStorage; an inline script in the layout
+   applies it before first paint so there is no flash. */
+
+:root {
+  --bg: #f8fafc;        /* slate-50 */
+  --card: #ffffff;
+  --text: #0f172a;      /* slate-900 */
+  --muted: #64748b;     /* slate-500 */
+  --border: #e2e8f0;    /* slate-200 */
+  --hover: #f1f5f9;     /* slate-100 */
+}
+
+[data-theme="dark"] {
+  --bg: #0b1120;        /* deep slate */
+  --card: #111a2e;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --border: #1f2b47;
+  --hover: #18233c;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-hover: var(--hover);
+}
 
 body {
-  background: #f8fafc; /* slate-50 */
-  color: #0f172a; /* slate-900 */
+  background: var(--bg);
+  color: var(--text);
   font-family: Arial, Helvetica, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Minimum tap target for the shop-floor context */
 button, a {
   touch-action: manipulation;
 }
+
+/* Utility classes used across pages so both themes follow one source of truth */
+.surface { background: var(--card); border-color: var(--border); color: var(--text); }
+.text-muted { color: var(--muted); }
+.hoverable:hover { background: var(--hover); }

@@ -86,41 +86,41 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
 
   if (error && !data) {
     return (
-      <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <p className="text-red-600 font-medium">{error}</p>
+      <main className="min-h-screen flex items-center justify-center p-6">
+        <p className="text-red-400 font-medium">{error}</p>
       </main>
     );
   }
   if (!data) {
-    return <main className="min-h-screen bg-slate-50 flex items-center justify-center"><p className="text-slate-500">Memuat…</p></main>;
+    return <main className="min-h-screen flex items-center justify-center"><p className="text-muted">Memuat…</p></main>;
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md sm:max-w-lg mx-auto pb-16">
+    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-lg mx-auto pb-16">
       <header className="text-center mb-6">
-        <p className="text-sm text-slate-500">{data.shop_name}</p>
+        <p className="text-sm text-muted">{data.shop_name}</p>
         <h1 className="text-2xl font-bold">Hai, {data.customer.nickname} 👋</h1>
-        <div className="mt-4 rounded-2xl bg-white border p-6">
-          <p className="text-xs text-slate-500">Baki anda</p>
-          <p className={`text-4xl font-bold ${data.balance_sen > 0 ? "text-slate-900" : "text-emerald-600"}`}>
+        <div className="mt-4 rounded-2xl surface border p-6">
+          <p className="text-xs text-muted">Baki anda</p>
+          <p className={`text-4xl font-bold ${data.balance_sen > 0 ? "text-[var(--text)]" : "text-emerald-500"}`}>
             {rm(data.balance_sen)}
           </p>
         </div>
       </header>
 
       {data.pending && !decided && (
-        <section className="rounded-2xl bg-amber-50 border-2 border-amber-400 p-5 mb-6">
-          <p className="text-sm text-amber-800 font-medium mb-2">Rekod baharu menunggu pengesahan anda:</p>
-          <p className="text-3xl font-bold text-amber-900">{rm(data.pending.amount_sen)}</p>
+        <section className="rounded-2xl bg-amber-500/10 border-2 border-amber-500 p-5 mb-6">
+          <p className="text-sm text-amber-300 font-medium mb-2">Rekod baharu menunggu pengesahan anda:</p>
+          <p className="text-3xl font-bold text-amber-200">{rm(data.pending.amount_sen)}</p>
           {data.pending.items.length > 0 && (
-            <ul className="text-sm text-amber-800 mt-2">
+            <ul className="text-sm text-amber-300 mt-2">
               {data.pending.items.map((i, idx) => (
                 <li key={idx}>• {i.name} x{i.qty}</li>
               ))}
             </ul>
           )}
-          <p className="text-xs text-amber-700 mt-2">Kod resit: <span className="font-mono font-bold">{data.pending.code}</span></p>
-          <p className="text-xs text-amber-700 mt-1">Tekan hanya jika jumlah ini betul. Rekod ini akan dimeterai dan tak boleh diubah.</p>
+          <p className="text-xs text-amber-300 mt-2">Kod resit: <span className="font-mono font-bold">{data.pending.code}</span></p>
+          <p className="text-xs text-amber-300 mt-1">Tekan hanya jika jumlah ini betul. Rekod ini akan dimeterai dan tak boleh diubah.</p>
           <div className="grid grid-cols-2 gap-3 mt-4">
             <button onClick={() => decide("confirm")} disabled={busy}
               className="rounded-xl bg-emerald-600 text-white py-4 font-bold disabled:opacity-40">
@@ -135,13 +135,13 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
       )}
 
       {decided === "confirm" && (
-        <div className="rounded-2xl bg-emerald-50 border border-emerald-300 p-5 mb-6 text-center">
-          <p className="font-bold text-emerald-800">Terima kasih! Rekod telah disahkan dan dimeterai ✅</p>
+        <div className="rounded-2xl bg-emerald-900/30 border border-emerald-600 p-5 mb-6 text-center">
+          <p className="font-bold text-emerald-300">Terima kasih! Rekod telah disahkan dan dimeterai ✅</p>
         </div>
       )}
       {decided === "dispute" && (
-        <div className="rounded-2xl bg-red-50 border border-red-300 p-5 mb-6 text-center">
-          <p className="font-bold text-red-800">Pemilik kedai akan hubungi anda untuk berbincang.</p>
+        <div className="rounded-2xl bg-red-900/30 border border-red-500 p-5 mb-6 text-center">
+          <p className="font-bold text-red-300">Pemilik kedai akan hubungi anda untuk berbincang.</p>
         </div>
       )}
 
@@ -149,13 +149,13 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
         <div className="flex justify-between items-center mb-2">
           <h2 className="font-semibold">Sejarah</h2>
           <button onClick={semak} disabled={checking}
-            className="rounded-lg bg-slate-800 text-white px-3 py-1.5 text-sm font-medium disabled:opacity-40">
+            className="rounded-lg bg-slate-700 text-white px-3 py-1.5 text-sm font-medium disabled:opacity-40">
             {checking ? "…" : "🔍 Semak"}
           </button>
         </div>
 
         {issues && (
-          <div className={`rounded-xl p-4 mb-3 text-sm ${issues.length === 0 ? "bg-emerald-50 border border-emerald-300 text-emerald-800" : "bg-red-50 border-2 border-red-500 text-red-800"}`}>
+          <div className={`rounded-xl p-4 mb-3 text-sm ${issues.length === 0 ? "bg-emerald-900/30 border border-emerald-600 text-emerald-300" : "bg-red-900/30 border-2 border-red-500 text-red-300"}`}>
             {issues.length === 0
               ? "✅ Disemak dalam pelayar anda: semua hash dan kod resit sepadan. Rekod ini utuh."
               : `⚠️ RANTAI ROSAK pada ${issues.length} catatan: ${issues.map((i) => `#seq ${i.seq} (${i.problem})`).join(", ")}`}
@@ -164,25 +164,25 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
 
         <ul className="space-y-2">
           {data.entries.map((e) => (
-            <li key={e.id} className={`rounded-xl bg-white border p-3 flex justify-between items-center ${issues?.some((i) => i.seq === e.seq) ? "border-red-500 bg-red-50" : "border-slate-200"}`}>
+            <li key={e.id} className={`rounded-xl surface border p-3 flex justify-between items-center ${issues?.some((i) => i.seq === e.seq) ? "border-red-500 bg-red-50" : "border-[var(--border)]"}`}>
               <div>
                 <p className="font-medium text-sm">{TYPE_LABEL[e.type] ?? e.type}</p>
-                {e.items.length > 0 && <p className="text-xs text-slate-400">{e.items.map((i) => `${i.name} x${i.qty}`).join(", ")}</p>}
-                <p className="text-xs text-slate-400">{new Date(e.created_at).toLocaleDateString("en-MY")}</p>
+                {e.items.length > 0 && <p className="text-xs text-muted">{e.items.map((i) => `${i.name} x${i.qty}`).join(", ")}</p>}
+                <p className="text-xs text-muted">{new Date(e.created_at).toLocaleDateString("en-MY")}</p>
               </div>
               <div className="text-right">
-                <p className={`font-bold ${e.type === "payment" || e.type === "receipt" ? "text-emerald-600" : e.type === "confirm" || e.type === "dispute" ? "text-slate-400 text-sm" : "text-slate-900"}`}>
+                <p className={`font-bold ${e.type === "payment" || e.type === "receipt" ? "text-emerald-500" : e.type === "confirm" || e.type === "dispute" ? "text-muted text-sm" : "text-[var(--text)]"}`}>
                   {e.type === "confirm" || e.type === "dispute" ? "" : `${e.amount_sen < 0 ? "-" : ""}${rm(e.amount_sen)}`}
                 </p>
-                <p className="text-xs font-mono text-slate-400">{e.hash.slice(0, 8).toUpperCase()}</p>
+                <p className="text-xs font-mono text-muted">{e.hash.slice(0, 8).toUpperCase()}</p>
               </div>
             </li>
           ))}
         </ul>
-        {data.entries.length === 0 && <p className="text-slate-500 text-sm mt-4">Tiada rekod lagi.</p>}
+        {data.entries.length === 0 && <p className="text-muted text-sm mt-4">Tiada rekod lagi.</p>}
       </section>
 
-      <p className="text-xs text-slate-400 mt-8 text-center">
+      <p className="text-xs text-muted mt-8 text-center">
         Rekod ini dikongsi oleh anda dan pemilik kedai. Ia bukan dokumen undang-undang.
       </p>
     </main>

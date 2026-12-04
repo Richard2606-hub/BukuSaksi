@@ -68,14 +68,14 @@ export default function ImportPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md sm:max-w-lg mx-auto pb-24">
+    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-lg mx-auto pb-24">
       <div className="flex items-center gap-2 mb-4">
-        <Link href="/" className="text-blue-600">← Utama</Link>
+        <Link href="/" className="text-blue-400">← Utama</Link>
         <h1 className="text-xl font-bold">Import Buku</h1>
       </div>
 
       {saved && (
-        <div className="mb-4 rounded-xl bg-emerald-50 border border-emerald-300 p-4 text-emerald-800 text-sm">
+        <div className="mb-4 rounded-xl bg-emerald-900/30 border border-emerald-600 p-4 text-emerald-300 text-sm">
           ✅ Baki awal disimpan &quot;dari buku, belum disahkan&quot;. Pelanggan boleh sahkan melalui pautan WhatsApp.
         </div>
       )}
@@ -87,20 +87,20 @@ export default function ImportPage() {
           {busy ? "ILMU sedang baca…" : "Baca halaman"}
         </button>
       )}
-      {error && <p className="mt-3 text-red-600 text-sm">{error}</p>}
+      {error && <p className="mt-3 text-red-400 text-sm">{error}</p>}
 
       {rows && (
         <div className="mt-6">
-          <p className="text-sm text-slate-600 mb-2">Semak dan betulkan — baris kurang yakin diserlahkan:</p>
+          <p className="text-sm text-[var(--text)] mb-2">Semak dan betulkan — baris kurang yakin diserlahkan:</p>
           <ul className="space-y-3">
             {rows.map((row, idx) => (
-              <li key={idx} className={`rounded-xl bg-white border p-3 ${row.confidence < 0.7 ? "border-amber-400 bg-amber-50" : "border-slate-200"}`}>
+              <li key={idx} className={`rounded-xl surface border p-3 ${row.confidence < 0.7 ? "border-amber-400 bg-amber-50" : "border-[var(--border)]"}`}>
                 <div className="grid grid-cols-2 gap-2">
-                  <input value={row.customer} onChange={(e) => editRow(idx, "customer", e.target.value)} className="rounded border border-slate-300 p-2 text-sm font-semibold" placeholder="nama" />
-                  <input type="number" step="0.01" value={(row.amount_sen / 100).toFixed(2)} onChange={(e) => editRow(idx, "amount", e.target.value)} className="rounded border border-slate-300 p-2 text-sm" placeholder="RM" />
-                  <input value={row.item} onChange={(e) => editRow(idx, "item", e.target.value)} className="col-span-2 rounded border border-slate-300 p-2 text-sm" placeholder="item" />
+                  <input value={row.customer} onChange={(e) => editRow(idx, "customer", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm font-semibold" placeholder="nama" />
+                  <input type="number" step="0.01" value={(row.amount_sen / 100).toFixed(2)} onChange={(e) => editRow(idx, "amount", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" placeholder="RM" />
+                  <input value={row.item} onChange={(e) => editRow(idx, "item", e.target.value)} className="col-span-2 rounded border border-[var(--border)] p-2 text-sm" placeholder="item" />
                 </div>
-                <p className="mt-1 text-xs text-slate-400">yakin: {(row.confidence * 100).toFixed(0)}% · {row.date_text}</p>
+                <p className="mt-1 text-xs text-muted">yakin: {(row.confidence * 100).toFixed(0)}% · {row.date_text}</p>
               </li>
             ))}
           </ul>

@@ -100,9 +100,9 @@ export default function SnapBillPage() {
   const total = items?.reduce((t, i) => t + i.qty * i.price_sen, 0) ?? 0;
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md sm:max-w-lg mx-auto">
+    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-lg mx-auto">
       <div className="flex items-center gap-2 mb-4">
-        <Link href="/" className="text-blue-600">← Utama</Link>
+        <Link href="/" className="text-blue-400">← Utama</Link>
         <h1 className="text-xl font-bold">Bil Kilat</h1>
       </div>
 
@@ -115,25 +115,25 @@ export default function SnapBillPage() {
           {busy ? "ILMU sedang baca…" : "Baca pesanan"}
         </button>
       )}
-      {error && <p className="mt-3 text-red-600 text-sm">{error}</p>}
+      {error && <p className="mt-3 text-red-400 text-sm">{error}</p>}
 
       {items && (
-        <div className="mt-6 rounded-xl bg-white border p-4">
-          <p className="text-sm text-slate-500 mb-2">Semak item (jumlah dikira oleh kod):</p>
+        <div className="mt-6 rounded-xl surface border p-4">
+          <p className="text-sm text-muted mb-2">Semak item (jumlah dikira oleh kod):</p>
           <ul className="space-y-2">
             {items.map((item, idx) => (
               <li key={idx} className="grid grid-cols-[2fr_3rem_4.5rem] gap-2">
-                <input value={item.name} onChange={(e) => editItem(idx, "name", e.target.value)} className="rounded border border-slate-300 p-2 text-sm" placeholder="item" />
-                <input type="number" min={1} value={item.qty} onChange={(e) => editItem(idx, "qty", e.target.value)} className="rounded border border-slate-300 p-2 text-sm" />
-                <input type="number" step="0.01" min={0} value={rm(item.price_sen)} onChange={(e) => editItem(idx, "price_sen", e.target.value)} className="rounded border border-slate-300 p-2 text-sm" />
+                <input value={item.name} onChange={(e) => editItem(idx, "name", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" placeholder="item" />
+                <input type="number" min={1} value={item.qty} onChange={(e) => editItem(idx, "qty", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
+                <input type="number" step="0.01" min={0} value={rm(item.price_sen)} onChange={(e) => editItem(idx, "price_sen", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
               </li>
             ))}
           </ul>
-          <button onClick={addItem} className="mt-2 text-sm text-blue-600">+ Tambah item</button>
+          <button onClick={addItem} className="mt-2 text-sm text-blue-400">+ Tambah item</button>
           <div className="mt-3 flex justify-between font-bold"><span>Jumlah</span><span>RM{rm(total)}</span></div>
 
-          <input value={customer} onChange={(e) => setCustomer(e.target.value)} className="mt-3 w-full rounded-lg border border-slate-300 p-2" placeholder="Nama pelanggan" />
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-2 w-full rounded-lg border border-slate-300 p-2" placeholder="No. WhatsApp (cth 0123456789)" />
+          <input value={customer} onChange={(e) => setCustomer(e.target.value)} className="mt-3 w-full rounded-lg border border-[var(--border)] p-2" placeholder="Nama pelanggan" />
+          <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-2 w-full rounded-lg border border-[var(--border)] p-2" placeholder="No. WhatsApp (cth 0123456789)" />
 
           <button onClick={makeBill} disabled={!customer.trim() || busy} className="mt-3 w-full rounded-xl bg-emerald-600 text-white py-3 font-semibold disabled:opacity-40">
             Hantar bil
@@ -142,8 +142,8 @@ export default function SnapBillPage() {
       )}
 
       {done && (
-        <div className="mt-6 rounded-xl bg-emerald-50 border border-emerald-300 p-4">
-          <p className="font-semibold text-emerald-800">Bil sedia ✅ · RM{rm(done.total)}</p>
+        <div className="mt-6 rounded-xl bg-emerald-900/30 border border-emerald-600 p-4">
+          <p className="font-semibold text-emerald-300">Bil sedia ✅ · RM{rm(done.total)}</p>
           <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl bg-green-600 text-white py-3 font-semibold">
             💬 Hantar bil di WhatsApp
           </a>
@@ -155,7 +155,7 @@ export default function SnapBillPage() {
               ⏳ Bayar nanti → hutang
             </button>
           </div>
-          <p className="text-xs text-slate-500 mt-2">Dah bayar: hanya tekan selepas semak aplikasi bank/e-wallet sendiri.</p>
+          <p className="text-xs text-muted mt-2">Dah bayar: hanya tekan selepas semak aplikasi bank/e-wallet sendiri.</p>
         </div>
       )}
     </main>

@@ -70,19 +70,19 @@ export default function AddDebtPage() {
   const total = parsed?.items.reduce((t, i) => t + i.qty * i.price_sen, 0) ?? 0;
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md sm:max-w-lg mx-auto">
+    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-lg mx-auto">
       <div className="flex items-center gap-2 mb-4">
-        <Link href="/" className="text-blue-600">← Utama</Link>
+        <Link href="/" className="text-blue-400">← Utama</Link>
         <h1 className="text-xl font-bold">Catat Cepat</h1>
       </div>
 
-      <label className="text-sm text-slate-600">Tulis satu baris, macam buku 555:</label>
+      <label className="text-sm text-[var(--text)]">Tulis satu baris, macam buku 555:</label>
       <textarea
         value={line}
         onChange={(e) => setLine(e.target.value)}
         rows={2}
         placeholder="cth: Ali 2 roti 1 milo 8.50"
-        className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-lg"
+        className="mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
       />
       <button
         onClick={parse}
@@ -92,27 +92,27 @@ export default function AddDebtPage() {
         {busy ? "…" : "Baca baris"}
       </button>
 
-      {error && <p className="mt-3 text-red-600 text-sm">{error}</p>}
+      {error && <p className="mt-3 text-red-400 text-sm">{error}</p>}
 
       {parsed && (
-        <div className="mt-6 rounded-xl bg-white border p-4">
+        <div className="mt-6 rounded-xl surface border p-4">
           <div className="flex justify-between items-center mb-2">
-            <span className="text-sm text-slate-500">Semak dulu:</span>
-            {source === "local" && <span className="text-xs bg-slate-100 rounded px-1.5 py-0.5">disunting secara tempatan</span>}
-            {source === "ilmu" && <span className="text-xs bg-blue-50 text-blue-700 rounded px-1.5 py-0.5">dibaca oleh ILMU</span>}
+            <span className="text-sm text-muted">Semak dulu:</span>
+            {source === "local" && <span className="text-xs hoverable rounded px-1.5 py-0.5">disunting secara tempatan</span>}
+            {source === "ilmu" && <span className="text-xs bg-blue-900/40 text-blue-300 rounded px-1.5 py-0.5">dibaca oleh ILMU</span>}
           </div>
           <input
             value={parsed.customer}
             onChange={(e) => setParsed({ ...parsed, customer: e.target.value })}
-            className="w-full rounded-lg border border-slate-300 p-2 font-semibold"
+            className="w-full rounded-lg border border-[var(--border)] p-2 font-semibold"
             placeholder="Nama pelanggan"
           />
           <ul className="mt-3 space-y-2">
             {parsed.items.map((item, idx) => (
               <li key={idx} className="grid grid-cols-[2fr_3rem_4.5rem] gap-2">
-                <input value={item.name} onChange={(e) => editItem(idx, "name", e.target.value)} className="rounded border border-slate-300 p-2 text-sm" />
-                <input type="number" min={1} value={item.qty} onChange={(e) => editItem(idx, "qty", e.target.value)} className="rounded border border-slate-300 p-2 text-sm" />
-                <input type="number" step="0.01" min={0} value={rm(item.price_sen)} onChange={(e) => editItem(idx, "price_sen", e.target.value)} className="rounded border border-slate-300 p-2 text-sm" />
+                <input value={item.name} onChange={(e) => editItem(idx, "name", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
+                <input type="number" min={1} value={item.qty} onChange={(e) => editItem(idx, "qty", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
+                <input type="number" step="0.01" min={0} value={rm(item.price_sen)} onChange={(e) => editItem(idx, "price_sen", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
               </li>
             ))}
           </ul>
@@ -127,13 +127,13 @@ export default function AddDebtPage() {
       )}
 
       {done && (
-        <div className="mt-6 rounded-xl bg-emerald-50 border border-emerald-300 p-4">
-          <p className="font-semibold text-emerald-800">Hutang dicatat ✅</p>
-          <p className="text-sm text-emerald-700 mt-1">Jumlah: RM{rm(done.amount)} · Kod resit: <span className="font-mono font-bold">{done.code}</span></p>
+        <div className="mt-6 rounded-xl bg-emerald-900/30 border border-emerald-600 p-4">
+          <p className="font-semibold text-emerald-300">Hutang dicatat ✅</p>
+          <p className="text-sm text-emerald-300 mt-1">Jumlah: RM{rm(done.amount)} · Kod resit: <span className="font-mono font-bold">{done.code}</span></p>
           <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl bg-green-600 text-white py-3 font-semibold">
             💬 Hantar di WhatsApp
           </a>
-          <p className="text-xs text-slate-500 mt-2 break-all">Pautkan sah: {done.confirm_url}</p>
+          <p className="text-xs text-muted mt-2 break-all">Pautkan sah: {done.confirm_url}</p>
         </div>
       )}
     </main>
