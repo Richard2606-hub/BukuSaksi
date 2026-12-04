@@ -1,8 +1,13 @@
 // Data layer. Uses Supabase Postgres when SUPABASE_URL/SERVICE_ROLE_KEY are set;
 // otherwise a file-backed local store (data/db.json) so the app runs in dev with zero setup.
-// entries are append-only in both backends: no update or delete path exists.
+// entries are append-only in both backends: no update or delete path exists here,
+// and in Postgres a database trigger additionally blocks UPDATE/DELETE.
 
 import { ChainEntry, EntryType, nextPrevHash, nextSeq, hashEntry } from "./chain";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import fs from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
 
 export interface Shop {
   id: string;
@@ -44,10 +49,6 @@ export interface DB {
   usage: UsageEvent[];
 }
 
-import fs from "node:fs";
-import path from "node:path";
-import { randomUUID } from "node:crypto";
-
 const DATA_DIR = path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "db.json");
 
@@ -74,19 +75,36 @@ export function useSupabase(): boolean {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
-function getDB(): DB {
+let supabase: SupabaseClient | null = null;
+function sb(): SupabaseClient {
+  if (!supabase) {
+    supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+      auth: { persistSession: false },
+    });
+  }
+  return supabase;
+}
+
+function getLocal(): DB {
   if (!memory) memory = loadLocal();
   return memory;
 }
 
-export function logUsage(shop_id: string, kind: string, detail = "") {
-  const db = getDB();
-  db.usage.push({ id: randomUUID(), shop_id, kind, detail, created_at: new Date().toISOString() });
-  saveLocal(db);
-}
+// ---------- shops ----------
 
 export async function getShop(): Promise<Shop> {
-  const db = getDB();
+  if (useSupabase()) {
+    const { data } = await sb().from("shops").select("*").limit(1);
+    if (data && data.length > 0) return data[0] as Shop;
+    const { data: created, error } = await sb()
+      .from("shops")
+      .insert({ name: process.env.SHOP_NAME ?? "Kedai Demo" })
+      .select()
+      .single();
+    if (error) throw new Error(`shop create failed: ${error.message}`);
+    return created as Shop;
+  }
+  const db = getLocal();
   if (db.shops.length === 0) {
     db.shops.push({
       id: randomUUID(),
@@ -100,26 +118,55 @@ export async function getShop(): Promise<Shop> {
 }
 
 export function updateShop(name: string) {
-  const db = getDB();
+  const db = getLocal();
   db.shops[0].name = name;
   saveLocal(db);
 }
 
-export function listCustomers(shopId: string): Customer[] {
-  return getDB().customers.filter((c) => c.shop_id === shopId);
+// ---------- customers ----------
+
+export async function listCustomers(shopId: string): Promise<Customer[]> {
+  if (useSupabase()) {
+    const { data } = await sb().from("customers").select("*").eq("shop_id", shopId);
+    return (data ?? []) as Customer[];
+  }
+  return getLocal().customers.filter((c) => c.shop_id === shopId);
 }
 
-export function getCustomer(id: string): Customer | undefined {
-  return getDB().customers.find((c) => c.id === id);
+export async function getCustomer(id: string): Promise<Customer | undefined> {
+  if (useSupabase()) {
+    const { data } = await sb().from("customers").select("*").eq("id", id).maybeSingle();
+    return (data ?? undefined) as Customer | undefined;
+  }
+  return getLocal().customers.find((c) => c.id === id);
 }
 
-export function findCustomerByNickname(shopId: string, nickname: string): Customer | undefined {
+export async function findCustomerByNickname(shopId: string, nickname: string): Promise<Customer | undefined> {
+  if (useSupabase()) {
+    const { data } = await sb()
+      .from("customers")
+      .select("*")
+      .eq("shop_id", shopId)
+      .ilike("nickname", nickname.trim())
+      .maybeSingle();
+    return (data ?? undefined) as Customer | undefined;
+  }
   const n = nickname.trim().toLowerCase();
-  return getDB().customers.find((c) => c.shop_id === shopId && c.nickname.toLowerCase() === n);
+  return getLocal().customers.find((c) => c.shop_id === shopId && c.nickname.toLowerCase() === n);
 }
 
-export function createCustomer(shopId: string, nickname: string, phoneE164: string): Customer {
-  const db = getDB();
+export async function createCustomer(shopId: string, nickname: string, phoneE164: string): Promise<Customer> {
+  if (useSupabase()) {
+    const { data, error } = await sb()
+      .from("customers")
+      .insert({ shop_id: shopId, nickname: nickname.trim(), phone_e164: phoneE164.trim() })
+      .select()
+      .single();
+    if (error) throw new Error(`customer create failed: ${error.message}`);
+    await logUsage(shopId, "customer_created", nickname.trim());
+    return data as Customer;
+  }
+  const db = getLocal();
   const c: Customer = {
     id: randomUUID(),
     shop_id: shopId,
@@ -129,18 +176,32 @@ export function createCustomer(shopId: string, nickname: string, phoneE164: stri
   };
   db.customers.push(c);
   saveLocal(db);
-  logUsage(shopId, "customer_created", c.nickname);
+  void logUsage(shopId, "customer_created", c.nickname);
   return c;
 }
 
-export function entriesForCustomer(customerId: string): ChainEntry[] {
-  return getDB()
+// ---------- entries (the chain) ----------
+
+export async function entriesForCustomer(customerId: string): Promise<ChainEntry[]> {
+  if (useSupabase()) {
+    const { data } = await sb()
+      .from("entries")
+      .select("*")
+      .eq("customer_id", customerId)
+      .order("seq", { ascending: true });
+    return (data ?? []) as ChainEntry[];
+  }
+  return getLocal()
     .entries.filter((e) => e.customer_id === customerId)
     .sort((a, b) => a.seq - b.seq);
 }
 
-export function getEntry(id: string): ChainEntry | undefined {
-  return getDB().entries.find((e) => e.id === id);
+export async function getEntry(id: string): Promise<ChainEntry | undefined> {
+  if (useSupabase()) {
+    const { data } = await sb().from("entries").select("*").eq("id", id).maybeSingle();
+    return (data ?? undefined) as ChainEntry | undefined;
+  }
+  return getLocal().entries.find((e) => e.id === id);
 }
 
 // The only way an entry is created. UPDATE/DELETE do not exist here.
@@ -154,11 +215,8 @@ export async function appendEntry(input: {
   bill_id?: string | null;
   note?: string | null;
 }): Promise<ChainEntry> {
-  const db = getDB();
-  const prior = db.entries
-    .filter((e) => e.customer_id === input.customer_id)
-    .sort((a, b) => a.seq - b.seq);
-  const entry: ChainEntry = {
+  const prior = await entriesForCustomer(input.customer_id);
+  const entry: Omit<ChainEntry, "hash"> & { hash: string } = {
     id: randomUUID(),
     shop_id: input.shop_id,
     customer_id: input.customer_id,
@@ -174,20 +232,64 @@ export async function appendEntry(input: {
     hash: "",
   };
   entry.hash = await hashEntry(entry);
+
+  if (useSupabase()) {
+    const { data, error } = await sb()
+      .from("entries")
+      .insert({
+        id: entry.id,
+        shop_id: entry.shop_id,
+        customer_id: entry.customer_id,
+        seq: entry.seq,
+        type: entry.type,
+        amount_sen: entry.amount_sen,
+        items: entry.items,
+        ref_entry_id: entry.ref_entry_id,
+        bill_id: entry.bill_id,
+        note: entry.note,
+        prev_hash: entry.prev_hash,
+        hash: entry.hash,
+      })
+      .select()
+      .single();
+    if (error) throw new Error(`entry append failed: ${error.message}`);
+    await logUsage(input.shop_id, `entry_${input.type}`);
+    return data as ChainEntry;
+  }
+
+  const db = getLocal();
   db.entries.push(entry);
   saveLocal(db);
-  logUsage(input.shop_id, `entry_${input.type}`);
+  void logUsage(input.shop_id, `entry_${input.type}`);
   return entry;
 }
 
-export function createBill(input: {
+// ---------- bills ----------
+
+export async function createBill(input: {
   shop_id: string;
   customer_id: string;
   items: Bill["items_json"];
   total_sen: number;
   photo_path?: string | null;
-}): Bill {
-  const db = getDB();
+}): Promise<Bill> {
+  if (useSupabase()) {
+    const { data, error } = await sb()
+      .from("bills")
+      .insert({
+        shop_id: input.shop_id,
+        customer_id: input.customer_id,
+        items_json: input.items,
+        total_sen: input.total_sen,
+        photo_path: input.photo_path ?? null,
+        status: "sent",
+      })
+      .select()
+      .single();
+    if (error) throw new Error(`bill create failed: ${error.message}`);
+    return data as Bill;
+  }
+  const db = getLocal();
   const b: Bill = {
     id: randomUUID(),
     shop_id: input.shop_id,
@@ -203,41 +305,87 @@ export function createBill(input: {
   return b;
 }
 
-export function getBill(id: string): Bill | undefined {
-  return getDB().bills.find((b) => b.id === id);
+export async function getBill(id: string): Promise<Bill | undefined> {
+  if (useSupabase()) {
+    const { data } = await sb().from("bills").select("*").eq("id", id).maybeSingle();
+    return (data ?? undefined) as Bill | undefined;
+  }
+  return getLocal().bills.find((b) => b.id === id);
 }
 
-export function markBillPaid(id: string) {
-  const db = getDB();
+export async function markBillPaid(id: string) {
+  if (useSupabase()) {
+    await sb().from("bills").update({ status: "paid" }).eq("id", id);
+    return;
+  }
+  const db = getLocal();
   const b = db.bills.find((x) => x.id === id);
   if (b) b.status = "paid";
   saveLocal(db);
 }
 
-export function getCustomerByToken(token: string): Customer | undefined {
-  const db = getDB();
-  const t = db.confirm_tokens[token];
-  if (!t) return undefined;
-  return db.customers.find((c) => c.id === t.customer_id);
-}
+// ---------- confirm tokens (server-side only; unguessable, one-time) ----------
 
-export function pendingConfirmEntry(token: string): ChainEntry | undefined {
-  const db = getDB();
-  const t = db.confirm_tokens[token];
-  if (!t || t.used) return undefined;
-  return db.entries.find((e) => e.id === t.entry_id);
-}
-
-export function issueConfirmToken(customerId: string, entryId: string): string {
-  const db = getDB();
+export async function issueConfirmToken(customerId: string, entryId: string): Promise<string> {
   const token = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "").slice(0, 16);
+  if (useSupabase()) {
+    const { error } = await sb().from("confirm_tokens").insert({
+      token,
+      customer_id: customerId,
+      entry_id: entryId,
+      used: false,
+    });
+    if (error) throw new Error(`token issue failed: ${error.message}`);
+    return token;
+  }
+  const db = getLocal();
   db.confirm_tokens[token] = { customer_id: customerId, entry_id: entryId, used: false };
   saveLocal(db);
   return token;
 }
 
-export function consumeToken(token: string): boolean {
-  const db = getDB();
+export async function getCustomerByToken(token: string): Promise<Customer | undefined> {
+  if (useSupabase()) {
+    const { data: t } = await sb().from("confirm_tokens").select("customer_id").eq("token", token).maybeSingle();
+    if (!t) return undefined;
+    const { data: c } = await sb().from("customers").select("*").eq("id", t.customer_id).maybeSingle();
+    return (c ?? undefined) as Customer | undefined;
+  }
+  const db = getLocal();
+  const t = db.confirm_tokens[token];
+  if (!t) return undefined;
+  return db.customers.find((c) => c.id === t.customer_id);
+}
+
+export async function pendingConfirmEntry(token: string): Promise<ChainEntry | undefined> {
+  if (useSupabase()) {
+    const { data: t } = await sb()
+      .from("confirm_tokens")
+      .select("entry_id, used")
+      .eq("token", token)
+      .maybeSingle();
+    if (!t || t.used) return undefined;
+    const { data: e } = await sb().from("entries").select("*").eq("id", t.entry_id).maybeSingle();
+    return (e ?? undefined) as ChainEntry | undefined;
+  }
+  const db = getLocal();
+  const t = db.confirm_tokens[token];
+  if (!t || t.used) return undefined;
+  return db.entries.find((e) => e.id === t.entry_id);
+}
+
+export async function consumeToken(token: string): Promise<boolean> {
+  if (useSupabase()) {
+    const { data, error } = await sb()
+      .from("confirm_tokens")
+      .update({ used: true })
+      .eq("token", token)
+      .eq("used", false)
+      .select();
+    if (error) return false;
+    return (data?.length ?? 0) > 0; // 0 rows updated = already used or unknown
+  }
+  const db = getLocal();
   const t = db.confirm_tokens[token];
   if (!t || t.used) return false;
   t.used = true;
@@ -245,14 +393,39 @@ export function consumeToken(token: string): boolean {
   return true;
 }
 
-export function latestLinkForCustomer(customerId: string): string | null {
-  const db = getDB();
+export async function latestLinkForCustomer(customerId: string): Promise<string | null> {
+  if (useSupabase()) {
+    const { data } = await sb()
+      .from("confirm_tokens")
+      .select("token")
+      .eq("customer_id", customerId)
+      .eq("used", false)
+      .limit(1);
+    return data?.[0]?.token ?? null;
+  }
+  const db = getLocal();
   for (const [token, t] of Object.entries(db.confirm_tokens)) {
     if (t.customer_id === customerId && !t.used) return token;
   }
   return null;
 }
 
-export function usageLog(): UsageEvent[] {
-  return [...getDB().usage].reverse();
+// ---------- usage log (M9 Ukur) ----------
+
+export async function logUsage(shopId: string, kind: string, detail = "") {
+  if (useSupabase()) {
+    await sb().from("usage_events").insert({ shop_id: shopId, kind, detail });
+    return;
+  }
+  const db = getLocal();
+  db.usage.push({ id: randomUUID(), shop_id: shopId, kind, detail, created_at: new Date().toISOString() });
+  saveLocal(db);
+}
+
+export async function usageLog(): Promise<UsageEvent[]> {
+  if (useSupabase()) {
+    const { data } = await sb().from("usage_events").select("*").order("created_at", { ascending: false }).limit(200);
+    return (data ?? []) as UsageEvent[];
+  }
+  return [...getLocal().usage].reverse();
 }

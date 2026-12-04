@@ -61,6 +61,15 @@ create table if not exists usage_events (
   created_at timestamptz not null default now()
 );
 
+
+create table if not exists confirm_tokens (
+  token text primary key,
+  customer_id uuid references customers(id) not null,
+  entry_id uuid references entries(id) not null,
+  used boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
 -- Append-only enforcement: reject any UPDATE or DELETE on entries.
 create or replace function forbid_entry_mutation()
 returns trigger as $$

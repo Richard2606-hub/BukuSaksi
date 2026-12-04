@@ -5,7 +5,7 @@ import { ilmuAvailable } from "@/lib/ilmu";
 
 // M9 Ukur: counts of real use — the proof-of-use evidence.
 export async function GET() {
-  const log = usageLog();
+  const log = await usageLog();
   const counts: Record<string, number> = {};
   for (const ev of log) counts[ev.kind] = (counts[ev.kind] ?? 0) + 1;
 
@@ -23,5 +23,5 @@ export async function GET() {
 
 async function customerCount(): Promise<number> {
   const shop = await getShop();
-  return listCustomers(shop.id).length;
+  return (await listCustomers(shop.id)).length;
 }

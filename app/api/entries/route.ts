@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   getShop, getCustomer, findCustomerByNickname, createCustomer,
   appendEntry, createBill, markBillPaid, entriesForCustomer,
-  issueConfirmToken, getEntry, getBill, latestLinkForCustomer, logUsage,
+  issueConfirmToken, getEntry, getBill, latestLinkForCustomer,
   listCustomers,
 } from "@/lib/store";
 import { receiptCode, balanceSen } from "@/lib/chain";
@@ -29,9 +29,9 @@ export async function POST(req: NextRequest) {
       if (!nickname || !phone) {
         return NextResponse.json({ error: "nickname and phone required" }, { status: 400 });
       }
-      const existing = findCustomerByNickname(shop.id, nickname);
+      const existing = await findCustomerByNickname(shop.id, nickname);
       if (existing) return NextResponse.json({ customer: existing, existing: true });
-      const customer = createCustomer(shop.id, nickname, phone);
+      const customer = await createCustomer(shop.id, nickname, phone);
       return NextResponse.json({ customer });
     }
 
@@ -46,9 +46,9 @@ export async function POST(req: NextRequest) {
       if (!body.customer_nickname || items.length === 0 || !Number.isFinite(total) || total <= 0) {
         return NextResponse.json({ error: "customer_nickname and items required" }, { status: 400 });
       }
-      let customer = findCustomerByNickname(shop.id, body.customer_nickname);
+      let customer = await findCustomerByNickname(shop.id, body.customer_nickname);
       if (!customer) {
-        customer = createCustomer(shop.id, body.customer_nickname, body.customer_phone ?? "");
+        customer = await createCustomer(shop.id, body.customer_nickname, body.customer_phone ?? "");
       }
       const entry = await appendEntry({
         shop_id: shop.id,
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
         items,
         note: body.note ?? null,
       });
-      const token = issueConfirmToken(customer.id, entry.id);
+      const token = await issueConfirmToken(customer.id, entry.id);
       const base = new URL(req.url).origin;
       const link = `${base}/c/${token}`;
       const wa = waLink(
@@ -88,10 +88,11 @@ export async function POST(req: NextRequest) {
         amount_sen: amount,
         bill_id: body.bill_id ?? null,
       });
-      const customer = getCustomer(body.customer_id);
+      const customer = await getCustomer(body.customer_id);
       const base = new URL(req.url).origin;
       let wa: string | null = null;
       if (customer && customer.phone_e164) {
+        const linkToken = await customerLinkToken(customer.id);
         wa = waLink(
           customer.phone_e164,
           receiptMessage({
@@ -99,16 +100,16 @@ export async function POST(req: NextRequest) {
             customerNickname: customer.nickname,
             amountDisplay: senToDisplay(amount),
             code: receiptCode(entry.hash),
-            url: `${base}/c/${customerLinkToken(customer.id) ?? ""}`,
+            url: `${base}/c/${linkToken ?? ""}`,
           })
         );
       }
-      if (body.bill_id) markBillPaid(body.bill_id);
+      if (body.bill_id) await markBillPaid(body.bill_id);
       return NextResponse.json({ entry, wa_link: wa, code: receiptCode(entry.hash) });
     }
 
     case "correction.create": {
-      const ref = getEntry(body.ref_entry_id);
+      const ref = await getEntry(body.ref_entry_id);
       if (!ref) return NextResponse.json({ error: "ref_entry_id not found" }, { status: 404 });
       const amount = Math.round(Number(body.amount_sen));
       if (!Number.isFinite(amount)) {
@@ -135,7 +136,7 @@ export async function POST(req: NextRequest) {
           note: "jumlah betul",
         });
       }
-      const token = issueConfirmToken(ref.customer_id, corrected?.id ?? reversal.id);
+      const token = await issueConfirmToken(ref.customer_id, corrected?.id ?? reversal.id);
       const base = new URL(req.url).origin;
       return NextResponse.json({
         reversal,
@@ -154,11 +155,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "customer_nickname and items required" }, { status: 400 });
       }
       const total = billTotalSen(items); // code, never the model
-      let customer = findCustomerByNickname(shop.id, body.customer_nickname);
+      let customer = await findCustomerByNickname(shop.id, body.customer_nickname);
       if (!customer) {
-        customer = createCustomer(shop.id, body.customer_nickname, body.customer_phone ?? "");
+        customer = await createCustomer(shop.id, body.customer_nickname, body.customer_phone ?? "");
       }
-      const bill = createBill({
+      const bill = await createBill({
         shop_id: shop.id,
         customer_id: customer.id,
         items,
@@ -166,20 +167,21 @@ export async function POST(req: NextRequest) {
         photo_path: body.photo_path ?? null,
       });
       const base = new URL(req.url).origin;
+      const linkToken = await customerLinkToken(customer.id);
       return NextResponse.json({
         bill,
         customer,
-        bill_url: `${base}/c/${customerLinkToken(customer.id) ?? ""}`,
+        bill_url: `${base}/c/${linkToken ?? ""}`,
         wa_link: waLink(
           customer.phone_e164,
-          billMessage({ shopName: shop.name, items, totalDisplay: senToDisplay(total), url: `${base}/c/${customerLinkToken(customer.id) ?? ""}` })
+          billMessage({ shopName: shop.name, items, totalDisplay: senToDisplay(total), url: `${base}/c/${linkToken ?? ""}` })
         ),
       });
     }
 
     case "bill.send_for_confirmation": {
       // Unpaid bill becomes a witnessed debt (M10 -> M3).
-      const bill = getBill(body.bill_id);
+      const bill = await getBill(body.bill_id);
       if (!bill) return NextResponse.json({ error: "bill not found" }, { status: 404 });
       const entry = await appendEntry({
         shop_id: shop.id,
@@ -189,8 +191,8 @@ export async function POST(req: NextRequest) {
         items: bill.items_json,
         bill_id: bill.id,
       });
-      const customer = getCustomer(bill.customer_id);
-      const token = issueConfirmToken(bill.customer_id, entry.id);
+      const customer = await getCustomer(bill.customer_id);
+      const token = await issueConfirmToken(bill.customer_id, entry.id);
       const base = new URL(req.url).origin;
       const link = `${base}/c/${token}`;
       let wa: string | null = null;
@@ -219,9 +221,9 @@ export async function POST(req: NextRequest) {
       }
       const saved = [];
       for (const row of rows) {
-        let customer = findCustomerByNickname(shop.id, row.customer);
+        let customer = await findCustomerByNickname(shop.id, row.customer);
         if (!customer) {
-          customer = createCustomer(shop.id, row.customer, "");
+          customer = await createCustomer(shop.id, row.customer, "");
         }
         const entry = await appendEntry({
           shop_id: shop.id,
@@ -238,9 +240,11 @@ export async function POST(req: NextRequest) {
 
     case "summary": {
       // M5 data: customers with balances computed from entries, never stored.
-      const customers = listCustomers(shop.id).map((c) => {
-        const entries = entriesForCustomer(c.id);
-        return {
+      const allCustomers = await listCustomers(shop.id);
+      const customers = [];
+      for (const c of allCustomers) {
+        const entries = await entriesForCustomer(c.id);
+        customers.push({
           ...c,
           balance_sen: balanceSen(entries),
           entry_count: entries.length,
@@ -249,8 +253,8 @@ export async function POST(req: NextRequest) {
               !entries.some((x) => x.ref_entry_id === e.id && x.type === "confirm")
           ).length,
           disputed: entries.some((e) => e.type === "dispute"),
-        };
-      });
+        });
+      }
       const now = Date.now();
       const dayMs = 86400000;
       const totals = {
@@ -258,7 +262,8 @@ export async function POST(req: NextRequest) {
       };
       for (const c of customers) {
         totals.outstanding += Math.max(0, c.balance_sen);
-        for (const e of entriesForCustomer(c.id)) {
+        const entries = await entriesForCustomer(c.id);
+        for (const e of entries) {
           const age = now - new Date(e.created_at).getTime();
           if (e.type !== "debt") continue;
           if (age < dayMs) totals.today += e.amount_sen;
@@ -278,6 +283,6 @@ export async function POST(req: NextRequest) {
   }
 }
 
-function customerLinkToken(customerId: string): string | null {
+async function customerLinkToken(customerId: string): Promise<string | null> {
   return latestLinkForCustomer(customerId);
 }

@@ -14,15 +14,15 @@ export async function POST(req: NextRequest) {
   const tone: "lembut" | "biasa" | "tegas" = ["lembut", "biasa", "tegas"].includes(body?.tone) ? body.tone : "biasa";
   const language: "bm" | "english" | "manglish" = ["bm", "english", "manglish"].includes(body?.language) ? body.language : "bm";
 
-  const customer = getCustomer(customer_id);
+  const customer = await getCustomer(customer_id);
   if (!customer) return NextResponse.json({ error: "customer not found" }, { status: 404 });
   const shop = await getShop();
-  const balance = balanceSen(entriesForCustomer(customer_id));
+  const balance = balanceSen(await entriesForCustomer(customer_id));
 
   const fallback = fallbackReminder(customer.nickname, senToDisplay(balance), tone, language);
 
   if (!ilmuAvailable()) {
-    return NextResponse.json({ draft: fallback, tone_check: toneCheck(fallback, otherNames(shop.id, customer_id)), source: "local" });
+    return NextResponse.json({ draft: fallback, tone_check: toneCheck(fallback, await otherNames(shop.id, customer_id)), source: "local" });
   }
 
   const langDesc =
@@ -45,8 +45,8 @@ Tone: ${toneDesc}. Language: ${langDesc}. Write the reminder.`,
     });
 
     const message = String(draft.message ?? "").slice(0, 600);
-    const check = toneCheck(message, otherNames(shop.id, customer_id));
-    logUsage(shop.id, "reminder_drafted", `${tone}/${language}/ok=${check.ok}`);
+    const check = toneCheck(message, await otherNames(shop.id, customer_id));
+    await logUsage(shop.id, "reminder_drafted", `${tone}/${language}/ok=${check.ok}`);
     return NextResponse.json({
       draft: message,
       tone_check: check,
@@ -61,8 +61,8 @@ Tone: ${toneDesc}. Language: ${langDesc}. Write the reminder.`,
   }
 }
 
-function otherNames(shopId: string, exceptId: string): string[] {
-  return listCustomers(shopId).filter((c) => c.id !== exceptId).map((c) => c.nickname);
+async function otherNames(shopId: string, exceptId: string): Promise<string[]> {
+  return (await listCustomers(shopId)).filter((c) => c.id !== exceptId).map((c) => c.nickname);
 }
 
 // Offline fallback so reminders still work if the API is down (Risk: AI service).
