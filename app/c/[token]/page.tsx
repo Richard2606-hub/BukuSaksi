@@ -6,6 +6,8 @@ import { verifyChain, ChainIssue, ChainEntry } from "@/lib/chain";
 interface PageData {
   shop_name: string;
   customer: { nickname: string };
+  view_token: string;
+  is_confirm_token: boolean;
   balance_sen: number;
   entries: ChainEntry[];
   pending: { id: string; amount_sen: number; items: { name: string; qty: number }[]; code: string } | null;
@@ -27,6 +29,9 @@ const TYPE_LABEL: Record<string, string> = {
 
 export default function CustomerPage({ params }: { params: Promise<{ token: string }> }) {
   const [token, setToken] = useState<string | null>(null);
+  // Confirmed via a one-time link? Swap to the permanent view link so the page
+  // keeps working after every confirm token is spent (BUG 4).
+  const [activeToken, setActiveToken] = useState<string | null>(null);
   const [data, setData] = useState<PageData | null>(null);
   const [error, setError] = useState("");
   const [issues, setIssues] = useState<ChainIssue[] | null>(null);
@@ -44,7 +49,9 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
       setError("Pautan tidak sah.");
       return;
     }
-    setData(await res.json());
+    const json: PageData = await res.json();
+    setData(json);
+    setActiveToken(json.view_token ?? t);
   }, []);
 
   useEffect(() => {
@@ -53,12 +60,12 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
 
   // Semak: the browser downloads every entry and recomputes every hash itself with Web Crypto.
   async function semak() {
-    if (!token) return;
+    if (!activeToken) return;
     setChecking(true);
     const res = await fetch("/api/confirm", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token: activeToken }),
     });
     const json = await res.json();
     const browserIssues = await verifyChain(json.entries);
@@ -67,7 +74,8 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
   }
 
   async function decide(decision: "confirm" | "dispute") {
-    if (!token || !data?.pending) return;
+    // Confirm/dispute requires the one-time confirm token, not the view token.
+    if (!token || !data?.pending || !data.is_confirm_token) return;
     setBusy(true);
     const res = await fetch("/api/confirm", {
       method: "POST",
@@ -78,7 +86,12 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
     setBusy(false);
     if (res.ok) {
       setDecided(json.type);
-      load(token);
+      // The one-time token is spent: continue on the permanent view link.
+      if (json.view_url) {
+        const viewToken = json.view_url.split("/c/")[1];
+        if (viewToken) setActiveToken(viewToken);
+      }
+      load(json.view_url ? json.view_url.split("/c/")[1] : token);
     } else {
       setError(json.error ?? "Ralat");
     }
@@ -108,7 +121,7 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
         </div>
       </header>
 
-      {data.pending && !decided && (
+      {data.pending && data.is_confirm_token && !decided && (
         <section className="rounded-2xl bg-amber-500/10 border-2 border-amber-500 p-5 mb-6">
           <p className="text-sm text-amber-300 font-medium mb-2">Rekod baharu menunggu pengesahan anda:</p>
           <p className="text-3xl font-bold text-amber-200">{rm(data.pending.amount_sen)}</p>
@@ -143,6 +156,12 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
         <div className="rounded-2xl bg-red-900/30 border border-red-500 p-5 mb-6 text-center">
           <p className="font-bold text-red-300">Pemilik kedai akan hubungi anda untuk berbincang.</p>
         </div>
+      )}
+
+      {!data.is_confirm_token && !decided && (
+        <p className="text-xs text-muted mb-6 text-center">
+          Pautan kekal anda — simpan untuk semak baki bila-bila masa. Pengesahan hutang baharu datang melalui WhatsApp.
+        </p>
       )}
 
       <section>

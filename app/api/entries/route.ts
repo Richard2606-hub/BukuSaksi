@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   getShop, getCustomer, findCustomerByNickname, createCustomer,
   appendEntry, createBill, markBillPaid, entriesForCustomer,
-  issueConfirmToken, getEntry, getBill, latestLinkForCustomer,
+  issueConfirmToken, getEntry, getBill, customerViewToken, saveCustomerPhone,
   listCustomers,
 } from "@/lib/store";
 import { receiptCode, balanceSen } from "@/lib/chain";
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
       const base = new URL(req.url).origin;
       let wa: string | null = null;
       if (customer && customer.phone_e164) {
-        const linkToken = await customerLinkToken(customer.id);
+        const viewToken = await customerViewToken(customer.id);
         wa = waLink(
           customer.phone_e164,
           receiptMessage({
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
             customerNickname: customer.nickname,
             amountDisplay: senToDisplay(amount),
             code: receiptCode(entry.hash),
-            url: `${base}/c/${linkToken ?? ""}`,
+            url: `${base}/c/${viewToken ?? ""}`,
           })
         );
       }
@@ -170,14 +170,14 @@ export async function POST(req: NextRequest) {
         photo_path: body.photo_path ?? null,
       });
       const base = new URL(req.url).origin;
-      const linkToken = await customerLinkToken(customer.id);
+      const viewToken = await customerViewToken(customer.id);
       return NextResponse.json({
         bill,
         customer,
-        bill_url: `${base}/c/${linkToken ?? ""}`,
+        bill_url: `${base}/c/${viewToken ?? ""}`,
         wa_link: waLink(
           customer.phone_e164,
-          billMessage({ shopName: shop.name, items, totalDisplay: senToDisplay(total), url: `${base}/c/${linkToken ?? ""}` })
+          billMessage({ shopName: shop.name, items, totalDisplay: senToDisplay(total), url: `${base}/c/${viewToken ?? ""}` })
         ),
       });
     }
@@ -284,8 +284,4 @@ export async function POST(req: NextRequest) {
     default:
       return NextResponse.json({ error: `unknown action: ${action}` }, { status: 400 });
   }
-}
-
-async function customerLinkToken(customerId: string): Promise<string | null> {
-  return latestLinkForCustomer(customerId);
 }

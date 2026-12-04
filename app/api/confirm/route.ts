@@ -1,26 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  consumeToken, pendingConfirmEntry, getCustomerByToken,
+  consumeToken, pendingConfirmEntry, getCustomerByToken, getCustomerByViewToken,
   getShop, appendEntry, entriesForCustomer,
 } from "@/lib/store";
 import { verifyChain, balanceSen, receiptCode } from "@/lib/chain";
 
+
+// Resolve a link token to its customer. Two kinds (BUG 4):
+//  - confirm token: one-time, from a WhatsApp confirm message; also carries a pending entry
+//  - view token: permanent per-customer link for balance/history/Semak
+async function resolveCustomer(token: string) {
+  const byView = await getCustomerByViewToken(token);
+  if (byView) return { customer: byView, isConfirmToken: false };
+  const byConfirm = await getCustomerByToken(token);
+  if (byConfirm) return { customer: byConfirm, isConfirmToken: true };
+  return { customer: undefined, isConfirmToken: false };
+}
 
 // GET: customer page data (M6). The token is the key — no sign-in.
 export async function GET(req: NextRequest) {
   const token = new URL(req.url).searchParams.get("token");
   if (!token) return NextResponse.json({ error: "token required" }, { status: 400 });
 
-  const customer = await getCustomerByToken(token);
+  const { customer, isConfirmToken } = await resolveCustomer(token);
   if (!customer) return NextResponse.json({ error: "invalid link" }, { status: 404 });
 
   const shop = await getShop();
   const entries = await entriesForCustomer(customer.id);
-  const pending = await pendingConfirmEntry(token);
+  const pending = isConfirmToken ? await pendingConfirmEntry(token) : null;
 
   return NextResponse.json({
     shop_name: shop.name,
     customer: { id: customer.id, nickname: customer.nickname },
+    // View token so the page can keep working after confirmations are spent.
+    view_token: customer.view_token,
+    is_confirm_token: isConfirmToken,
     balance_sen: balanceSen(entries),
     entries,
     pending: pending
@@ -29,7 +43,7 @@ export async function GET(req: NextRequest) {
   });
 }
 
-// POST: confirm or dispute (M6 -> M7). One-time token; the customer's tap is the only path.
+// POST: confirm or dispute (M6 -> M7). Only an UNUSED one-time confirm token works.
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const token: string = body?.token ?? "";
@@ -61,6 +75,8 @@ export async function POST(req: NextRequest) {
     ok: true,
     type: result.type,
     code: receiptCode(result.hash),
+    // The page can switch to the permanent view link afterwards.
+    view_url: `/c/${customer.view_token}`,
   });
 }
 
@@ -68,7 +84,7 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const token: string = body?.token ?? "";
-  const customer = await getCustomerByToken(token);
+  const { customer } = await resolveCustomer(token);
   if (!customer) return NextResponse.json({ error: "invalid link" }, { status: 404 });
 
   const entries = await entriesForCustomer(customer.id);

@@ -20,6 +20,7 @@ export interface Customer {
   shop_id: string;
   nickname: string;
   phone_e164: string;
+  view_token: string;
   created_at: string;
 }
 export interface Bill {
@@ -155,11 +156,37 @@ export async function findCustomerByNickname(shopId: string, nickname: string): 
   return getLocal().customers.find((c) => c.shop_id === shopId && c.nickname.toLowerCase() === n);
 }
 
+function newViewToken(): string {
+  return randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "").slice(0, 16);
+}
+
+// Save a phone number on an existing customer (customers is not append-only;
+// entries is). Used when an owner adds a number after the fact (BUG 6).
+export async function saveCustomerPhone(customerId: string, phoneE164: string): Promise<Customer | undefined> {
+  if (useSupabase()) {
+    const { data, error } = await sb()
+      .from("customers")
+      .update({ phone_e164: phoneE164.trim() })
+      .eq("id", customerId)
+      .select()
+      .single();
+    if (error) throw new Error(`phone save failed: ${error.message}`);
+    return data as Customer;
+  }
+  const db = getLocal();
+  const c = db.customers.find((x) => x.id === customerId);
+  if (c) {
+    c.phone_e164 = phoneE164.trim();
+    saveLocal(db);
+  }
+  return c;
+}
+
 export async function createCustomer(shopId: string, nickname: string, phoneE164: string): Promise<Customer> {
   if (useSupabase()) {
     const { data, error } = await sb()
       .from("customers")
-      .insert({ shop_id: shopId, nickname: nickname.trim(), phone_e164: phoneE164.trim() })
+      .insert({ shop_id: shopId, nickname: nickname.trim(), phone_e164: phoneE164.trim(), view_token: newViewToken() })
       .select()
       .single();
     if (error) throw new Error(`customer create failed: ${error.message}`);
@@ -172,6 +199,7 @@ export async function createCustomer(shopId: string, nickname: string, phoneE164
     shop_id: shopId,
     nickname: nickname.trim(),
     phone_e164: phoneE164.trim(),
+    view_token: newViewToken(),
     created_at: new Date().toISOString(),
   };
   db.customers.push(c);
@@ -345,6 +373,32 @@ export async function issueConfirmToken(customerId: string, entryId: string): Pr
   db.confirm_tokens[token] = { customer_id: customerId, entry_id: entryId, used: false };
   saveLocal(db);
   return token;
+}
+
+// Permanent per-customer view link (BUG 4): never expires, identifies the
+// customer for balance/history/Semak. Confirmations still require a one-time
+// confirm token.
+export async function getCustomerByViewToken(viewToken: string): Promise<Customer | undefined> {
+  if (useSupabase()) {
+    const { data } = await sb().from("customers").select("*").eq("view_token", viewToken).maybeSingle();
+    return (data ?? undefined) as Customer | undefined;
+  }
+  // Lazily backfill local customers created before view tokens existed.
+  const db = getLocal();
+  let dirty = false;
+  for (const c of db.customers) {
+    if (!c.view_token) {
+      c.view_token = newViewToken();
+      dirty = true;
+    }
+  }
+  if (dirty) saveLocal(db);
+  return db.customers.find((c) => c.view_token === viewToken);
+}
+
+export async function customerViewToken(customerId: string): Promise<string | null> {
+  const c = await getCustomer(customerId);
+  return c?.view_token ?? null;
 }
 
 export async function getCustomerByToken(token: string): Promise<Customer | undefined> {
