@@ -247,6 +247,9 @@ export async function appendEntry(input: {
         ref_entry_id: entry.ref_entry_id,
         bill_id: entry.bill_id,
         note: entry.note,
+        // Explicit: Postgres now() would otherwise differ from the hashed timestamp
+        // (different precision/format), breaking Semak for every stored entry.
+        created_at: entry.created_at,
         prev_hash: entry.prev_hash,
         hash: entry.hash,
       })

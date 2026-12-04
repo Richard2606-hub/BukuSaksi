@@ -139,3 +139,55 @@ describe("receiptCode and chain helpers", () => {
     expect(nextPrevHash([])).toBe("0".repeat(64));
   });
 });
+
+describe("created_at normalisation (BUG 1: Supabase timestamp formats)", () => {
+  it("hashes identically across ISO, Postgres space-separated, and microsecond formats", async () => {
+    const base = mkEntry({ seq: 1, prev_hash: "0".repeat(64), type: "debt", amount_sen: 500 });
+
+    const iso = { ...base, created_at: "2026-12-04T14:00:00.123Z" };
+    const pgSpace = { ...base, created_at: "2026-12-04 14:00:00.123+00" };
+    const pgMicro = { ...base, created_at: "2026-12-04T14:00:00.123000+00:00" };
+
+    const h1 = await hashEntry(iso);
+    const h2 = await hashEntry(pgSpace);
+    const h3 = await hashEntry(pgMicro);
+    expect(h2).toBe(h1);
+    expect(h3).toBe(h1);
+  });
+
+  it("verifyChain accepts an entry whose created_at was read back in Postgres format", async () => {
+    const entry = mkEntry({ seq: 1, prev_hash: "0".repeat(64), type: "debt", amount_sen: 700 });
+    entry.created_at = "2026-12-04T14:00:00.123Z";
+    const stored: ChainEntry = { ...(entry as ChainEntry), hash: await hashEntry(entry) };
+
+    // Simulate Postgres round-trip: space separator, microseconds, +00 offset
+    const readBack: ChainEntry = {
+      ...stored,
+      created_at: "2026-12-04 14:00:00.123000+00",
+    };
+    expect(await verifyChain([readBack])).toEqual([]);
+  });
+
+  it("different milliseconds always hash differently", async () => {
+    const base = mkEntry({ seq: 1, prev_hash: "0".repeat(64), type: "debt", amount_sen: 100 });
+    const h = await hashEntry({ ...base, created_at: "2026-12-04T14:00:00.123Z" });
+    const h3 = await hashEntry({ ...base, created_at: "2026-12-04T14:00:00.124Z" });
+    expect(h3).not.toBe(h);
+  });
+
+  it("zero-padded microsecond read-back of a ms-precision write verifies (the real round-trip)", async () => {
+    // appendEntry writes ms precision ("...123Z"); Postgres stores ...123000 and
+    // may read back in any of these formats. All must verify against the stored hash.
+    const entry = mkEntry({ seq: 1, prev_hash: "0".repeat(64), type: "payment", amount_sen: 250 });
+    entry.created_at = "2026-12-04T09:30:00.500Z";
+    const stored: ChainEntry = { ...(entry as ChainEntry), hash: await hashEntry(entry) };
+    for (const fmt of [
+      "2026-12-04 09:30:00.500+00",
+      "2026-12-04T09:30:00.500000+00:00",
+      "2026-12-04 09:30:00.5+00",
+      "2026-12-04T09:30:00.500Z",
+    ]) {
+      expect(await verifyChain([{ ...stored, created_at: fmt }])).toEqual([]);
+    }
+  });
+});

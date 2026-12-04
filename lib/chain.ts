@@ -43,6 +43,15 @@ export function canonicalJSON(obj: unknown): string {
   return JSON.stringify(canon(obj));
 }
 
+// Postgres returns timestamps like "2026-12-04 14:00:00.123456+00" which differ
+// from the ISO string the hash was computed with. Normalise to millisecond ISO
+// on both server and browser so the recomputed hash always matches.
+export function normaliseCreatedAt(created_at: string): string {
+  const d = new Date(created_at);
+  if (Number.isNaN(d.getTime())) return created_at;
+  return d.toISOString();
+}
+
 export function entryPayload(entry: Omit<ChainEntry, "hash">): string {
   return canonicalJSON({
     shop_id: entry.shop_id,
@@ -51,7 +60,7 @@ export function entryPayload(entry: Omit<ChainEntry, "hash">): string {
     type: entry.type,
     amount_sen: entry.amount_sen,
     items: entry.items,
-    created_at: entry.created_at,
+    created_at: normaliseCreatedAt(entry.created_at),
     prev_hash: entry.prev_hash,
   });
 }
