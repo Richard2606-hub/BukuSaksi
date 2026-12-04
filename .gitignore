@@ -43,3 +43,6 @@ next-env.d.ts
 # local dev store
 data/
 .env.local
+
+# local logs
+debug.log
