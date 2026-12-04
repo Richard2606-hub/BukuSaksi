@@ -18,7 +18,7 @@ export default function UkurPage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md mx-auto">
+    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md sm:max-w-2xl mx-auto">
       <div className="flex items-center gap-2 mb-4">
         <Link href="/" className="text-blue-600">← Utama</Link>
         <h1 className="text-xl font-bold">Ukur (log penggunaan)</h1>
@@ -26,7 +26,7 @@ export default function UkurPage() {
       {!data && <p className="text-slate-500">Memuat…</p>}
       {data && (
         <>
-          <div className="grid grid-cols-2 gap-2 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-white border p-3">
               <div className="text-xs text-slate-500">Pelanggan</div>
               <div className="font-bold">{data.customer_count}</div>

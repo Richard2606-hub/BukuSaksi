@@ -96,7 +96,7 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md mx-auto pb-16">
+    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md sm:max-w-lg mx-auto pb-16">
       <header className="text-center mb-6">
         <p className="text-sm text-slate-500">{data.shop_name}</p>
         <h1 className="text-2xl font-bold">Hai, {data.customer.nickname} 👋</h1>

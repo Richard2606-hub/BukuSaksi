@@ -1,6 +1,6 @@
 export default function AboutPage() {
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md mx-auto text-sm leading-relaxed">
+    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md sm:max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
       <h1 className="text-xl font-bold mb-4">Tentang Buku Saksi</h1>
       <p className="text-slate-700">
         Hutang dicatat, pelanggan jadi saksi. Buku Saksi ialah buku bil dan hutang untuk kedai runcit,

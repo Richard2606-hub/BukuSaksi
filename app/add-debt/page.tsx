@@ -70,7 +70,7 @@ export default function AddDebtPage() {
   const total = parsed?.items.reduce((t, i) => t + i.qty * i.price_sen, 0) ?? 0;
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md mx-auto">
+    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md sm:max-w-lg mx-auto">
       <div className="flex items-center gap-2 mb-4">
         <Link href="/" className="text-blue-600">← Utama</Link>
         <h1 className="text-xl font-bold">Catat Cepat</h1>

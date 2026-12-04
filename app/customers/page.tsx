@@ -59,7 +59,7 @@ export default function CustomersPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md mx-auto pb-24">
+    <main className="min-h-screen bg-slate-50 px-4 py-8 max-w-md sm:max-w-2xl mx-auto pb-24">
       <div className="flex items-center gap-2 mb-4">
         <Link href="/" className="text-blue-600">← Utama</Link>
         <h1 className="text-xl font-bold">Papan Kedai</h1>
@@ -95,7 +95,7 @@ export default function CustomersPage() {
 
       <ul className="space-y-3">
         {data?.customers.map((c) => (
-          <li key={c.id} className="rounded-xl bg-white border border-slate-200 p-4">
+          <li key={c.id} className="rounded-xl bg-white border border-slate-200 p-4 sm:p-5">
             <div className="flex justify-between items-start">
               <div>
                 <div className="font-semibold flex items-center gap-2">
