@@ -14,7 +14,8 @@ export default function SnapBillPage() {
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState<{ bill_id: string; wa_link: string; total: number } | null>(null);
+  const [done, setDone] = useState<{ bill_id: string; customer_id: string; wa_link: string; total: number } | null>(null);
+  const [receipt, setReceipt] = useState<{ code: string; wa_link: string | null } | null>(null);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -53,21 +54,28 @@ export default function SnapBillPage() {
     });
     const json = await res.json();
     setBusy(false);
-    if (res.ok) setDone({ bill_id: json.bill.id, wa_link: json.wa_link, total: json.bill.total_sen });
+    if (res.ok) {
+      setReceipt(null);
+      setDone({ bill_id: json.bill.id, customer_id: json.customer.id, wa_link: json.wa_link, total: json.bill.total_sen });
+    }
     else setError(json.error ?? "gagal");
   }
 
   async function markPaid() {
     if (!done) return;
-    setBusy(true);
-    await fetch("/api/entries", {
+    setBusy(true); setError("");
+    const res = await fetch("/api/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "payment.record", customer_id: null, amount_sen: done.total, bill_id: done.bill_id }),
+      body: JSON.stringify({ action: "payment.record", customer_id: done.customer_id, amount_sen: done.total, bill_id: done.bill_id }),
     });
+    const json = await res.json();
     setBusy(false);
-    alert("Bil ditanda dah bayar — resit dimeterai dalam rantaian.");
-    setDone(null); setItems(null); setPreview(null); setCustomer(""); setPhone("");
+    if (!res.ok) {
+      setError(json.error ?? "Gagal rekod bayaran — cuba lagi.");
+      return;
+    }
+    setReceipt({ code: json.code, wa_link: json.wa_link ?? null });
   }
 
   async function sendForConfirm() {
@@ -147,14 +155,28 @@ export default function SnapBillPage() {
           <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl bg-green-600 text-white py-3 font-semibold">
             💬 Hantar bil di WhatsApp
           </a>
-          <div className="grid grid-cols-2 gap-2 mt-2">
-            <button onClick={markPaid} className="rounded-xl bg-emerald-700 text-white py-2 text-sm font-semibold">
-              ✅ Dah bayar → resit
-            </button>
-            <button onClick={sendForConfirm} className="rounded-xl bg-amber-600 text-white py-2 text-sm font-semibold">
-              ⏳ Bayar nanti → hutang
-            </button>
-          </div>
+          {receipt ? (
+            <div className="mt-3 rounded-lg bg-[var(--card)] border border-emerald-600 p-3 text-sm">
+              <p className="text-emerald-300 font-semibold">Resit dimeterai ✅</p>
+              <p className="mt-1">Kod resit: <span className="font-mono font-bold">{receipt.code}</span></p>
+              {receipt.wa_link ? (
+                <a href={receipt.wa_link} target="_blank" rel="noreferrer" className="mt-2 block text-center rounded-lg bg-green-600 text-white py-2 font-semibold">
+                  💬 Hantar resit di WhatsApp
+                </a>
+              ) : (
+                <p className="text-muted mt-2 text-xs">Tiada nombor WhatsApp pelanggan — resit direkodkan dalam rantaian sahaja.</p>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <button onClick={markPaid} className="rounded-xl bg-emerald-700 text-white py-2 text-sm font-semibold">
+                ✅ Dah bayar → resit
+              </button>
+              <button onClick={sendForConfirm} className="rounded-xl bg-amber-600 text-white py-2 text-sm font-semibold">
+                ⏳ Bayar nanti → hutang
+              </button>
+            </div>
+          )}
           <p className="text-xs text-muted mt-2">Dah bayar: hanya tekan selepas semak aplikasi bank/e-wallet sendiri.</p>
         </div>
       )}
