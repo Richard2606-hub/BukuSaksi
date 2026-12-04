@@ -18,7 +18,9 @@ export default function AddDebtPage() {
   const [source, setSource] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ wa_link: string; confirm_url: string; code: string; amount: number } | null>(null);
+  const [phone, setPhone] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [done, setDone] = useState<{ wa_link: string | null; confirm_url: string; view_url: string; code: string; amount: number } | null>(null);
 
   async function parse() {
     setBusy(true); setError(""); setParsed(null); setDone(null);
@@ -46,15 +48,25 @@ export default function AddDebtPage() {
     const res = await fetch("/api/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "debt.create", customer_nickname: parsed.customer, items: parsed.items, total_sen: total }),
+      body: JSON.stringify({ action: "debt.create", customer_nickname: parsed.customer, customer_phone: phone, items: parsed.items, total_sen: total }),
     });
     const json = await res.json();
     setBusy(false);
     if (res.ok) {
-      setDone({ wa_link: json.wa_link, confirm_url: json.confirm_url, code: json.code, amount: total });
-      setParsed(null); setLine("");
+      setDone({ wa_link: json.wa_link ?? null, confirm_url: json.confirm_url, view_url: json.view_url ?? "", code: json.code, amount: total });
+      setParsed(null); setLine(""); setPhone(""); setCopied(false);
     } else {
       setError(json.error ?? "gagal simpan");
+    }
+  }
+
+  async function copyLink() {
+    if (!done) return;
+    try {
+      await navigator.clipboard.writeText(done.confirm_url);
+      setCopied(true);
+    } catch {
+      // Clipboard unavailable (e.g. HTTP): select the visible link text instead.
     }
   }
 
@@ -107,6 +119,13 @@ export default function AddDebtPage() {
             className="w-full rounded-lg border border-[var(--border)] p-2 font-semibold"
             placeholder="Nama pelanggan"
           />
+          <input
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            className="mt-2 w-full rounded-lg border border-[var(--border)] p-2 text-sm"
+            placeholder="No. WhatsApp pelanggan (pilihan, cth 0123456789)"
+            inputMode="tel"
+          />
           <ul className="mt-3 space-y-2">
             {parsed.items.map((item, idx) => (
               <li key={idx} className="grid grid-cols-[2fr_3rem_4.5rem] gap-2">
@@ -130,10 +149,22 @@ export default function AddDebtPage() {
         <div className="mt-6 rounded-xl bg-emerald-900/30 border border-emerald-600 p-4">
           <p className="font-semibold text-emerald-300">Hutang dicatat ✅</p>
           <p className="text-sm text-emerald-300 mt-1">Jumlah: RM{rm(done.amount)} · Kod resit: <span className="font-mono font-bold">{done.code}</span></p>
-          <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl bg-green-600 text-white py-3 font-semibold">
-            💬 Hantar di WhatsApp
-          </a>
-          <p className="text-xs text-muted mt-2 break-all">Pautkan sah: {done.confirm_url}</p>
+          {done.wa_link ? (
+            <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl bg-green-600 text-white py-3 font-semibold">
+              💬 Hantar di WhatsApp
+            </a>
+          ) : (
+            <div className="mt-3">
+              <button onClick={copyLink} className="w-full rounded-xl bg-blue-600 text-white py-3 font-semibold">
+                {copied ? "✅ Pautan disalin" : "📋 Salin pautan pengesahan"}
+              </button>
+              <p className="text-xs text-muted mt-2 text-center">Tiada nombor WhatsApp — hantar pautan ini kepada pelanggan secara lain.</p>
+            </div>
+          )}
+          <p className="text-xs text-muted mt-2 break-all">Pautan sah: {done.confirm_url}</p>
+          {done.view_url && (
+            <p className="text-xs text-muted mt-1 break-all">Pautan kekal pelanggan: {done.view_url}</p>
+          )}
         </div>
       )}
     </main>

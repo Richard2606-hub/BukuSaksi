@@ -52,6 +52,10 @@ export async function POST(req: NextRequest) {
       let customer = await findCustomerByNickname(shop.id, body.customer_nickname);
       if (!customer) {
         customer = await createCustomer(shop.id, body.customer_nickname, body.customer_phone ?? "");
+      } else if (!customer.phone_e164 && body.customer_phone) {
+        // Existing customer with no number: save the one just entered
+        // (customers is not append-only; entries is).
+        customer = (await saveCustomerPhone(customer.id, body.customer_phone)) ?? customer;
       }
       const entry = await appendEntry({
         shop_id: shop.id,
@@ -64,19 +68,30 @@ export async function POST(req: NextRequest) {
       const token = await issueConfirmToken(customer.id, entry.id);
       const base = new URL(req.url).origin;
       const link = `${base}/c/${token}`;
-      const wa = waLink(
-        customer.phone_e164,
-        confirmMessage({
-          shopName: shop.name,
-          customerNickname: customer.nickname,
-          amountDisplay: senToDisplay(total),
-          date: new Date().toLocaleDateString("en-MY"),
-          itemsLine: items.map((i) => `${i.name} x${i.qty}`).join(", "),
-          url: link,
-          code: receiptCode(entry.hash),
-        })
-      );
-      return NextResponse.json({ entry, customer, confirm_url: link, wa_link: wa, code: receiptCode(entry.hash) });
+      const viewToken = await customerViewToken(customer.id);
+      // wa_link is null when there is no recipient: the UI shows a copy-link fallback.
+      const wa = customer.phone_e164
+        ? waLink(
+            customer.phone_e164,
+            confirmMessage({
+              shopName: shop.name,
+              customerNickname: customer.nickname,
+              amountDisplay: senToDisplay(total),
+              date: new Date().toLocaleDateString("en-MY"),
+              itemsLine: items.map((i) => `${i.name} x${i.qty}`).join(", "),
+              url: link,
+              code: receiptCode(entry.hash),
+            })
+          )
+        : null;
+      return NextResponse.json({
+        entry,
+        customer,
+        confirm_url: link,
+        wa_link: wa,
+        view_url: `${base}/c/${viewToken ?? ""}`,
+        code: receiptCode(entry.hash),
+      });
     }
 
     case "payment.record": {
