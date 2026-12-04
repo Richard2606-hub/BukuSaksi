@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { downscaleImage } from "@/lib/image";
 
 interface Row {
   customer: string;
@@ -19,12 +20,15 @@ export default function ImportPage() {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
-  function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setPreview(reader.result as string);
-    reader.readAsDataURL(file);
+    setError("");
+    try {
+      setPreview(await downscaleImage(file));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal baca imej.");
+    }
   }
 
   async function readPage() {
@@ -37,6 +41,10 @@ export default function ImportPage() {
     });
     const json = await res.json();
     setBusy(false);
+    if (res.status === 413) {
+      setError("Foto terlalu besar untuk dihantar — cuba ambil gambar dengan jarak lebih dekat.");
+      return;
+    }
     if (res.ok && json.rows?.length) setRows(json.rows);
     else setError(json.error ?? "Tiada baris dikesan.");
   }

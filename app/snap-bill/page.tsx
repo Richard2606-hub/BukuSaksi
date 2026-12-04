@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { downscaleImage } from "@/lib/image";
 
 interface Item { name: string; qty: number; price_sen: number }
 
@@ -20,9 +21,13 @@ export default function SnapBillPage() {
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setPreview(reader.result as string);
-    reader.readAsDataURL(file);
+    setError("");
+    try {
+      // Downscale before preview/send: phone photos can exceed Vercel's 4.5 MB body limit.
+      setPreview(await downscaleImage(file));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal baca imej.");
+    }
   }
 
   async function readPhoto() {
@@ -36,6 +41,11 @@ export default function SnapBillPage() {
     });
     const json = await res.json();
     setBusy(false);
+    if (res.status === 413) {
+      setError("Foto terlalu besar untuk dihantar — cuba ambil gambar dengan jarak lebih dekat.");
+      setItems([]);
+      return;
+    }
     if (res.ok && json.items?.length) {
       setItems(json.items);
     } else {
