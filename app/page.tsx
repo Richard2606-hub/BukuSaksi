@@ -1,8 +1,41 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { getOwner } from "@/lib/auth";
+import AccountLink from "./account-link";
+
+// Header-right auth link. Falls back to "Log masuk" while the owner check streams.
+async function AuthLink() {
+  const owner = await getOwner();
+  return owner ? (
+    <AccountLink email={owner.email} />
+  ) : (
+    <Link
+      href="/login"
+      className="rounded-full bg-blue-600 text-white px-4 py-2 text-sm font-semibold shadow hover:bg-blue-700 transition"
+    >
+      Log masuk
+    </Link>
+  );
+}
 
 export default function Home() {
   return (
-    <main className="min-h-screen px-4 py-8 sm:py-14 max-w-md sm:max-w-2xl lg:max-w-4xl mx-auto">
+    <main className="min-h-screen px-4 py-8 sm:py-14 max-w-md sm:max-w-2xl lg:max-w-4xl mx-auto relative">
+      <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+        <Suspense
+          fallback={
+            <Link
+              href="/login"
+              className="rounded-full bg-blue-600 text-white px-4 py-2 text-sm font-semibold shadow hover:bg-blue-700 transition"
+            >
+              Log masuk
+            </Link>
+          }
+        >
+          <AuthLink />
+        </Suspense>
+      </div>
+
       <header className="text-center mb-8 sm:mb-12">
         <h1 className="text-3xl sm:text-4xl font-bold text-[var(--text)]">Buku Saksi</h1>
         <p className="text-muted mt-1 text-sm sm:text-base">Hutang dicatat, pelanggan jadi saksi.</p>
@@ -33,7 +66,7 @@ export default function Home() {
         </Link>
       </nav>
 
-      <nav className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-8 sm:mt-12 text-sm">
+      <nav className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-8 sm:mt-12 text-sm">
         <Link href="/customers" className="rounded-xl surface border p-3 text-center font-medium hover:hoverable transition">
           👥 Pelanggan
         </Link>
@@ -45,6 +78,9 @@ export default function Home() {
         </Link>
         <Link href="/about" className="rounded-xl surface border p-3 text-center font-medium hover:hoverable transition">
           ℹ️ Tentang
+        </Link>
+        <Link href="/account" className="rounded-xl surface border p-3 text-center font-medium hover:hoverable transition sm:col-span-1 col-span-2">
+          👤 Akaun
         </Link>
       </nav>
 
