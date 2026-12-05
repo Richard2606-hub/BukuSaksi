@@ -9,7 +9,7 @@ interface Item { name: string; qty: number; price_sen: number }
 function rm(sen: number): string { return (sen / 100).toFixed(2); }
 
 export default function SnapBillPage() {
-  const [preview, setPreview] = useState<string | null>(null);
+  const [previews, setPreviews] = useState<string[]>([]);
   const [items, setItems] = useState<Item[] | null>(null);
   const [customer, setCustomer] = useState("");
   const [phone, setPhone] = useState("");
@@ -19,12 +19,15 @@ export default function SnapBillPage() {
   const [receipt, setReceipt] = useState<{ code: string; wa_link: string | null } | null>(null);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = ""; // allow re-picking the same file(s)
+    if (!files.length) return;
     setError("");
     try {
       // Downscale before preview/send: phone photos can exceed Vercel's 4.5 MB body limit.
-      setPreview(await downscaleImage(file));
+      const added: string[] = [];
+      for (const file of files) added.push(await downscaleImage(file));
+      setPreviews((prev) => [...prev, ...added]);
       setItems(null);
       setDone(null);
       setReceipt(null);
@@ -33,27 +36,40 @@ export default function SnapBillPage() {
     }
   }
 
-  async function readPhoto() {
-    if (!preview) return;
-    setBusy(true); setError(""); setItems(null);
-    const base64 = preview.split(",")[1];
+  function removePreview(idx: number) {
+    setPreviews((prev) => prev.filter((_, i) => i !== idx));
+    setItems(null);
+    setDone(null);
+    setReceipt(null);
+  }
+
+  async function readOnePhoto(dataUrl: string) {
+    const base64 = dataUrl.split(",")[1];
     const res = await fetch("/api/ocr", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ image_base64: base64, kind: "order" }),
     });
     const json = await res.json();
-    setBusy(false);
-    if (res.status === 413) {
-      setError("Foto terlalu besar untuk dihantar — cuba ambil gambar dengan jarak lebih dekat.");
+    if (res.status === 413) throw new Error("Foto terlalu besar untuk dihantar — cuba ambil gambar dengan jarak lebih dekat.");
+    if (!res.ok) throw new Error(json.error ?? "Tiada item dikesan pada salah satu foto.");
+    if (!json.items?.length) return [];
+    return json.items as Item[];
+  }
+
+  async function readPhoto() {
+    if (!previews.length) return;
+    setBusy(true); setError(""); setItems(null);
+    try {
+      const merged: Item[] = [];
+      for (const p of previews) merged.push(...await readOnePhoto(p));
+      setItems(merged);
+      if (!merged.length) setError("Tiada item dikesan — boleh taip manual di bawah.");
+    } catch (err) {
       setItems([]);
-      return;
-    }
-    if (res.ok && json.items?.length) {
-      setItems(json.items);
-    } else {
-      setError(json.error ?? "Tiada item dikesan — boleh taip manual di bawah.");
-      setItems([]);
+      setError(err instanceof Error ? err.message : "Gagal baca foto.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -125,11 +141,23 @@ export default function SnapBillPage() {
 
       <div className="photo-review">
         <div className="photo-source">
-          <PhotoPicker label={preview ? "Tukar foto" : "Ambil foto pesanan"} onChange={onFile} />
-          {preview && (
-            <img src={preview} alt="pesanan" className="mt-3 rounded-xl max-h-48 object-cover" />
+          <PhotoPicker label={previews.length ? "Tambah foto lagi" : "Ambil foto pesanan"} onChange={onFile} multiple />
+          {previews.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {previews.map((p, idx) => (
+                <div key={idx} className="relative">
+                  <img src={p} alt={`pesanan ${idx + 1}`} className="rounded-xl max-h-48 object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => removePreview(idx)}
+                    aria-label="Buang foto"
+                    className="absolute top-1 right-1 h-6 w-6 rounded-full bg-black/60 text-white text-xs font-bold"
+                  >×</button>
+                </div>
+              ))}
+            </div>
           )}
-          {preview && !items && (
+          {previews.length > 0 && !items && (
             <button onClick={readPhoto} disabled={busy} className="mt-3 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
               {busy ? "ILMU sedang baca…" : "Baca pesanan"}
             </button>

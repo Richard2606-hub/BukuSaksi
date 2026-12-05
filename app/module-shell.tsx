@@ -49,13 +49,13 @@ export function ModuleShell({ title, path, children, customer = false }: {
   );
 }
 
-export function PhotoPicker({ label, onChange }: {
-  label: string; onChange: React.ChangeEventHandler<HTMLInputElement>;
+export function PhotoPicker({ label, onChange, multiple }: {
+  label: string; onChange: React.ChangeEventHandler<HTMLInputElement>; multiple?: boolean;
 }) {
   return (
     <label className="photo-picker">
       <HomeIcon name="camera" /><span>{label}</span>
-      <input type="file" accept="image/*" capture="environment" onChange={onChange} />
+      <input type="file" accept="image/*" capture="environment" multiple={multiple} onChange={onChange} />
     </label>
   );
 }
