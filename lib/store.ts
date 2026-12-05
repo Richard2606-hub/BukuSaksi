@@ -76,10 +76,16 @@ function loadLocal(): DB {
 function saveLocal(db: DB) {
   fs.mkdirSync(dataDir(), { recursive: true });
   fs.writeFileSync(dataFile(), JSON.stringify(db, null, 2));
+  try {
+    memoryMtime = fs.statSync(dataFile()).mtimeMs;
+  } catch {
+    memoryMtime = 0;
+  }
 }
 
 let memory: DB | null = null;
 let memoryDir: string | null = null;
+let memoryMtime = 0;
 
 export function isSupabaseEnabled(): boolean {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -97,9 +103,17 @@ function sb(): SupabaseClient {
 
 function getLocal(): DB {
   const dir = dataDir();
-  if (!memory || memoryDir !== dir) {
+  const file = dataFile();
+  let diskMtime = 0;
+  try {
+    diskMtime = fs.statSync(file).mtimeMs;
+  } catch {
+    diskMtime = 0;
+  }
+  if (!memory || memoryDir !== dir || (diskMtime !== 0 && diskMtime !== memoryMtime)) {
     memory = loadLocal();
     memoryDir = dir;
+    memoryMtime = diskMtime;
   }
   return memory;
 }

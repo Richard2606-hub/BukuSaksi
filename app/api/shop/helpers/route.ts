@@ -9,7 +9,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Sends the invitation email so the helper knows they were added. The
 // membership row (not the email) is what grants access, so a failed send
 // never blocks the owner — it is reported back as "invited: false".
-async function sendInviteEmail(email: string): Promise<boolean> {
+async function sendInviteEmail(email: string, redirectTo: string): Promise<boolean> {
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return false;
   try {
     const admin = createClient(
@@ -17,7 +17,7 @@ async function sendInviteEmail(email: string): Promise<boolean> {
       process.env.SUPABASE_SERVICE_ROLE_KEY,
       { auth: { persistSession: false } }
     );
-    const { error } = await admin.auth.admin.inviteUserByEmail(email);
+    const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo });
     return !error;
   } catch {
     return false;
@@ -52,7 +52,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `Had ${MAX_HELPERS} pembantu sudah penuh. Buang seorang dahulu.` }, { status: 409 });
   }
   const m = await addHelper(guard.ctx.shop.id, email);
-  const invited = await sendInviteEmail(m.email);
+  const redirectTo = new URL("/api/auth/callback", new URL(req.url).origin).toString();
+  const invited = await sendInviteEmail(m.email, redirectTo);
   return NextResponse.json({
     member: { email: m.email, role: m.role, joined: Boolean(m.user_id) },
     invited,
