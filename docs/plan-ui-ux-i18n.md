@@ -16,7 +16,7 @@ Written 5 Dec 2026. Priorities set by the owner: **interactivity, simplicity, ea
 ## 1. What already works (keep it)
 
 - **A real identity, not a template.** The ledger paper, deep green and serif headings feel like a *buku 555*. Don't replace this with a generic card UI.
-- **Safe flows.** Code computes the money, and the owner reviews every AI result before saving. Customers confirm with one big "Ya, betul / Tak betul" choice.
+- **Safe flows.** Code computes the money, and the owner reviews every AI result before saving. Customers confirm with one big "Ya, sahkan / Tak betul" choice.
 - **Solid basics:**
   - 44 px tap targets and visible focus outlines.
   - 16 px inputs on mobile, so iOS doesn't zoom.
@@ -124,7 +124,7 @@ Follow frontend-design: one deliberate moment beats effects everywhere, and moti
 
 1. Pressed feedback on buttons and links: `:active { transform: scale(.98) }`.
 2. The review card unfolds once (opacity + height) when ILMU returns a result.
-3. A success tick draws in on the "Hutang dicatat" and "Resit dimeterai" cards.
+3. A success tick draws in on the "Hutang dicatat" and "Resit disimpan kekal" cards.
 4. A newly added list row gets a brief background highlight.
 5. Skeleton rows instead of "Memuat…" on Pelanggan and the customer page.
 
@@ -249,14 +249,14 @@ Draft for native review.
 | Receipt / Receipt code | Resit / Kod resit | Receipt / Receipt code | 收据 / 收据编号 |
 | Balance | Baki | Balance | 余额 |
 | Paid | Dah bayar | Paid | 已付款 |
-| Pay later | Bayar nanti | Pay later | 稍后付款 |
+| Pay later (bill becomes a debt) | Jadikan hutang | Make it a debt | 转为赊账 |
 | Confirm / Not correct | Sahkan / Tak betul | Confirm / Not correct | 确认 / 不对 |
 | Reminder | Peringatan | Reminder | 提醒 |
 | Tone: gentle / normal / firm | Lembut / Biasa / Tegas | Gentle / Normal / Firm | 温和 / 普通 / 坚定 |
 | Important | Penting | Important | 重要 |
 | Finished / Not finished | Selesai / Belum selesai | Settled / Not settled | 已结清 / 未结清 |
 | Import book | Import Buku | Import book | 导入账本 |
-| Stats (Ukur) | Ukur | Stats | 统计 |
+| Stats (Ukur) | Statistik | Stats | 统计 |
 | Account | Akaun | Account | 账户 |
 | About | Tentang | About | 关于 |
 
@@ -332,7 +332,17 @@ Draft for native review.
   - Kept as they are:
     - N2: weights and h1 line-height, because §1 keeps the bold Georgia identity.
     - N19: the payment sheet stays a modal, a documented exception, because F3 chose it and a receipt can't be undone.
-  - Left for later: the remaining copy rows.
+  - Copy rows, done on 6 Dec 2026: CC5–CC7, the smaller repeats, CB5–CB7, CB10–CB17, CE8–CE12 and CZ8–CZ12.
+    - Customer page buttons follow the glossary: "Ya, sahkan / Tak betul", "Yes, confirm / Not correct", "确认 / 不对".
+    - The history shows one legend, and each receipt code alone in mono. The pending card uses the same short date as the history.
+    - Buttons start with a verb: "Rekod bayaran", "Dah bayar, keluarkan resit" and "Jadikan hutang", with the same pattern in EN and 中文.
+    - BM: "Statistik", "Ubah", "aplikasi bank", "Tangkapan skrin", "butiran bank" and "Resit disimpan kekal". "Import" stays, as the glossary has it.
+    - EN headline: "Every debt written, every customer a witness." This is also the tagline on Tentang and in the page description. At 375 × 812 the home no longer scrolls.
+    - 中文:
+      - A space goes only between Chinese and Latin text. `fmt()` adds it around a name, so it shows "阿明你好" but "Ali 你好".
+      - Lists use 、 and ×, and labels use a full-width colon.
+      - 我们不保证的事.
+  - Still to do, by people: native review of every row marked Native, and the usability test.
 
 | # | Milestone | Done when | Effort |
 |---|---|---|---|

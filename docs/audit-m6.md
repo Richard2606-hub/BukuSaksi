@@ -3,13 +3,16 @@
 Written 5 Dec 2026, for milestone M6 in `docs/plan-ui-ux-i18n.md`. This file only reports findings; nothing in the app was changed.
 
 > **Status, 6 Dec 2026:**
-> - Fixed: F1–F11, F13–F23, and copy rows CC1–CC4, CB8, CB9, CE1–CE3, CZ1–CZ7, CZ13 and CZ14.
+> - Fixed: F1–F11 and F13–F23.
 > - Dropped: F12. By the owner's decision the app opens in English, with no chooser.
 > - Fixed: N1, N3–N18 and N20.
 > - Kept by decision:
 >   - N2: plan §1 keeps the bold Georgia identity.
 >   - N19: the payment sheet stays a modal, as a documented exception.
-> - Still open: the other copy rows.
+> - Copy rows: all done, and the Native rows still need a native reader.
+>   - Earlier: CC1–CC4 (which cover CB1–CB4 and CE4–CE7), CB8, CB9, CE1–CE3, CZ1–CZ7, CZ13 and CZ14.
+>   - 6 Dec: CC5–CC7, the smaller repeats, CB5–CB7, CB10–CB17, CE8–CE12 and CZ8–CZ12.
+> - CC7 keeps the glossary's "Tak betul / Not correct / 不对" for the second button, so the follow-up dispute question and the Pelanggan tag stay the same word.
 > - See plan §5, M6.
 
 ## 0. How this was run

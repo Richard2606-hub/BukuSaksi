@@ -1,7 +1,7 @@
 "use client";
 
 import { senToDisplay } from "@/lib/totals";
-import { fmt } from "@/lib/i18n";
+import { fmt, itemsLine } from "@/lib/i18n";
 import { ModuleShell } from "@/app/module-shell";
 import { useT } from "@/app/i18n-provider";
 import { HomeIcon } from "@/app/home-icons";
@@ -34,7 +34,7 @@ const postEntries = (body: object) =>
   fetch("/api/entries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export default function AddDebtPage() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const msgLang = useMessageLang();
   const [line, setLine] = useState("");
   const [parsed, setParsed] = useState<Parsed | null>(null);
@@ -277,7 +277,7 @@ export default function AddDebtPage() {
                   <div className="min-w-0">
                     <p className="font-semibold">{d.customer_nickname}</p>
                     <p className="text-xs text-muted mt-0.5">
-                      {d.items.map((i) => `${i.name} x${i.qty}`).join(", ")} · <span className="font-mono">{d.code}</span>
+                      {itemsLine(d.items, locale)} · <span className="font-mono">{d.code}</span>
                     </p>
                   </div>
                   <div className="font-bold whitespace-nowrap">{senToDisplay(d.amount_sen)}</div>

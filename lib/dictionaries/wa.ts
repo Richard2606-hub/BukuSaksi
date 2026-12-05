@@ -18,6 +18,7 @@ const ms = {
   paymentReceived: "Bayaran diterima: {amount}",
   checkRecord: "Semak rekod anda: {url}",
   balanceNudge: "Hai {name}! Baki anda masih {amount}. Boleh jelaskan bila-bila masa. Terima kasih!",
+  itemsFrom: "{shop}: {items}",
 };
 
 export const WA: Record<Locale, typeof ms> = {
@@ -35,19 +36,21 @@ export const WA: Record<Locale, typeof ms> = {
     paymentReceived: "Payment received: {amount}",
     checkRecord: "Check your record: {url}",
     balanceNudge: "Hi {name}! Your balance is still {amount}. Settle it any time. Thank you!",
+    itemsFrom: "{shop}: {items}",
   },
   zh: {
-    greeting: "{name} 你好",
+    greeting: "{name}你好",
     total: "总额：{amount}",
     totalOn: "总额：{amount}（{date}）",
     code: "收据编号：{code}",
     confirmHere: "请在这里确认：{url}",
     thanks: "谢谢！",
-    billFrom: "{shop} 的账单",
+    billFrom: "{shop}的账单",
     details: "详情：{url}",
-    receiptFrom: "{shop} 的收据",
+    receiptFrom: "{shop}的收据",
     paymentReceived: "已收到付款：{amount}",
     checkRecord: "查看你的记录：{url}",
-    balanceNudge: "{name} 你好！你的余额还有 {amount}，随时可以还清。谢谢！",
+    balanceNudge: "{name}你好！你的余额还有 {amount}，随时可以还清。谢谢！",
+    itemsFrom: "{shop}：{items}",
   },
 };

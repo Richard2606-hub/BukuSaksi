@@ -1,6 +1,6 @@
 # Buku Saksi
 
-**Hutang dicatat, pelanggan jadi saksi.** (Debts written down, customers as witnesses.)
+**Hutang dicatat, pelanggan jadi saksi.** (Every debt written, every customer a witness.)
 
 Buku Saksi is a bill and credit book for kedai runcit, warung and self-employed sellers.
 Snap a handwritten order for a clean bill, import the old 555 book from photos, and let the
@@ -19,7 +19,7 @@ their key.
 
 1. **Record** — owner snaps an order (Bil Kilat) or types one line ("Ali 2 roti 1 milo 8.50").
    ILMU reads it; code computes the total.
-2. **Confirm** — WhatsApp opens with a confirm link. The customer taps **Ya, betul** or **Tak betul**.
+2. **Confirm** — WhatsApp opens with a confirm link. The customer taps **Ya, sahkan** or **Tak betul**.
 3. **Seal** — the result is appended to the customer's hash chain with a receipt code.
 4. **Check** — **Semak** recomputes every hash in the browser with Web Crypto.
 

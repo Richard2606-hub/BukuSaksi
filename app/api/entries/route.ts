@@ -12,7 +12,7 @@ import { billMessage, confirmMessage, receiptMessage, waLink } from "@/lib/wa";
 import { requireShop } from "@/lib/auth";
 import { belongsToShop } from "@/lib/roles";
 import { routeT } from "@/lib/i18n-route";
-import { fmt, formatDate, isLocale } from "@/lib/i18n";
+import { fmt, formatDate, isLocale, itemsLine } from "@/lib/i18n";
 
 
 interface ItemInput {
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
               customerNickname: customer.nickname,
               amountDisplay: senToDisplay(total),
               date: formatDate(new Date(), lang),
-              itemsLine: items.map((i) => `${i.name} x${i.qty}`).join(", "),
+              itemsLine: itemsLine(items, lang),
               url: link,
               code: receiptCode(entry.hash),
             }, lang)
@@ -290,7 +290,7 @@ export async function POST(req: NextRequest) {
               customerNickname: customer.nickname,
               amountDisplay: senToDisplay(bill.total_sen),
               date: formatDate(bill.created_at, lang),
-              itemsLine: bill.items_json.map((i) => `${i.name} x${i.qty}`).join(", "),
+              itemsLine: itemsLine(bill.items_json, lang),
               url: link,
               code: receiptCode(entry.hash),
             }, lang)

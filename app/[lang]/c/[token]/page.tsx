@@ -1,6 +1,6 @@
 "use client";
 
-import { fmt, formatDate } from "@/lib/i18n";
+import { fmt, formatDate, itemsLine } from "@/lib/i18n";
 import { useT } from "@/app/i18n-provider";
 import { senToDisplay } from "@/lib/totals";
 import { ModuleShell } from "@/app/module-shell";
@@ -125,7 +125,7 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
       <p className="text-muted mb-4">{fmt(t.customer.recordOf, { name: data.customer.nickname })}</p>
       {data.pending && data.is_confirm_token && !decided && (
         <section className="receipt">
-          {pendingEntry && <p className="text-sm text-muted mb-3">{formatDate(pendingEntry.created_at, locale, "long")}</p>}
+          {pendingEntry && <p className="text-sm text-muted mb-3">{formatDate(pendingEntry.created_at, locale)}</p>}
           <p className="text-sm mod-warning-text font-medium mb-2">{t.customer.reviewEntry}</p>
           <p className="receipt-amount">{senToDisplay(data.pending.amount_sen)}</p>
           {data.pending.items.length > 0 && (
@@ -197,16 +197,20 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
           </div>
         )}
 
+        {/* One legend instead of "Kod resit:" on every row (audit §5.1, smaller stutters). */}
+        {data.entries.some((e) => e.type !== "confirm" && e.type !== "dispute") && (
+          <p className="text-xs text-muted mb-2">{t.customer.codeLegend}</p>
+        )}
         <ul className="space-y-2">
           {data.entries.map((e) => (
             <li key={e.id} className={`rounded-xl surface border p-3 flex justify-between items-center ${issues?.some((i) => i.seq === e.seq) ? "mod-error" : ""}`}>
               <div>
                 <p className="font-medium text-sm">{t.customer.types[e.type as keyof typeof t.customer.types] ?? e.type}</p>
-                {e.items.length > 0 && <p className="text-xs text-muted">{e.items.map((i) => `${i.name} x${i.qty}`).join(", ")}</p>}
+                {e.items.length > 0 && <p className="text-xs text-muted">{itemsLine(e.items, locale)}</p>}
                 <p className="text-xs text-muted">{formatDate(e.created_at, locale)}</p>
-                {/* The receipt code from the WhatsApp message, labelled; confirmations carry no money, so no code. */}
+                {/* The receipt code from the WhatsApp message; confirmations carry no money, so no code. */}
                 {e.type !== "confirm" && e.type !== "dispute" && (
-                  <p className="text-xs text-muted">{t.common.receiptCode} <span className="font-mono">{receiptCode(e.hash)}</span></p>
+                  <p className="text-xs text-muted font-mono">{receiptCode(e.hash)}</p>
                 )}
               </div>
               <p className={`font-bold whitespace-nowrap ${e.type === "payment" || e.type === "receipt" ? "mod-success-text" : "text-[var(--text)]"}`}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { senToDisplay } from "@/lib/totals";
-import { LANGUAGE_NAME, fmt, type Locale } from "@/lib/i18n";
+import { LANGUAGE_NAME, fmt, listJoin, type Locale } from "@/lib/i18n";
 import type { ToneProblem } from "@/lib/pengawal";
 import { useT } from "@/app/i18n-provider";
 import { ModuleShell } from "@/app/module-shell";
@@ -22,7 +22,7 @@ const LANGUAGES: [Language, string][] = [["bm", LANGUAGE_NAME.ms], ["english", L
 const FROM_MESSAGE_LANG: Record<Locale, Language> = { ms: "bm", en: "english", zh: "zh" };
 
 export default function RemindersPage() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const r = t.reminders;
   const msgLang = useMessageLang();
   const [customers, setCustomers] = useState<Customer[] | null>(null);
@@ -135,7 +135,7 @@ export default function RemindersPage() {
           <select id="recipient" value={selected ?? ""} onChange={(e) => { setSelected(e.target.value); setError(""); }} className="mt-1 w-full rounded-xl border border-[var(--border)] p-3">
             <option value="">{r.choose}</option>
             {customers.map((c) => (
-              <option key={c.id} value={c.id}>{c.nickname}: {senToDisplay(c.balance_sen)}{c.phone_e164 ? "" : ` · ${t.customers.noPhone}`}</option>
+              <option key={c.id} value={c.id}>{fmt(r.option, { name: c.nickname, amount: senToDisplay(c.balance_sen) })}{c.phone_e164 ? "" : ` · ${t.customers.noPhone}`}</option>
             ))}
           </select>
 
@@ -178,7 +178,7 @@ export default function RemindersPage() {
           <textarea ref={boxRef} aria-label={r.preview} value={draft} onChange={(e) => { setDraft(e.target.value); setToneCheck(null); }} rows={5} className="w-full rounded-lg border border-[var(--border)] p-3 text-sm" />
           {toneCheck && !toneCheck.ok && (
             <p className="mt-2 text-xs mod-error-text">
-              {fmt(r.checkFirst, { problems: toneCheck.problems.map(problemText).join(", ") })}
+              {fmt(r.checkFirst, { problems: listJoin(toneCheck.problems.map(problemText), locale) })}
             </p>
           )}
           {toneCheck?.ok && <p className="mt-2 text-xs mod-success-text">{r.checkOk}</p>}

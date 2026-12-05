@@ -37,13 +37,29 @@ export function routeLocale(
   return { rewrite: `/${locale}${pathname === "/" ? "" : pathname}`, locale };
 }
 
+const CJK = /[㐀-鿿豈-﫿]/;
+const LATIN = /[A-Za-z0-9]/;
+// A space goes between Chinese and Latin text, never between two Chinese words (audit CZ8).
+const gap = (a: string | undefined, b: string | undefined) =>
+  a && b && ((CJK.test(a) && LATIN.test(b)) || (LATIN.test(a) && CJK.test(b))) ? " " : "";
+
 // "Hai {name}" + { name: "Ali" } -> "Hai Ali". Unknown placeholders stay as they are.
+// Chinese templates have no spaces around a name: "{name}你好" gives "阿明你好" and "Ali 你好".
 export function fmt(text: string, vars: Record<string, string | number>): string {
-  return text.replace(/\{(\w+)\}/g, (m, key: string) => (key in vars ? String(vars[key]) : m));
+  return text.replace(/\{(\w+)\}/g, (m, key: string, at: number) => {
+    if (!(key in vars)) return m;
+    const value = String(vars[key]);
+    return gap(text[at - 1], value[0]) + value + gap(value.at(-1), text[at + m.length]);
+  });
 }
 
-export function formatDate(date: string | Date, locale: Locale, style: "medium" | "long" = "medium"): string {
-  return new Date(date).toLocaleDateString(INTL[locale], { dateStyle: style });
+// Lists and item lines: Chinese uses 、 and × (audit CZ9).
+export const listJoin = (parts: string[], locale: Locale) => parts.join(locale === "zh" ? "、" : ", ");
+export const itemsLine = (items: { name: string; qty: number }[], locale: Locale) =>
+  listJoin(items.map((i) => `${i.name} ${locale === "zh" ? "×" : "x"}${i.qty}`), locale);
+
+export function formatDate(date: string | Date, locale: Locale): string {
+  return new Date(date).toLocaleDateString(INTL[locale], { dateStyle: "medium" });
 }
 
 export function formatTime(date: string | Date, locale: Locale): string {

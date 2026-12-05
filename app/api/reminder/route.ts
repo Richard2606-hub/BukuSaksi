@@ -9,6 +9,7 @@ import { requireShop } from "@/lib/auth";
 import { belongsToShop } from "@/lib/roles";
 import { getQuota, spendQuota } from "@/lib/quota";
 import { routeT } from "@/lib/i18n-route";
+import { fmt } from "@/lib/i18n";
 
 
 // M4 Peringatan: flagship model drafts; M8 Pengawal checks; owner edits and presses send.
@@ -99,9 +100,10 @@ function fallbackReminder(nickname: string, amount: string, tone: string, langua
       : `Hi ${nickname}! Your current balance is ${amount}. Do drop by when you're free. Thank you!`;
   }
   if (language === "zh") {
-    return tone === "lembut"
-      ? `${nickname}你好！小小提醒，你的余额是 ${amount}。不急，方便时再还就好。谢谢！`
-      : `${nickname}你好！你目前的余额是 ${amount}。有空时请过来结一下。谢谢！`;
+    // fmt spaces a Latin name from the Chinese ("Ali 你好") but not a Chinese one ("阿明你好").
+    return fmt(tone === "lembut"
+      ? "{name}你好！小小提醒，你的余额是 {amount}。不急，方便时再还就好。谢谢！"
+      : "{name}你好！你目前的余额是 {amount}。有空时请过来结一下。谢谢！", { name: nickname, amount });
   }
   return tone === "lembut"
     ? `Hai ${nickname}! Ingat je, baki anda ${amount}. Tak mengapa, bila ada masa je. Terima kasih banyak!`
