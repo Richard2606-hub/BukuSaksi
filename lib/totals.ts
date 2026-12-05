@@ -1,7 +1,7 @@
 // All money is stored in sen (integers). Never floats.
 
 export function ringgitToSen(input: string | number): number {
-  const s = String(input).trim().replace("RM", "").replace(",", "").trim();
+  const s = String(input).trim().replace(/^rm/i, "").replace(/,/g, "").trim();
   const n = Number(s);
   if (!Number.isFinite(n) || n < 0) return NaN;
   return Math.round(n * 100);

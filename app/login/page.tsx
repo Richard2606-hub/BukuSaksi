@@ -21,6 +21,11 @@ function LoginForm() {
   const [busy, setBusy] = useState(false);
 
   async function send() {
+    if (!email.includes("@")) {
+      setError("Masukkan emel yang betul, cth pemilik@kedai.com.");
+      document.getElementById("owner-email")?.focus();
+      return;
+    }
     setBusy(true); setError("");
     const res = await fetch("/api/auth/signin", {
       method: "POST",
@@ -57,12 +62,12 @@ function LoginForm() {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="pemilik@kedai.com"
             className="mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
-            onKeyDown={(e) => e.key === "Enter" && email && send()}
+            onKeyDown={(e) => e.key === "Enter" && !busy && send()}
           />
           {error && <p className="mod-error-text text-sm mt-2">{error}</p>}
           <button
             onClick={send}
-            disabled={!email.includes("@") || busy}
+            disabled={busy}
             className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40"
           >
             {busy ? "Menghantar…" : "Hantar pautan log masuk"}

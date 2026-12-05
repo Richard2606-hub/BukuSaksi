@@ -1,40 +1,14 @@
+/* Colours come from the palette in globals.css. */
 .module-page {
-  --bg: #fbf5e8;
-  --card: #fffaf0;
-  --text: #19291f;
-  --muted: #536457;
-  --border: #bac4b2;
-  --hover: #eaeede;
-  --accent: #154e36;
-  --button: #154e36;
-  --button-text: #fffaf0;
-  --gold: #775116;
-  --gold-bg: #fff1cd;
-  --red: #8a372d;
-  --red-bg: #fbe9e3;
   min-height: 100svh;
   color: var(--text);
   background: var(--bg);
 }
-[data-theme="dark"] .module-page {
-  --bg: #19231e;
-  --card: #212e25;
-  --text: #f4eedc;
-  --muted: #bec9ba;
-  --border: #526854;
-  --hover: #324437;
-  --accent: #bedcbd;
-  --button: #bedcbd;
-  --button-text: #16271c;
-  --gold: #f4cf86;
-  --gold-bg: #393322;
-  --red: #ffb8ab;
-  --red-bg: #402c28;
-  color-scheme: dark;
-}
 .module-mast {border-bottom:1px solid var(--accent);}
 .module-bar {max-width:1200px; margin:auto; padding:0 24px; min-height:72px; display:flex; justify-content:space-between; align-items:center;}
-.module-brand,.module-page h1,.module-page h2,.balance-summary strong,.receipt-amount {font-family:Georgia,"Times New Roman",serif;}
+/* Amounts stay in the sans face: Georgia's old-style digits make RM0.00 read as "RMo.oo". */
+.module-brand,.module-page h1,.module-page h2 {font-family:Georgia,"Times New Roman",serif;}
+.balance-summary strong,.receipt-amount,.report-grid {font-variant-numeric:tabular-nums;}
 .module-brand {display:flex; align-items:center; gap:12px; font-size:30px; font-weight:bold; letter-spacing:-.055em; color:var(--accent);}
 .module-brand svg {width:38px;height:32px;padding-right:9px;border-right:1px solid currentColor;}
 .module-tools,.module-menu summary,.module-tools button {display:flex;align-items:center;gap:8px;}

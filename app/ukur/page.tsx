@@ -10,6 +10,25 @@ const QUOTA_LABEL: Record<QuotaBucket, string> = {
   reminder: "Draf peringatan",
 };
 
+// Plain names for the usage log; unknown kinds fall back to the raw name.
+const EVENT_LABEL: Record<string, string> = {
+  shop_created: "Kedai dibuka",
+  helper_added: "Pembantu ditambah",
+  helper_removed: "Pembantu dibuang",
+  customer_created: "Pelanggan baharu",
+  entry_opening: "Baki awal diimport",
+  entry_debt: "Hutang dicatat",
+  entry_payment: "Bayaran direkod",
+  entry_receipt: "Resit dikeluarkan",
+  entry_confirm: "Pelanggan sahkan",
+  entry_dispute: "Pelanggan kata tak betul",
+  entry_correction: "Pembetulan",
+  reminder_drafted: "Peringatan didraf",
+  ilmu_photo: "ILMU baca foto",
+  ilmu_line: "ILMU baca baris",
+  ilmu_reminder: "ILMU draf peringatan",
+};
+
 interface Ukur {
   counts: Record<string, number>;
   dispute_rate: number | null;
@@ -21,13 +40,22 @@ interface Ukur {
 
 export default function UkurPage() {
   const [data, setData] = useState<Ukur | null>(null);
+  const [error, setError] = useState("");
   useEffect(() => {
-    fetch("/api/ukur").then((r) => r.json()).then(setData);
+    fetch("/api/ukur")
+      .then(async (r) => {
+        const json = await r.json().catch(() => ({}));
+        // An error body has no counts: never render it as data.
+        if (r.ok) setData(json);
+        else setError(json.error ?? "Gagal memuat.");
+      })
+      .catch(() => setError("Gagal memuat."));
   }, []);
 
   return (
     <ModuleShell title="Ukur" path="/ukur">
-      {!data && <p className="text-muted">Memuat…</p>}
+      {error && <p className="mod-error-text">{error}</p>}
+      {!data && !error && <p className="text-muted">Memuat…</p>}
       {data && (
         <>
           <div className="report-grid grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
@@ -84,8 +112,9 @@ export default function UkurPage() {
           <ul className="mt-2 text-xs text-[var(--text)] space-y-1">
             {data.recent.map((ev, i) => (
               <li key={i} className="flex justify-between border-b border-[var(--border)] py-1">
-                <span>{ev.kind}{ev.detail ? ` · ${ev.detail}` : ""}</span>
-                <span className="text-muted">{new Date(ev.created_at).toLocaleTimeString()}</span>
+                {/* Only a new customer's name is worth showing; other details are internal codes. */}
+                <span>{EVENT_LABEL[ev.kind] ?? ev.kind}{ev.kind === "customer_created" && ev.detail ? `: ${ev.detail}` : ""}</span>
+                <span className="text-muted">{new Date(ev.created_at).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}</span>
               </li>
             ))}
           </ul>

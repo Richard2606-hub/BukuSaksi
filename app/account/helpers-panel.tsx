@@ -36,6 +36,11 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
   }, []);
 
   async function send(method: "POST" | "DELETE", target: string) {
+    if (method === "POST" && !target.includes("@")) {
+      setError("Masukkan emel pembantu yang betul, cth pembantu@emel.com.");
+      document.getElementById("helper-email")?.focus();
+      return;
+    }
     setBusy(true); setError("");
     const res = await fetch("/api/shop/helpers", {
       method,
@@ -87,13 +92,13 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
               id="helper-email" type="email" autoComplete="off"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && email.includes("@") && !busy && send("POST", email)}
+              onKeyDown={(e) => e.key === "Enter" && !busy && send("POST", email)}
               placeholder="pembantu@emel.com"
               className="min-w-0 flex-1 rounded-xl border border-[var(--border)] p-2.5"
             />
             <button
               onClick={() => send("POST", email)}
-              disabled={!email.includes("@") || busy}
+              disabled={busy}
               className="shrink-0 rounded-xl mod-button px-4 font-medium disabled:opacity-40"
             >
               Tambah
@@ -103,7 +108,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
             Mereka log masuk dengan emel ini. Pembantu boleh catat hutang, bil dan peringatan; hanya pemilik boleh tekan Dah bayar.
           </p>
           {invited !== null && (
-            <p className={`text-xs mt-2 ${invited ? "text-emerald-500" : "text-amber-500"}`}>
+            <p role="status" className={`text-xs mt-2 ${invited ? "mod-success-text" : "mod-warning-text"}`}>
               {invited
                 ? "Emel jemputan telah dihantar kepada mereka."
                 : "Emel jemputan gagal dihantar — beritahu mereka log masuk di laman ini dengan emel tersebut."}

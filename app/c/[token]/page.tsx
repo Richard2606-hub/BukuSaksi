@@ -40,12 +40,8 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
   const [decided, setDecided] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    params.then((p) => setToken(p.token));
-  }, [params]);
-
   const load = useCallback(async (t: string) => {
-    const res = await fetch(`/api/confirm?token=${t}`);
+    const res = await fetch(`/api/confirm?token=${encodeURIComponent(t)}`);
     if (!res.ok) {
       setError("Pautan tidak sah.");
       return;
@@ -56,22 +52,30 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
   }, []);
 
   useEffect(() => {
-    if (token) load(token);
-  }, [token, load]);
+    params.then((p) => {
+      setToken(p.token);
+      return load(p.token);
+    });
+  }, [params, load]);
 
   // Semak: the browser downloads every entry and recomputes every hash itself with Web Crypto.
   async function semak() {
     if (!activeToken) return;
     setChecking(true);
-    const res = await fetch("/api/confirm", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: activeToken }),
-    });
-    const json = await res.json();
-    const browserIssues = await verifyChain(json.entries);
-    setIssues(browserIssues);
-    setChecking(false);
+    try {
+      const res = await fetch("/api/confirm", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: activeToken }),
+      });
+      const json = await res.json();
+      if (!res.ok || !Array.isArray(json.entries)) throw new Error();
+      setIssues(await verifyChain(json.entries));
+    } catch {
+      setError("Semakan gagal. Cuba lagi.");
+    } finally {
+      setChecking(false);
+    }
   }
 
   async function decide(decision: "confirm" | "dispute") {
@@ -143,12 +147,12 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
 
       {error && <p role="alert" className="mod-error-text">{error}</p>}
       {decided === "confirm" && (
-        <div className="rounded-2xl mod-success border border-emerald-600 p-5 mb-6 text-center">
+        <div role="status" className="rounded-2xl mod-success border p-5 mb-6 text-center">
           <p className="font-bold mod-success-text">Terima kasih! Rekod telah disahkan dan dimeterai</p>
         </div>
       )}
       {decided === "dispute" && (
-        <div className="rounded-2xl mod-error border border-red-500 p-5 mb-6 text-center">
+        <div role="status" className="rounded-2xl mod-error border p-5 mb-6 text-center">
           <p className="font-bold mod-error-text">Pemilik kedai akan hubungi anda untuk berbincang.</p>
         </div>
       )}
@@ -165,25 +169,33 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
           <h2 className="font-semibold">Sejarah</h2>
           <button onClick={semak} disabled={checking}
             className="rounded-lg mod-button px-3 py-1.5 text-sm font-medium disabled:opacity-40">
-            {checking ? "…" : "Semak"}
+            {checking ? "Menyemak…" : "Semak rekod"}
           </button>
         </div>
 
         {issues && (
-          <div className={`rounded-xl p-4 mb-3 text-sm ${issues.length === 0 ? "mod-success border border-emerald-600 mod-success-text" : "mod-error border-2 border-red-500 mod-error-text"}`}>
-            {issues.length === 0
-              ? "Disemak dalam pelayar anda: semua hash dan kod resit sepadan. Rekod ini utuh."
-              : `⚠️ RANTAI ROSAK pada ${issues.length} catatan: ${issues.map((i) => `#seq ${i.seq} (${i.problem})`).join(", ")}`}
+          <div role="status" className={`rounded-xl p-4 mb-3 text-sm ${issues.length === 0 ? "mod-success border mod-success-text" : "mod-error border-2 mod-error-text"}`}>
+            {issues.length === 0 ? (
+              "Rekod ini tidak diubah: setiap catatan dan kod resit sepadan. Semakan dibuat dalam telefon anda sendiri."
+            ) : (
+              <>
+                <p className="font-semibold">{issues.length} catatan tidak sepadan. Rekod ini mungkin telah diubah. Hubungi pemilik kedai.</p>
+                <details className="mt-2">
+                  <summary className="cursor-pointer">Butiran teknikal</summary>
+                  <p className="mt-1 font-mono text-xs">{issues.map((i) => `#${i.seq} ${i.problem}`).join(", ")}</p>
+                </details>
+              </>
+            )}
           </div>
         )}
 
         <ul className="space-y-2">
           {data.entries.map((e) => (
-            <li key={e.id} className={`rounded-xl surface border p-3 flex justify-between items-center ${issues?.some((i) => i.seq === e.seq) ? "border-red-500 mod-error" : "border-[var(--border)]"}`}>
+            <li key={e.id} className={`rounded-xl surface border p-3 flex justify-between items-center ${issues?.some((i) => i.seq === e.seq) ? "mod-error" : ""}`}>
               <div>
                 <p className="font-medium text-sm">{TYPE_LABEL[e.type] ?? e.type}</p>
                 {e.items.length > 0 && <p className="text-xs text-muted">{e.items.map((i) => `${i.name} x${i.qty}`).join(", ")}</p>}
-                <p className="text-xs text-muted">{new Date(e.created_at).toLocaleDateString("en-MY")}</p>
+                <p className="text-xs text-muted">{new Date(e.created_at).toLocaleDateString("ms-MY", { dateStyle: "medium" })}</p>
               </div>
               <div className="text-right">
                 <p className={`font-bold ${e.type === "payment" || e.type === "receipt" ? "mod-success-text" : e.type === "confirm" || e.type === "dispute" ? "text-muted text-sm" : "text-[var(--text)]"}`}>

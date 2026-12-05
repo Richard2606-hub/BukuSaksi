@@ -2,8 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
-const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+import { sameShopName } from "@/lib/roles";
 
 // Owner only, and only for an empty shop. Typing the name confirms it, since it can't be undone.
 export default function DeleteShop({ name }: { name: string }) {
@@ -12,7 +11,7 @@ export default function DeleteShop({ name }: { name: string }) {
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const matches = norm(typed) === norm(name);
+  const matches = sameShopName(typed, name); // same rule the server checks
 
   async function remove() {
     setBusy(true); setError("");

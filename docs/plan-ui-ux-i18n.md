@@ -1,0 +1,302 @@
+# Buku Saksi: UI/UX improvements and multilingual plan (BM · EN · 中文)
+
+Written 5 Dec 2026. Priorities set by the owner: **interactivity, simplicity, easy to understand**, plus support for Bahasa Malaysia, English and Chinese.
+
+## 0. How this was evaluated
+
+- **Lenses:** the three installed plugins:
+  - **frontend-design:** visual identity, typography, colour, motion, copy.
+  - **VectorLab UI/UX Skills:** forms, empty states, errors, loaders, motion, labels, verbs, icon buttons, viewports.
+  - **UI/UX Behaves:** rules for every screen state, accessibility, responsiveness and copy.
+
+  Their skills were installed mid-session and could not be loaded, so the review follows the guidance each plugin publishes. After Milestone 1, re-run them as a check in a fresh session: Behaves `/audit` and `/copy-check`, and VectorLab `ux-audit`.
+- **Code:** every page and shared component in `app/`, plus the libraries that produce user-facing text (`lib/wa.ts`, `lib/pengawal.ts`, `lib/parse-local.ts`, the API routes).
+- **Live app:** checked at phone size (375 × 812) in local mode: home, Catat hutang, Pelanggan, Peringatan, Bil Kilat, and the menu.
+
+## 1. What already works (keep it)
+
+- **A real identity, not a template.** The ledger paper, deep green and serif headings feel like a *buku 555*. Don't replace this with a generic card UI.
+- **Safe flows.** Code computes the money, and the owner reviews every AI result before saving. Customers confirm with one big "Ya, betul / Tak betul" choice.
+- **Solid basics:**
+  - 44 px tap targets and visible focus outlines.
+  - 16 px inputs on mobile, so iOS doesn't zoom.
+  - Light/dark theme with no flash.
+  - Role-aware screens for helpers.
+
+## 2. Findings, ranked
+
+The tag after each title says which priority it serves: **I** = interactivity, **S** = simplicity, **U** = understandability.
+
+### High impact
+
+**F1. Money reads like letters (U).** Georgia uses old-style figures, so on `/customers` the big balance renders as "RMo.oo". This is a money app, and the most important number is the hardest to read.
+*Fix:* give every amount `font-variant-numeric: lining-nums tabular-nums` (`.balance-summary strong`, `.receipt-amount`, `.report-grid`, list totals), or set amounts in the sans face.
+
+**F2. Daily jobs are hidden behind ☰ (I, S).** On every module page, all nine destinations sit in a dropdown, so getting from Pelanggan to Catat hutang takes two taps plus reading a list.
+*Fix:* add a **mobile bottom bar** with five items: Utama · Catat · Bil · Pelanggan · Lagi. Lagi opens a sheet with Peringatan, Import, Ukur, Akaun and Tentang. On desktop, keep the current top menu.
+
+**F3. Browser pop-ups for key actions (I, U):**
+- `window.prompt` asks for the payment amount (`customers/page.tsx:53`).
+- `window.alert` shows errors and success (`customers:63`, `customers:80`, `snap-bill:137`).
+- `window.confirm` confirms removing a helper (`helpers-panel.tsx:71`).
+
+These look like system warnings, can't be styled or translated in the app's voice, and the prompt opens a full keyboard instead of a number pad.
+*Fix:*
+- One small **bottom sheet** built on native `<dialog>`: the amount field reuses `PriceInput`, with a "Bayar penuh RMxx" quick button.
+- One **toast** for confirmations.
+- An inline error under the field that failed.
+
+**F4. Weak feedback after a tap (I):**
+- Busy buttons show only "…" (`add-debt` "Baca baris", `reminders`, `c/[token]` "Semak").
+- Success cards appear below the fold with no scroll or announcement.
+- Nothing tells a screen reader that something changed.
+
+*Fix:*
+- Busy labels use a verb ("Membaca…", "Menyimpan…").
+- On success, scroll the result into view and move focus to it.
+- Wrap results in `role="status"` (aria-live).
+- Add a short toast, e.g. "Hutang Ali RM8.50 dicatat".
+
+**F5. The Catat hutang form asks too much (S).** After parsing, the review card shows customer, phone, items, a *Keutamaan* toggle, a *Status* toggle and the total. Marking a brand-new debt "Selesai" is contradictory. Below it, the list adds four filter chips and two toggle buttons per row.
+*Fix:*
+- Drop *Status* at creation; a new debt is always unfinished.
+- Turn *Penting* into one star checkbox.
+- In the list, each row gets a star icon button plus one "Tandakan selesai" button.
+- Collapse the list under "Hutang terkini (n)", since Pelanggan already shows balances.
+
+**F6. Empty states that dead-end (U):**
+- Peringatan shows an empty dropdown with no explanation when nobody owes money.
+- Pelanggan shows four "RM0.00" figures and a heading before "Belum ada pelanggan".
+- A first-time user on Catat hutang sees only a bare text box.
+
+*Fix (Behaves empty-state rule):* one card that says what this is, why it's empty and what to do, with one primary button. Hide the zero totals until there's at least one customer.
+
+**F7. Raw codes and jargon on screen (U):**
+- The tone and language buttons show internal values: "lembut / biasa / tegas", "bm / english / manglish".
+- Ukur "Acara terkini" lists raw event names (`entry_debt` …).
+- The integrity check prints "RANTAI ROSAK pada … #seq 3 (problem)".
+- The tone-check problems are in English ("legal threat") inside a BM screen.
+- Small labels like "dikira oleh kod", "disunting secara tempatan" and "dibaca oleh ILMU" carry technical meaning.
+
+*Fix:* show human labels everywhere, and move technical details (hashes, sequence numbers, model names) behind a "Butiran teknikal" disclosure.
+
+**F8. One feature, two names (U).** The same screen is "Snap bil" on home but "Bil Kilat" in its page title and the menu. Other unclear labels: "Senarai Catat Hutang", "Dah bayar → resit".
+*Fix:* fix one name per feature in a glossary (§4.6). This must happen before translation, or every inconsistency gets copied three times.
+
+### Medium impact
+
+**F9. Typography won't survive Chinese (U):**
+- Georgia has no CJK glyphs.
+- Headings use tight negative letter-spacing (−0.055 to −0.06 em), which crushes Chinese characters.
+- The body font is Arial.
+
+*Fix:* see the CJK rules in §4.4. Keep the Georgia headings for Latin text only.
+
+**F10. All-caps eyebrow label (U).** "BUKU 555 DIGITAL" is uppercase and letter-spaced (`.ledger-kicker`). frontend-design lists this as a generic pattern, and uppercase means nothing in Chinese.
+*Fix:* show the shop name in normal case.
+
+**F11. Three token sets and hard-coded colours (S):**
+- Token sets: `globals.css` (slate), `.ledger` (home) and `.module-page` (modules).
+- Raw Tailwind colours that ignore the theme: `border-emerald-600`, `border-red-500`, `text-emerald-500`, `text-amber-500`, `border-amber-400`.
+
+*Fix:* one token set in `globals.css`, and replace the raw colours with the existing `mod-*` classes.
+
+**F12. Repeated button styles (I).** The string `rounded-xl mod-button py-3 font-semibold disabled:opacity-40` repeats across pages, so pressed, busy and disabled states can't be made consistent.
+*Fix:* define `.btn`, `.btn-primary`, `.btn-secondary` and `.chip[aria-pressed]` once in `module.css`, with an `:active` pressed state.
+
+**F13. Small accessibility gaps:**
+- Toggle buttons in Catat hutang and its filter chips lack `aria-pressed` (Peringatan has it).
+- The photo "×" remove button is 24 px; it should be 44 px.
+- Unlabelled inputs in Bil Kilat and Import rely only on placeholders.
+
+**F14. Disabled buttons with no reason (U).** "Baca baris" and "Draf peringatan" turn grey with no hint.
+*Fix (Behaves `field.invalid` rule):* keep the button enabled and say what's missing when tapped, or show a short helper line.
+
+**F15. Item rows are cramped and one-way (I).** At 375 px the quantity column is 46 px, and Bil Kilat lets you add an item but not remove a misread one.
+*Fix:* a −/+ stepper for quantity, a wider price field and a remove button on each row.
+
+**F16. The customer page mixes date formats (U).** `c/[token]` uses `ms-MY` for the pending date but `en-MY` for history, and the "Semak" button says nothing about what it checks.
+*Fix:* one date helper (§4.4), and relabel it "Semak rekod tidak diubah".
+
+### Motion: small and tied to actions (no GSAP)
+
+Follow frontend-design: one deliberate moment beats effects everywhere, and motion should show what changed. Use CSS only, all wrapped in `@media (prefers-reduced-motion: no-preference)`:
+
+1. Pressed feedback on buttons and links: `:active { transform: scale(.98) }`.
+2. The review card unfolds once (opacity + height) when ILMU returns a result.
+3. A success tick draws in on the "Hutang dicatat" and "Resit dimeterai" cards.
+4. A newly added list row gets a brief background highlight.
+5. Skeleton rows instead of "Memuat…" on Pelanggan and the customer page.
+
+## 3. UI/UX work by milestone
+
+| Milestone | Findings | Effort |
+|---|---|---|
+| **M1 Quick wins** | F1, F6, F7, F8, F10, F11, F13, F14, busy labels, pressed state | 1–2 days |
+| **M4 Interaction rework** | F2 bottom bar, F3 sheet + toast, F4 feedback, F5 simpler Catat hutang, F12 button classes, F15 item rows, motion 2–5, skeletons | 3–5 days |
+
+Milestone numbers match the combined order in §5. M4 comes after the i18n foundation, so the reworked screens use translations from the start and nothing gets extracted twice.
+
+## 4. Multilingual plan
+
+### 4.1 Scope
+
+- **Languages:** `ms` (default, today's text), `en`, and `zh` (Simplified Chinese as written in Malaysia). The design allows adding Tamil (`ta`) later by adding one dictionary file.
+- **Translated:**
+  - All UI text and server error messages.
+  - WhatsApp templates: bill, confirmation, receipt, reminder fallback.
+  - The customer page, page titles and metadata.
+  - The helper invitation email.
+- **Not translated:** customer and item names, the brand "Buku Saksi", "ILMU", receipt codes.
+- **Money:** stays `RM8.50` in all three languages, which is the Malaysian convention.
+- **Two separate languages:**
+  - The **screen language** of whoever is looking.
+  - The **message language** sent to a customer.
+
+  An owner using Chinese may still send BM to a Malay customer. Never tie these together.
+
+### 4.2 Architecture: cookie + proxy rewrite to `app/[lang]` (URLs unchanged)
+
+**Why this design:**
+- `next.config.ts` has `cacheComponents: true`. Reading `cookies()` in the root layout would make every page wait for the request ("blocking-prerender-runtime" in this Next version).
+- A `[lang]` route segment keeps every page prerendered in all three languages.
+- The proxy *rewrites* the URL instead of redirecting (the same idea as next-intl's `localePrefix: "never"`), so users never see `/ms/…`. Existing WhatsApp links `/c/<token>`, bookmarks and every `<Link href>` keep working unchanged.
+
+**Pieces:**
+
+| File | Change |
+|---|---|
+| `lib/i18n/dictionaries/ms.ts` | Source of truth, nested by screen (`home.*`, `debt.*`, `customers.*`, `wa.*`, `errors.*`), `as const`. |
+| `lib/i18n/dictionaries/en.ts`, `zh.ts` | `export default {...} satisfies Dict` where `Dict` is the type of `ms`. **A missing or extra key is a TypeScript error**, which is the built-in completeness check. |
+| `lib/i18n/index.ts` | `LOCALES = ["ms","en","zh"]`, `DEFAULT_LOCALE = "ms"`, `pickLocale(cookie, acceptLanguage)`, `fmt(str, vars)` for `{name}` placeholders, `INTL = { ms: "ms-MY", en: "en-MY", zh: "zh-MY" }`. About 30 lines; no new dependency. |
+| `app/[lang]/layout.tsx` | The root layout moves here: `generateStaticParams()` returns the three locales, `dynamicParams = false`, `<html lang={lang === "zh" ? "zh-Hans" : lang}>`, and the theme script stays. Passes **only the current dictionary** to the provider. |
+| `app/i18n-provider.tsx` | Client context plus a `useT()` hook. Most pages are `"use client"`, so this is how they get text. |
+| Server components | `getT()` reads the locale with `next/root-params` (`lang()`), per the guide in `node_modules/next/dist/docs/app/guides/internationalization.md`. |
+| `proxy.ts` | Before the auth logic: if the path has no locale prefix, pick the locale (cookie `bs-lang`, then `Accept-Language`, then `ms`) and `NextResponse.rewrite` to `/${locale}${pathname}`. See the proxy notes below. |
+| Route move | `git mv` `page.tsx, about, account, add-debt, c, customers, import, login, reminders, setup, snap-bill, ukur` into `app/[lang]/`. `app/api/` stays. CSS and shared components can stay where they are (imports use `@/app/...`). Do the move in **one commit with no other change**. |
+| `app/language-switcher.tsx` | A "BM · EN · 中文" segmented control in the header menu, Akaun, Log masuk and the customer page. It writes the cookie (`bs-lang`, 1 year, `SameSite=Lax`) and then calls `location.reload()`. A full reload clears the router cache, so no half-translated prefetched pages remain. People rarely switch, so a reload is fine. |
+
+**Proxy notes:**
+- Supabase writes refreshed auth cookies onto the response, so the rewrite response must be the one carrying those cookies.
+- The matcher must now **include `c/`**, so customer pages get a language, but skip the Supabase auth call for `/c/*`.
+- Keep `api/` excluded.
+- **Exclude paths with a file extension** (e.g. `/ledger-555.webp`); otherwise public files get rewritten to `/ms/ledger-555.webp` and break.
+
+**First visit:** show a one-time chooser on home and Log masuk ("Pilih bahasa · Choose language · 选择语言") with three big buttons. Until someone chooses, pick `zh` if the browser prefers Chinese, otherwise `ms`. Explicit choice beats guessing, because many BM-speaking owners run their phones in English.
+
+**Customer page (`/c/<token>`):** it follows the *customer's* phone language (no cookie yet means `Accept-Language`), and has its own switcher. The owner's choice never applies there.
+
+**Alternative considered:** the `next-intl` library. It's worth it only if you later need ICU plural rules or a translator platform. BM and Chinese have no plural forms, and the few English plurals can use neutral wording ("Catatan: 3").
+
+### 4.3 Text produced on the server
+
+1. **API errors (69 sites in 13 files).** Route handlers read `request.cookies.get("bs-lang")`. Code in `lib/` throws `new AppError("errors.shopNotFound")` with a key, and the route's `catch` translates it; unknown errors fall back to `errors.generic`. Clients keep showing `json.error` unchanged.
+2. **WhatsApp templates (`lib/wa.ts`).** Add a `lang` argument to `confirmMessage`, `billMessage` and `receiptMessage`, and move the text into `wa.*` dictionary keys.
+   - Choose the message language with a small "Bahasa mesej" picker next to every send button.
+   - The picker defaults to the customer's saved language, or the owner's screen language if none is saved.
+   - *Optional:* migration `supabase/migrations/0007_customer_lang.sql` (0006 is taken by the pending `0006_enable_rls.sql`) adds `customers.lang text check (lang in ('ms','en','zh'))`, plus the same field in the local `data/db.json` store, so the choice is remembered per customer.
+3. **Reminders (`app/api/reminder/route.ts`).** Add `zh` to the language list.
+   - ILMU prompt: "Simplified Chinese as written by Malaysian Chinese, warm and polite".
+   - Add a Chinese fallback template. Keep Manglish as an option.
+   - Show the buttons as "BM · English · Manglish · 中文".
+4. **⚠️ Safety: the tone guard (`lib/pengawal.ts`) must learn Chinese *before* `zh` reminders go live.**
+   - Today's patterns are BM/English and use `\b`, which never matches between Chinese characters, so a Chinese threat would pass unchecked.
+   - Add patterns without `\b`: 法庭 / 告你 / 起诉 / 律师信 (legal), 报警 / 警察 (police), 黑名单 (blacklist), 追债 / 讨债 / 大耳窿 (debt collector or Ah Long), 丢脸 / 笨蛋 / 不要再来 (shaming).
+   - Return problem *codes* instead of English sentences, so the screen can show them in any language.
+   - Add vitest cases for each language.
+5. **Local parsing (`lib/parse-local.ts`).** Item names only accept Latin letters (`[a-zA-ZÀ-ɏ]`), so "阿明 2 面包 1 美禄 8.50" fails. Switch to `\p{L}` with the `u` flag and add that test case.
+6. **ILMU with Chinese input is unverified:** Chinese handwriting OCR on Bil Kilat and Import, Chinese one-line parsing, and Chinese reminders. Test with 5–10 real samples before announcing Chinese support. If quality is poor, the screen can still be Chinese while AI reading stays limited, and the plan should say so on screen.
+7. **Privacy scrub labels** (`[IC DIBUANG]`, `[NO. DIBUANG]`) go into outgoing text. Make them neutral (`[•••]`) or translate them.
+8. **Helper invitation email:** sent by Supabase `inviteUserByEmail`, whose template lives in the Supabase dashboard, not in code. The simplest fix is a trilingual template (three short paragraphs).
+9. **Page titles:** `generateMetadata` per locale.
+
+### 4.4 Formatting and typography rules
+
+- **Money:** one shared `rm(sen)` in `lib/totals.ts`, replacing the four copies in `add-debt`, `snap-bill`, `customers` and `c/[token]`. Always `RM8.50`.
+- **Dates:** one `formatDate(date, lang)` using `INTL[lang]` with `dateStyle: "medium"`.
+- **Numbers:** tabular lining figures (F1).
+- **CJK typography (`:lang(zh)` in `globals.css`):**
+  - Headings switch to a CJK sans stack: `"PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif`. Georgia stays for Latin only.
+  - `letter-spacing: 0` on all headings.
+  - Body `line-height: 1.7`.
+  - No `text-transform: uppercase` anywhere.
+- **Text length:**
+  - Malay often runs 20–30 % longer than English; Chinese is much shorter.
+  - Check at **320 px**: filter chips (4 columns), three-option toggles, item-row headers, bottom-bar labels, and the "Simpan & hantar untuk sah" button.
+  - Prefer layouts that wrap over fixed column counts.
+
+### 4.5 Translation workflow
+
+1. Write `ms.ts` from today's text, fixing the copy issues in F7 and F8 at the same time.
+2. Claude drafts `en.ts` and `zh.ts` from the BM source and the glossary below.
+3. **Native review**, prioritising what customers see: WhatsApp templates, the customer page, and disclaimers ("bukan dokumen undang-undang", "Dah bayar bukan pengesahan bank").
+   - Ideally the Chinese review is done by a Malaysian Chinese shop owner, not a mainland reader. Malaysian usage differs, e.g. 赊账, 美禄 for Milo.
+4. New features add keys to all three files in the same PR; TypeScript enforces this.
+
+### 4.6 Glossary: one word per concept, fixed across the app
+
+Draft for native review.
+
+| Concept | BM | EN | 中文 |
+|---|---|---|---|
+| Shop | Kedai | Shop | 店铺 |
+| Owner / Helper | Pemilik / Pembantu | Owner / Helper | 店主 / 帮手 |
+| Customer | Pelanggan | Customer | 顾客 |
+| Debt (shop credit) | Hutang | Debt | 赊账 |
+| Record a debt | Catat hutang | Record debt | 记赊账 |
+| Bill | Bil | Bill | 账单 |
+| Snap bill (photo to bill) | Bil Kilat | Snap bill | 拍照开单 |
+| Receipt / Receipt code | Resit / Kod resit | Receipt / Receipt code | 收据 / 收据编号 |
+| Balance | Baki | Balance | 余额 |
+| Paid | Dah bayar | Paid | 已付款 |
+| Pay later | Bayar nanti | Pay later | 稍后付款 |
+| Confirm / Not correct | Sahkan / Tak betul | Confirm / Not correct | 确认 / 不对 |
+| Reminder | Peringatan | Reminder | 提醒 |
+| Tone: gentle / normal / firm | Lembut / Biasa / Tegas | Gentle / Normal / Firm | 温和 / 普通 / 坚定 |
+| Important | Penting | Important | 重要 |
+| Finished / Not finished | Selesai / Belum selesai | Settled / Not settled | 已结清 / 未结清 |
+| Import book | Import Buku | Import book | 导入账本 |
+| Stats (Ukur) | Ukur | Stats | 统计 |
+| Account | Akaun | Account | 账户 |
+| About | Tentang | About | 关于 |
+
+### 4.7 Testing
+
+- **Type check:** `tsc` fails on any missing translation key.
+- **vitest:** `pickLocale`, `fmt`, `formatDate`, `toneCheck` (BM, EN and zh patterns), `parseLocally` with Chinese items, and `wa.ts` templates per language.
+- **Leftover-text sweep:** grep `app/` for common BM words in JSX (`Simpan`, `Pelanggan`, `Hutang`, `Memuat`) to catch strings that were never extracted.
+- **Manual matrix:** every page × 3 languages × light/dark × 320 px and 375 px.
+- **End-to-end:**
+  1. The owner (screen in 中文) records a debt and sends it in BM.
+  2. The customer opens `/c/<token>` on an English phone and sees English, can switch, and confirms.
+  3. The owner sees the confirmation.
+- **Plugins:** Behaves `/audit` + `/copy-check` and VectorLab `ux-audit`, once per language.
+- **Usability test:** three shop owners, one per language, five tasks each (record debt, snap bill, record payment, send reminder, find a customer's balance). Note where they hesitate.
+
+## 5. Combined order
+
+**Status:** M1 done on 5 Dec 2026, not yet committed. Left on purpose for M4: the Bil Kilat `alert`, the payment `window.prompt`, and the bare receipt-code hashes on the customer page.
+
+| # | Milestone | Done when | Effort |
+|---|---|---|---|
+| M1 | UI quick wins (F1, F6, F7, F8, F10, F11, F13, F14) | Money reads clearly; no raw codes on screen; every empty screen offers a next step | 1–2 days |
+| M2 | i18n foundation: route move, proxy rewrite, dictionaries, provider, switcher, CJK CSS, shared `rm()` / `formatDate()` | The app runs in `ms` exactly as before, and switching to `en`/`zh` changes the header and home | 2 days |
+| M3 | Translate shell, home, login/setup, customer page, WhatsApp templates, server errors | A customer can complete the whole confirm flow in any language | 2–3 days |
+| M4 | Interaction rework (§3), written with `t()` from the start | Bottom bar, sheet + toast, simpler Catat hutang, item stepper/remove, motion | 3–5 days |
+| M5 | Remaining pages (Import, Ukur, Akaun, Tentang), `zh` reminders, **tone guard in Chinese first**, parse-local fix | No BM text left when the screen is in EN/ZH; tone-guard tests pass in three languages | 2 days |
+| M6 | QA: plugin audits, native review, usability test | Review notes fixed | 2 days |
+
+## 6. Risks
+
+- **The proxy now does rewrite + auth.** A mistake could lock owners out or break customer links. Test login redirect, `/c/<token>`, public images and API calls first in M2.
+- **The route move touches every page.** Land it alone, with no other changes, and merge any open branches first.
+- **ILMU's Chinese quality is unknown** (§4.3.6). Test before promising it.
+- **Tone guard:** shipping `zh` reminders before the Chinese patterns land would let threats through.
+- **Mistranslated customer-facing or legal text** damages trust. Native review is required for anything a customer sees.
+
+## 7. Decisions, with recommended defaults
+
+1. **First-visit language:** one-time chooser; `zh` if the phone prefers Chinese, otherwise `ms`. *(Recommended.)*
+2. **Chinese script:** Simplified only. *(Recommended; Malaysian schools and media use Simplified.)*
+3. **Remember message language per customer** (needs migration 0007): yes, in M3. *(Recommended; otherwise owners pick it on every send.)*
+4. **Tamil:** not now; the structure supports adding it later.

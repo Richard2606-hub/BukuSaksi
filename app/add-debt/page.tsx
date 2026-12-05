@@ -66,6 +66,11 @@ export default function AddDebtPage() {
   }
 
   async function parse() {
+    if (!line.trim()) {
+      setError("Tulis satu baris dahulu, cth: Ali 2 roti 8.50");
+      document.getElementById("debt-line")?.focus();
+      return;
+    }
     setBusy(true); setError(""); setParsed(null); setDone(null);
     setImportant(false); setFinished(false);
     try {
@@ -174,13 +179,18 @@ export default function AddDebtPage() {
         placeholder="cth: Ali 2 roti 1 milo 8.50"
         className="writing-field mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
       />
+      {debts.length === 0 && !parsed && !done && (
+        <p className="text-xs text-muted mt-1">
+          Buku Saksi pecahkan baris ini jadi item untuk anda semak. Selepas simpan, hantar kepada pelanggan di WhatsApp untuk disahkan.
+        </p>
+      )}
       <QuotaNote quota={quota} />
       <button
         onClick={parse}
-        disabled={!line.trim() || busy}
+        disabled={busy}
         className="mt-3 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40"
       >
-        {busy ? "…" : "Baca baris"}
+        {busy && !parsed ? "Membaca…" : "Baca baris"}
       </button>
 
       {error && <p className="mt-3 mod-error-text text-sm">{error}</p>}
@@ -189,21 +199,25 @@ export default function AddDebtPage() {
         <div className="mt-6 rounded-xl surface border p-4">
           <div className="flex justify-between items-center mb-2">
             <span className="text-sm text-muted">Semak catatan</span>
-            {source === "local" && <span className="text-xs hoverable rounded px-1.5 py-0.5">disunting secara tempatan</span>}
-            {source === "ilmu" && <span className="text-xs mod-success mod-link rounded px-1.5 py-0.5">dibaca oleh ILMU</span>}
+            {source === "local" && <span className="text-xs hoverable rounded px-1.5 py-0.5">Bacaan asas (tanpa ILMU)</span>}
+            {source === "ilmu" && <span className="text-xs mod-success mod-link rounded px-1.5 py-0.5">Dibaca oleh ILMU</span>}
           </div>
+          <label htmlFor="debt-customer" className="block text-xs text-muted mb-1">Nama pelanggan</label>
           <input
+            id="debt-customer"
             value={parsed.customer}
             onChange={(e) => setParsed({ ...parsed, customer: e.target.value })}
             className="w-full rounded-lg border border-[var(--border)] p-2 font-semibold"
-            placeholder="Nama pelanggan"
           />
+          <label htmlFor="debt-phone" className="block text-xs text-muted mt-3 mb-1">No. WhatsApp (pilihan)</label>
           <input
+            id="debt-phone"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            className="mt-2 w-full rounded-lg border border-[var(--border)] p-2 text-sm"
-            placeholder="No. WhatsApp pelanggan (pilihan, cth 0123456789)"
+            className="w-full rounded-lg border border-[var(--border)] p-2 text-sm"
+            placeholder="cth 0123456789"
             inputMode="tel"
+            autoComplete="off"
           />
           <div className="item-grid item-labels" aria-hidden="true"><span>Item</span><span>Kuantiti</span><span>Harga seunit</span></div>
           <ul className="mt-3 space-y-2">
@@ -222,6 +236,7 @@ export default function AddDebtPage() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  aria-pressed={!important}
                   onClick={() => setImportant(false)}
                   className={`rounded-xl py-2 text-sm font-medium ${!important ? "mod-button" : "surface border"}`}
                 >
@@ -229,6 +244,7 @@ export default function AddDebtPage() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={important}
                   onClick={() => setImportant(true)}
                   className={`rounded-xl py-2 text-sm font-medium ${important ? "mod-button" : "surface border"}`}
                 >
@@ -241,6 +257,7 @@ export default function AddDebtPage() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  aria-pressed={!finished}
                   onClick={() => setFinished(false)}
                   className={`rounded-xl py-2 text-sm font-medium ${!finished ? "mod-button" : "surface border"}`}
                 >
@@ -248,6 +265,7 @@ export default function AddDebtPage() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={finished}
                   onClick={() => setFinished(true)}
                   className={`rounded-xl py-2 text-sm font-medium ${finished ? "mod-button" : "surface border"}`}
                 >
@@ -258,17 +276,17 @@ export default function AddDebtPage() {
           </div>
 
           <div className="mt-4 flex justify-between font-bold">
-            <span>Jumlah (dikira oleh kod)</span>
+            <span>Jumlah</span>
             <span>RM{rm(total)}</span>
           </div>
-          <button onClick={save} disabled={busy} className="mt-4 w-full rounded-xl mod-button py-3 font-semibold">
-            Simpan &amp; hantar untuk sah
+          <button onClick={save} disabled={busy} className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
+            {busy ? "Menyimpan…" : "Simpan & hantar untuk sah"}
           </button>
         </div>
       )}
 
       {done && (
-        <div className="mt-6 rounded-xl mod-success border border-emerald-600 p-4">
+        <div className="mt-6 rounded-xl mod-success border p-4">
           <div className="flex items-center gap-2 flex-wrap">
             <p className="font-semibold mod-success-text">Hutang dicatat</p>
             {done.important && <span className="text-xs mod-warning mod-warning-text rounded px-1.5 py-0.5">Penting</span>}
@@ -298,7 +316,7 @@ export default function AddDebtPage() {
 
       {debts.length > 0 && (
         <section className="mt-8">
-          <h2 className="text-base font-bold mb-2">Senarai Catat Hutang</h2>
+          <h2 className="text-base font-bold mb-2">Hutang terkini</h2>
           <div className="grid grid-cols-4 gap-1.5 mb-3 text-xs">
             {(
               [
@@ -311,6 +329,7 @@ export default function AddDebtPage() {
               <button
                 key={key}
                 type="button"
+                aria-pressed={filter === key}
                 onClick={() => setFilter(key)}
                 className={`rounded-lg py-1.5 px-1 font-medium ${filter === key ? "mod-button" : "surface border"}`}
               >
@@ -349,6 +368,7 @@ export default function AddDebtPage() {
                 <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                   <button
                     type="button"
+                    aria-pressed={d.important}
                     onClick={() => toggleFlag(d.id, "important", !d.important)}
                     className={`rounded-lg py-1.5 font-medium ${
                       d.important ? "mod-button" : "surface border"
@@ -358,6 +378,7 @@ export default function AddDebtPage() {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={d.finished}
                     onClick={() => toggleFlag(d.id, "finished", !d.finished)}
                     className={`rounded-lg py-1.5 font-medium ${
                       d.finished ? "mod-button" : "surface border"

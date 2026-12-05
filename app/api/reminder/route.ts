@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const local = async (extra: Record<string, unknown> = {}) => NextResponse.json({
     draft: fallback,
     tone_check: toneCheck(fallback, await otherNames(shop.id, customer_id)),
-    wa_link: waLink(customer.phone_e164, fallback),
+    wa_link: customer.phone_e164 ? waLink(customer.phone_e164, fallback) : null,
     source: "local",
     ...extra,
   });
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
       model: MODEL_FLAGSHIP,
       system: `You write short WhatsApp payment reminders for Malaysian small shops. Return strict JSON only: {"message": string}.
 Rules: max 4 short lines. Mention the amount and say thank you. Never threaten, never shame, never mention other customers, never give deadlines with consequences.`,
-      user: `Shop: ${shop.name}. Customer nickname: ${customer.nickname}. Amount owed: RM${senToDisplay(balance)}.
+      user: `Shop: ${shop.name}. Customer nickname: ${customer.nickname}. Amount owed: ${senToDisplay(balance)}.
 Tone: ${toneDesc}. Language: ${langDesc}. Write the reminder.`,
       validate: (raw) => JSON.parse(raw) as { message: string },
     });
@@ -66,7 +66,7 @@ Tone: ${toneDesc}. Language: ${langDesc}. Write the reminder.`,
     return NextResponse.json({
       draft: message,
       tone_check: check,
-      wa_link: waLink(customer.phone_e164, message),
+      wa_link: customer.phone_e164 ? waLink(customer.phone_e164, message) : null,
       source: "ilmu",
       quota,
     });

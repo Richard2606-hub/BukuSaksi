@@ -9,7 +9,7 @@ import { HomeIcon } from "./home-icons";
 import "./home.css";
 
 const actions = [
-  { href: "/snap-bill", label: "Snap bil", icon: "camera", hint: "Foto pesanan jadi bil" },
+  { href: "/snap-bill", label: "Bil Kilat", icon: "camera", hint: "Foto pesanan jadi bil" },
   { href: "/add-debt", label: "Catat hutang", icon: "pen", hint: "Rekod hutang pelanggan" },
   { href: "/reminders", label: "Peringatan", icon: "bell", hint: "Draf mesej WhatsApp" },
 ] as const;

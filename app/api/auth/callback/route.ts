@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { isAllowedOwner } from "@/lib/auth";
+import { isAllowedOwner, safeNextPath } from "@/lib/auth";
 import { linkMemberUser, listMemberships } from "@/lib/store";
 
 // Sign-in callback (email link or Google): exchanges the code for a session cookie,
@@ -8,7 +8,7 @@ import { linkMemberUser, listMemberships } from "@/lib/store";
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
-  const next = safeNext(url.searchParams.get("next"));
+  const next = safeNextPath(url.searchParams.get("next"), url.origin);
 
   const go = (path: string) => NextResponse.redirect(new URL(path, url.origin));
 
@@ -44,10 +44,4 @@ export async function GET(req: NextRequest) {
   }
   if (members.some((m) => !m.user_id)) await linkMemberUser(data.user.email, data.user.id);
   return response;
-}
-
-// Only same-site paths, so the link can't be used to redirect elsewhere.
-function safeNext(next: string | null): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/";
-  return next;
 }

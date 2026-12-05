@@ -1,24 +1,5 @@
 // Pengawal (M8): guardrails and privacy. Sits between every ILMU call and the modules that use it.
 
-import { billItemsSchema, ocrResultSchema, parseResultSchema } from "./schemas";
-
-export function validateModelJson<T>(raw: string, kind: "ocr" | "parse" | "bill"): T {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    throw new Error("model output is not JSON");
-  }
-  switch (kind) {
-    case "ocr":
-      return ocrResultSchema.parse(parsed) as T;
-    case "parse":
-      return parseResultSchema.parse(parsed) as T;
-    case "bill":
-      return billItemsSchema.parse(parsed) as T;
-  }
-}
-
 // Reminder tone check: no threats, no shaming, no mention of other customers.
 const BANNED_PATTERNS: { re: RegExp; reason: string }[] = [
   { re: /\b(sam[aā]n|lawsuit|court|mahkamah)\b/i, reason: "legal threat" },

@@ -9,6 +9,8 @@ describe("ringgitToSen (never floats)", () => {
     expect(ringgitToSen("0.1")).toBe(10);
     expect(ringgitToSen("RM7.30")).toBe(730);
     expect(ringgitToSen("1,234.56")).toBe(123456);
+    expect(ringgitToSen("1,234,567.00")).toBe(123456700); // every comma, not just the first
+    expect(ringgitToSen("rm5")).toBe(500);
     expect(ringgitToSen(12.345)).toBe(1235); // rounded, never truncated
   });
   it("rejects invalid input", () => {

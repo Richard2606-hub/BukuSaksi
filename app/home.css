@@ -1,20 +1,17 @@
+/* Home uses the shared palette from globals.css under its ledger names. */
 .ledger {
-  --paper: #fbf5e8;
-  --ink: #18261e;
-  --green: #154e36;
+  --paper: var(--bg);
+  --ink: var(--text);
+  --green: var(--accent);
+  --soft: var(--muted);
   --line: #9aa994;
-  --soft: #56665a;
   --wash: #efeada;
   min-height: 100svh;
   background: var(--paper);
   color: var(--ink);
 }
 [data-theme="dark"] .ledger {
-  --paper: #19231e;
-  --ink: #f4eedc;
-  --green: #bbd9b9;
   --line: #5c7462;
-  --soft: #bdc9bd;
   --wash: #28372e;
 }
 .ledger-wrap { width: min(1160px, 90%); margin-inline: auto; }
@@ -33,7 +30,7 @@
 .ledger-tools .surface { max-width: 10rem; }
 .ledger-main { padding-block: clamp(20px, 3.1vw, 50px) 40px; }
 .ledger-hero { display: grid; grid-template-columns: 1.06fr 1fr; align-items: center; gap: 2%; margin-bottom: 30px; }
-.ledger-kicker { color: var(--green); font-weight: 700; letter-spacing: .17em; font-size: 13px; text-transform: uppercase; }
+.ledger-kicker { color: var(--green); font-weight: 700; font-size: 16px; }
 .ledger-kicker::after { content: ""; display: block; height: 2px; width: 48px; background: var(--green); margin-top: 10px; }
 .ledger h1 { font-size: clamp(42px, 4.7vw, 72px); line-height: 1.03; letter-spacing: -.06em; margin: 22px 0 16px; font-weight: 700; }
 .ledger-hero p { font-size: clamp(15px, 1.4vw, 20px); color: var(--soft); }
@@ -68,7 +65,7 @@
   .ledger-brand { gap: 7px; }
   .ledger-brand svg { width: 31px; }
   .ledger-hero, .ledger.owner .ledger-hero { grid-template-columns: minmax(0,1fr) 74px; gap: 8px; margin-bottom: 22px; }
-  .ledger-kicker { font-size: 10px; }
+  .ledger-kicker { font-size: 14px; }
   .ledger h1, .ledger.owner h1 { font-size: clamp(30px, 6.9vw, 45px); margin: 13px 0 10px; }
   .ledger-hero p { line-height: 1.4; }
   .ledger-actions { grid-template-columns: 1fr; gap: 9px; }

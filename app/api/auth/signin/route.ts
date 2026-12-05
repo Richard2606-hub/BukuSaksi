@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseServer, isAllowedOwner } from "@/lib/auth";
+import { supabaseServer, isAllowedOwner, safeNextPath } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
 
   const origin = new URL(req.url).origin;
   // Where to land after the link; same-site paths only (the callback checks again).
-  const next = typeof body?.next === "string" && body.next.startsWith("/") && !body.next.startsWith("//") ? body.next : "/";
+  const next = safeNextPath(body?.next, origin);
   const redirect = new URL("/api/auth/callback", origin);
   if (next !== "/") redirect.searchParams.set("next", next);
   const supabase = supabaseServer();

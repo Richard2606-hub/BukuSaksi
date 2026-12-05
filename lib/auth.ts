@@ -69,6 +69,19 @@ export function isAllowedOwner(email: string): boolean {
   return allowed.includes(email.toLowerCase());
 }
 
+// Where to land after sign-in: a path on this site only. Parsed with URL so tricks
+// like "//evil.com", "/\evil.com" or "/.//evil.com" can't turn into an open redirect.
+export function safeNextPath(next: unknown, origin: string): string {
+  if (typeof next !== "string" || !next.startsWith("/")) return "/";
+  try {
+    const url = new URL(next, origin);
+    if (url.origin !== origin || url.pathname.startsWith("//")) return "/";
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return "/";
+  }
+}
+
 export interface ShopContext {
   shop: Shop;
   role: ShopRole;

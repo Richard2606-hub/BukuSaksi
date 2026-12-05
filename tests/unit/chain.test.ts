@@ -113,9 +113,9 @@ describe("balanceSen", () => {
     expect(
       balanceSen([
         { type: "opening", amount_sen: 500 },
-        { type: "debt", amount_sen: 1200 },
+        { type: "debt", amount_sen: 1200, bill_id: "b1" },
         { type: "payment", amount_sen: 300 },
-        { type: "receipt", amount_sen: 200 },
+        { type: "receipt", amount_sen: 200, bill_id: "b1" },
         { type: "confirm", amount_sen: 1200 },
         { type: "dispute", amount_sen: 100 },
         { type: "correction", amount_sen: -500 },
@@ -124,6 +124,17 @@ describe("balanceSen", () => {
   });
   it("is zero for an empty chain", () => {
     expect(balanceSen([])).toBe(0);
+  });
+  it("a bill paid on the spot leaves the balance alone; one paid after going on credit settles it", () => {
+    const owes = { type: "debt" as const, amount_sen: 5000, bill_id: null };
+    // Dah bayar on a fresh bill: no credit, and the RM50 still owed stays owed.
+    expect(balanceSen([owes, { type: "receipt", amount_sen: 6000, bill_id: "cash" }])).toBe(5000);
+    // Bayar nanti, then Dah bayar later: the receipt cancels that bill's debt.
+    expect(balanceSen([
+      owes,
+      { type: "debt", amount_sen: 6000, bill_id: "later" },
+      { type: "receipt", amount_sen: 6000, bill_id: "later" },
+    ])).toBe(5000);
   });
 });
 

@@ -85,10 +85,10 @@ lib/
   chain.ts    canonical JSON + SHA-256, shared by server and browser
   totals.ts   money in sen, never floats
   schemas.ts  zod schemas for every model output
-  pengawal.ts guardrails: schema checks, tone check, privacy scrubbing
+  pengawal.ts guardrails: tone check, privacy scrubbing
   wa.ts       wa.me message builder
   ilmu.ts     ILMU client (OpenAI SDK, baseURL api.ilmu.ai/v1)
-supabase/migrations/  tables + trigger blocking UPDATE/DELETE on entries
+supabase/migrations/  tables, trigger blocking UPDATE/DELETE on entries, RLS closing tables to the anon key
 tests/unit/           chain, totals, guardrails — incl. tamper tests
 ```
 

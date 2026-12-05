@@ -120,11 +120,17 @@ export async function verifyChain(entries: ChainEntry[]): Promise<ChainIssue[]> 
   return issues;
 }
 
-// Balance from entries, never stored. Debt/correction add, payment/receipt subtract.
-export function balanceSen(entries: Pick<ChainEntry, "type" | "amount_sen">[]): number {
+// Balance from entries, never stored. Debt/opening/correction add, payment subtracts.
+// A receipt settles a bill only if that bill went on credit (a debt with its bill_id);
+// a bill paid on the spot never added to the balance, so its receipt must not subtract.
+export function balanceSen(
+  entries: (Pick<ChainEntry, "type" | "amount_sen"> & { bill_id?: string | null })[]
+): number {
+  const creditBills = new Set(entries.filter((e) => e.type === "debt" && e.bill_id).map((e) => e.bill_id));
   return entries.reduce((sum, e) => {
     if (e.type === "debt" || e.type === "opening" || e.type === "correction") return sum + e.amount_sen;
-    if (e.type === "payment" || e.type === "receipt") return sum - e.amount_sen;
+    if (e.type === "payment") return sum - e.amount_sen;
+    if (e.type === "receipt" && creditBills.has(e.bill_id)) return sum - e.amount_sen;
     return sum;
   }, 0);
 }

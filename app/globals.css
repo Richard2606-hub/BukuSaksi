@@ -4,22 +4,38 @@
    The toggle stores the choice in localStorage; an inline script in the layout
    applies it before first paint so there is no flash. */
 
+/* One palette for every page: ledger paper, ink and deep green. */
 :root {
-  --bg: #f8fafc;        /* slate-50 */
-  --card: #ffffff;
-  --text: #0f172a;      /* slate-900 */
-  --muted: #64748b;     /* slate-500 */
-  --border: #e2e8f0;    /* slate-200 */
-  --hover: #f1f5f9;     /* slate-100 */
+  --bg: #fbf5e8;
+  --card: #fffaf0;
+  --text: #19291f;
+  --muted: #536457;
+  --border: #bac4b2;
+  --hover: #eaeede;
+  --accent: #154e36;
+  --button: #154e36;
+  --button-text: #fffaf0;
+  --gold: #775116;
+  --gold-bg: #fff1cd;
+  --red: #8a372d;
+  --red-bg: #fbe9e3;
 }
 
 [data-theme="dark"] {
-  --bg: #0b1120;        /* deep slate */
-  --card: #111a2e;
-  --text: #e2e8f0;
-  --muted: #94a3b8;
-  --border: #1f2b47;
-  --hover: #18233c;
+  --bg: #19231e;
+  --card: #212e25;
+  --text: #f4eedc;
+  --muted: #bec9ba;
+  --border: #526854;
+  --hover: #324437;
+  --accent: #bedcbd;
+  --button: #bedcbd;
+  --button-text: #16271c;
+  --gold: #f4cf86;
+  --gold-bg: #393322;
+  --red: #ffb8ab;
+  --red-bg: #402c28;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -40,6 +56,12 @@ body {
 
 button, a {
   touch-action: manipulation;
+}
+
+/* Pressed feedback: buttons and block links dip slightly when tapped. */
+@media (prefers-reduced-motion: no-preference) {
+  button, a, summary, .photo-picker { transition: transform 80ms ease-out; }
+  :is(button:not(:disabled), a, summary, .photo-picker):active { transform: scale(.98); }
 }
 
 /* Utility classes used across pages so both themes follow one source of truth */

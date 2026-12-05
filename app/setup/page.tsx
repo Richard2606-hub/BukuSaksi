@@ -31,6 +31,11 @@ export default function SetupPage() {
   }, []);
 
   async function create() {
+    if (name.trim().length < 2) {
+      setError("Nama kedai perlu sekurang-kurangnya 2 huruf.");
+      document.getElementById("shop-name")?.focus();
+      return;
+    }
     setBusy(true); setError("");
     const res = await fetch("/api/shop", {
       method: "POST",
@@ -103,7 +108,7 @@ export default function SetupPage() {
           id="shop-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && name.trim().length >= 2 && !busy && create()}
+          onKeyDown={(e) => e.key === "Enter" && !busy && create()}
           placeholder="cth: Kedai Runcit Pak Mat"
           maxLength={60}
           autoComplete="organization"
@@ -112,7 +117,7 @@ export default function SetupPage() {
         {error && <p className="mod-error-text text-sm mt-2">{error}</p>}
         <button
           onClick={create}
-          disabled={name.trim().length < 2 || busy}
+          disabled={busy}
           className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40"
         >
           {busy ? "Menyediakan…" : "Mula guna Buku Saksi"}

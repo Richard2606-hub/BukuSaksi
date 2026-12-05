@@ -2,7 +2,8 @@
 
 import { ModuleShell } from "@/app/module-shell";
 import { waLink } from "@/lib/wa";
-import { useEffect, useState } from "react";
+import { ringgitToSen } from "@/lib/totals";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 interface Summary {
@@ -27,26 +28,31 @@ function rm(sen: number): string {
 
 export default function CustomersPage() {
   const [data, setData] = useState<Summary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [editing, setEditing] = useState<{ id: string; nickname: string; phone: string } | null>(null);
 
-  const load = async () => {
-    const res = await fetch("/api/entries", {
+  const load = useCallback(() => {
+    fetch("/api/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "summary" }),
-    });
-    setData(await res.json());
-    setLoading(false);
-  };
+    })
+      .then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        // An error body (signed out, no shop) has no totals: never render it as data.
+        if (res.ok) setData(json);
+        else setError(json.error ?? "Gagal memuat pelanggan.");
+      })
+      .catch(() => setError("Gagal memuat pelanggan."));
+  }, []);
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   async function recordPayment(customerId: string, balance: number) {
     const input = window.prompt(`Bayaran diterima (RM):`, (balance / 100).toFixed(2));
     if (!input) return;
-    const sen = Math.round(parseFloat(input) * 100);
+    const sen = ringgitToSen(input); // "1,000" is RM1000, not RM1
     if (!Number.isFinite(sen) || sen <= 0) return;
     const res = await fetch("/api/entries", {
       method: "POST",
@@ -83,7 +89,7 @@ export default function CustomersPage() {
   return (
     <ModuleShell title="Pelanggan" path="/customers">
 
-      {data && (
+      {data && data.customers.length > 0 && (
         <>
           <div className="balance-summary"><span>Jumlah belum bayar</span><strong>{rm(data.totals.outstanding)}</strong></div>
           <dl className="report-grid grid grid-cols-3 gap-2">
@@ -95,11 +101,15 @@ export default function CustomersPage() {
         </>
       )}
 
-      {loading && <p className="text-muted">Memuat…</p>}
+      {error && <p className="mod-error-text">{error}</p>}
+      {!data && !error && <p className="text-muted">Memuat…</p>}
       {data && data.customers.length === 0 && (
-        <p className="text-muted text-center mt-10">
-          Belum ada pelanggan. <Link href="/add-debt" className="mod-link underline">Catat hutang pertama →</Link>
-        </p>
+        <div className="rounded-xl surface border p-5">
+          <p className="font-semibold">Belum ada pelanggan.</p>
+          <p className="text-sm text-muted mt-1">Pelanggan muncul di sini selepas hutang atau bil pertama mereka dicatat. Anda juga boleh import halaman buku 555 lama.</p>
+          <Link href="/add-debt" className="mt-4 block text-center rounded-xl mod-button py-3 font-semibold">Catat hutang pertama</Link>
+          <Link href="/import" className="mt-2 block text-center rounded-xl mod-outline border py-3 font-semibold">Import buku 555</Link>
+        </div>
       )}
 
       <ul className="space-y-3">

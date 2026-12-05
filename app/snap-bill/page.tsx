@@ -18,7 +18,9 @@ export default function SnapBillPage() {
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState<{ bill_id: string; customer_id: string; wa_link: string; total: number } | null>(null);
+  const [hint, setHint] = useState("");
+  // link: the bill view link, then the confirm link once the bill becomes a debt.
+  const [done, setDone] = useState<{ bill_id: string; customer_id: string; wa_link: string | null; link: string; total: number } | null>(null);
   const [myRole, setMyRole] = useState<"owner" | "helper" | null>(null);
   const [receipt, setReceipt] = useState<{ code: string; wa_link: string | null } | null>(null);
 
@@ -54,9 +56,10 @@ export default function SnapBillPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ image_base64: base64, kind: "order" }),
     });
-    const json = await res.json();
-    setQuota(json.quota);
+    // The host's 413 page is not JSON, so check it before parsing.
     if (res.status === 413) throw new Error("Foto terlalu besar untuk dihantar — cuba ambil gambar dengan jarak lebih dekat.");
+    const json = await res.json().catch(() => ({}));
+    setQuota(json.quota);
     if (!res.ok) throw new Error(json.error ?? "Tiada item dikesan pada salah satu foto.");
     if (!json.items?.length) return [];
     return json.items as Item[];
@@ -86,19 +89,24 @@ export default function SnapBillPage() {
   }
 
   async function makeBill() {
-    if (!items?.length || !customer.trim()) return;
-    setBusy(true);
+    if (!items?.length) return setHint("Tambah sekurang-kurangnya satu item.");
+    if (!customer.trim()) {
+      setHint("Tulis nama pelanggan dahulu.");
+      document.getElementById("bill-customer")?.focus();
+      return;
+    }
+    setBusy(true); setError(""); setHint("");
     const res = await fetch("/api/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "bill.create", customer_nickname: customer, customer_phone: phone, items }),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     setBusy(false);
     if (res.ok) {
       setReceipt(null);
       if (json.my_role) setMyRole(json.my_role);
-      setDone({ bill_id: json.bill.id, customer_id: json.customer.id, wa_link: json.wa_link, total: json.bill.total_sen });
+      setDone({ bill_id: json.bill.id, customer_id: json.customer.id, wa_link: json.wa_link ?? null, link: json.bill_url, total: json.bill.total_sen });
     }
     else setError(json.error ?? "gagal");
   }
@@ -111,7 +119,7 @@ export default function SnapBillPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "payment.record", customer_id: done.customer_id, amount_sen: done.total, bill_id: done.bill_id }),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) {
       setError(json.error ?? "Gagal rekod bayaran — cuba lagi.");
@@ -122,17 +130,19 @@ export default function SnapBillPage() {
 
   async function sendForConfirm() {
     if (!done) return;
-    setBusy(true);
+    setBusy(true); setError("");
     const res = await fetch("/api/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "bill.send_for_confirmation", bill_id: done.bill_id }),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     setBusy(false);
     if (res.ok) {
-      setDone({ ...done, wa_link: json.wa_link });
+      setDone({ ...done, wa_link: json.wa_link ?? null, link: json.confirm_url });
       alert("Bil jadi hutang — sedia dihantar untuk disahkan oleh pelanggan.");
+    } else {
+      setError(json.error ?? "Gagal jadikan hutang — cuba lagi.");
     }
   }
 
@@ -159,13 +169,16 @@ export default function SnapBillPage() {
             <div className="mt-3 flex flex-wrap gap-2">
               {previews.map((p, idx) => (
                 <div key={idx} className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- local data-URL preview, nothing to optimise */}
                   <img src={p} alt={`pesanan ${idx + 1}`} className="rounded-xl max-h-48 object-cover" />
                   <button
                     type="button"
                     onClick={() => removePreview(idx)}
-                    aria-label="Buang foto"
-                    className="absolute top-1 right-1 h-6 w-6 rounded-full bg-black/60 text-white text-xs font-bold"
-                  >×</button>
+                    aria-label={`Buang foto ${idx + 1}`}
+                    className="absolute top-0 right-0 h-11 w-11 flex items-center justify-center"
+                  >
+                    <span aria-hidden="true" className="h-7 w-7 flex items-center justify-center rounded-full bg-black/60 text-white text-sm font-bold">×</span>
+                  </button>
                 </div>
               ))}
             </div>
@@ -181,7 +194,7 @@ export default function SnapBillPage() {
         </div>
         {items && (
           <div className="review-fields rounded-xl surface border p-4">
-            <p className="text-sm text-muted mb-2">Semak item (jumlah dikira oleh kod):</p>
+            <p className="text-sm text-muted mb-2">Semak item</p>
             <div className="item-grid item-labels" aria-hidden="true"><span>Item</span><span>Kuantiti</span><span>Harga seunit</span></div>
             <ul className="space-y-2">
               {items.map((item, idx) => (
@@ -195,23 +208,30 @@ export default function SnapBillPage() {
             <button onClick={addItem} className="mt-2 text-sm mod-link">+ Tambah item</button>
             <div className="mt-3 flex justify-between font-bold"><span>Jumlah</span><span>RM{rm(total)}</span></div>
 
-            <input value={customer} onChange={(e) => setCustomer(e.target.value)} className="mt-3 w-full rounded-lg border border-[var(--border)] p-2" placeholder="Nama pelanggan" />
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-2 w-full rounded-lg border border-[var(--border)] p-2" placeholder="No. WhatsApp (cth 0123456789)" />
+            <label htmlFor="bill-customer" className="block text-xs text-muted mt-4 mb-1">Nama pelanggan</label>
+            <input id="bill-customer" value={customer} onChange={(e) => { setCustomer(e.target.value); setHint(""); }} className="w-full rounded-lg border border-[var(--border)] p-2" />
+            <label htmlFor="bill-phone" className="block text-xs text-muted mt-3 mb-1">No. WhatsApp (pilihan)</label>
+            <input id="bill-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-lg border border-[var(--border)] p-2" placeholder="cth 0123456789" inputMode="tel" autoComplete="off" />
 
-            <button onClick={makeBill} disabled={!customer.trim() || busy} className="mt-3 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
-              Sediakan bil
+            <button onClick={makeBill} disabled={busy} className="mt-3 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
+              {busy && !done ? "Menyediakan…" : "Sediakan bil"}
             </button>
+            {hint && <p className="mt-2 mod-error-text text-sm">{hint}</p>}
           </div>
         )}
       </div>
       {done && (
-        <div className="mt-6 rounded-xl mod-success border border-emerald-600 p-4">
+        <div className="mt-6 rounded-xl mod-success border p-4">
           <p className="font-semibold mod-success-text">Bil sedia · RM{rm(done.total)}</p>
-          <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl mod-button py-3 font-semibold">
-            Hantar bil di WhatsApp
-          </a>
+          {done.wa_link ? (
+            <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl mod-button py-3 font-semibold">
+              Hantar bil di WhatsApp
+            </a>
+          ) : (
+            <p className="text-xs text-muted mt-2 break-all">Tiada nombor WhatsApp — hantar pautan ini kepada pelanggan: {done.link}</p>
+          )}
           {receipt ? (
-            <div className="mt-3 rounded-lg bg-[var(--card)] border border-emerald-600 p-3 text-sm">
+            <div className="mt-3 rounded-lg bg-[var(--card)] border border-[var(--accent)] p-3 text-sm">
               <p className="mod-success-text font-semibold">Resit dimeterai</p>
               <p className="mt-1">Kod resit: <span className="font-mono font-bold">{receipt.code}</span></p>
               {receipt.wa_link ? (
@@ -224,8 +244,8 @@ export default function SnapBillPage() {
             </div>
           ) : myRole === "helper" ? (
             <div className="mt-2">
-              <button onClick={sendForConfirm} className="w-full rounded-xl mod-button py-2 text-sm font-semibold">
-                Bayar nanti → hutang
+              <button onClick={sendForConfirm} disabled={busy} className="w-full rounded-xl mod-button py-2 text-sm font-semibold disabled:opacity-40">
+                Bayar nanti (jadi hutang)
               </button>
               <p className="text-xs text-muted mt-2 text-center">
                 Hanya pemilik boleh tekan Dah bayar (selepas semak bank/e-wallet sendiri).
@@ -233,11 +253,11 @@ export default function SnapBillPage() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2 mt-2">
-              <button onClick={markPaid} className="rounded-xl mod-button py-2 text-sm font-semibold">
-                Dah bayar → resit
+              <button onClick={markPaid} disabled={busy} className="rounded-xl mod-button py-2 text-sm font-semibold disabled:opacity-40">
+                Dah bayar (keluar resit)
               </button>
-              <button onClick={sendForConfirm} className="rounded-xl mod-button py-2 text-sm font-semibold">
-                Bayar nanti → hutang
+              <button onClick={sendForConfirm} disabled={busy} className="rounded-xl mod-button py-2 text-sm font-semibold disabled:opacity-40">
+                Bayar nanti (jadi hutang)
               </button>
             </div>
           )}

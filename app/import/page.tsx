@@ -1,6 +1,7 @@
 "use client";
 
 import { ModuleShell, PhotoPicker } from "@/app/module-shell";
+import { PriceInput } from "@/app/price-input";
 import { useState } from "react";
 import { downscaleImage } from "@/lib/image";
 import { QuotaNote, useQuota } from "@/app/quota-note";
@@ -38,53 +39,65 @@ export default function ImportPage() {
   async function readPage() {
     if (!preview) return;
     setBusy(true); setError(""); setRows(null);
-    const res = await fetch("/api/ocr", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image_base64: preview.split(",")[1], kind: "page" }),
-    });
-    const json = await res.json();
-    setBusy(false);
-    setQuota(json.quota);
-    if (res.status === 413) {
-      setError("Foto terlalu besar untuk dihantar — cuba ambil gambar dengan jarak lebih dekat.");
-      return;
+    try {
+      const res = await fetch("/api/ocr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image_base64: preview.split(",")[1], kind: "page" }),
+      });
+      // The host's 413 page is not JSON, so check it before parsing.
+      if (res.status === 413) {
+        setError("Foto terlalu besar untuk dihantar — cuba ambil gambar dengan jarak lebih dekat.");
+        return;
+      }
+      const json = await res.json().catch(() => ({}));
+      setQuota(json.quota);
+      if (res.ok && json.rows?.length) setRows(json.rows);
+      else setError(json.error ?? "Tiada baris dikesan.");
+    } catch {
+      setError("Gagal hantar foto. Semak sambungan internet.");
+    } finally {
+      setBusy(false);
     }
-    if (res.ok && json.rows?.length) setRows(json.rows);
-    else setError(json.error ?? "Tiada baris dikesan.");
   }
 
   async function saveAll() {
     if (!rows) return;
-    setBusy(true);
-    const res = await fetch("/api/entries", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "opening.import", rows }),
-    });
-    setBusy(false);
-    if (res.ok) {
-      setSaved(true);
-      setRows(null);
-    } else {
-      setError("Gagal simpan.");
+    // A line marked paid in the book is not an outstanding balance.
+    const unpaid = rows.filter((r) => !r.paid);
+    if (!unpaid.length) {
+      setError("Semua baris sudah dibayar — tiada baki untuk disimpan.");
+      return;
+    }
+    setBusy(true); setError("");
+    try {
+      const res = await fetch("/api/entries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "opening.import", rows: unpaid }),
+      });
+      if (res.ok) {
+        setSaved(true);
+        setRows(null);
+      } else {
+        setError((await res.json().catch(() => ({}))).error ?? "Gagal simpan.");
+      }
+    } catch {
+      setError("Gagal simpan. Semak sambungan internet.");
+    } finally {
+      setBusy(false);
     }
   }
 
-  function editRow(idx: number, field: "customer" | "item" | "amount", value: string) {
-    if (!rows) return;
-    const next = [...rows];
-    if (field === "customer") next[idx].customer = value;
-    if (field === "item") next[idx].item = value;
-    if (field === "amount") next[idx].amount_sen = Math.round(parseFloat(value) * 100) || 0;
-    setRows(next);
+  function editRow(idx: number, patch: Partial<Row>) {
+    setRows((prev) => prev && prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
   }
 
   return (
     <ModuleShell title="Import Buku" path="/import">
 
       {saved && (
-        <div className="mb-4 rounded-xl mod-success border border-emerald-600 p-4 mod-success-text text-sm">
+        <div className="mb-4 rounded-xl mod-success border p-4 mod-success-text text-sm">
           Baki awal disimpan &quot;dari buku, belum disahkan&quot;. Pelanggan boleh sahkan melalui pautan WhatsApp.
         </div>
       )}
@@ -92,6 +105,7 @@ export default function ImportPage() {
       <div className="photo-review">
         <div className="photo-source">
           <PhotoPicker label={preview ? "Tukar foto" : "Ambil foto halaman buku"} onChange={onFile} />
+          {/* eslint-disable-next-line @next/next/no-img-element -- local data-URL preview, nothing to optimise */}
           {preview && <img src={preview} alt="buku 555" className="mt-3 rounded-xl max-h-64 object-cover" />}
           <QuotaNote quota={quota} always />
           {preview && !rows && !saved && (
@@ -107,14 +121,15 @@ export default function ImportPage() {
             <p className="text-sm text-[var(--text)] mb-2">Semak dan betulkan — baris kurang yakin diserlahkan:</p>
             <ul className="space-y-3">
               {rows.map((row, idx) => (
-                <li key={idx} className={`rounded-xl surface border p-3 ${row.confidence < 0.7 ? "border-amber-400 mod-warning" : "border-[var(--border)]"}`}>
+                <li key={idx} className={`rounded-xl surface border p-3 ${row.confidence < 0.7 ? "mod-warning" : ""}`}>
                   {row.confidence < 0.7 && <p className="mod-warning-text text-sm mb-2">Semak bacaan baris ini</p>}
+                  {row.paid && <p className="text-muted text-sm mb-2">Dah bayar dalam buku — tidak disimpan sebagai baki</p>}
                   <div className="grid grid-cols-2 gap-2">
-                    <input value={row.customer} onChange={(e) => editRow(idx, "customer", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm font-semibold" placeholder="nama" />
-                    <input type="number" step="0.01" value={(row.amount_sen / 100).toFixed(2)} onChange={(e) => editRow(idx, "amount", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" placeholder="RM" />
-                    <input value={row.item} onChange={(e) => editRow(idx, "item", e.target.value)} className="col-span-2 rounded border border-[var(--border)] p-2 text-sm" placeholder="item" />
+                    <input aria-label="Nama pelanggan" value={row.customer} onChange={(e) => editRow(idx, { customer: e.target.value })} className="rounded border border-[var(--border)] p-2 text-sm font-semibold" placeholder="nama" />
+                    <PriceInput label="Jumlah (RM)" value={row.amount_sen} onChange={(sen) => editRow(idx, { amount_sen: sen })} />
+                    <input aria-label="Item" value={row.item} onChange={(e) => editRow(idx, { item: e.target.value })} className="col-span-2 rounded border border-[var(--border)] p-2 text-sm" placeholder="item" />
                   </div>
-                  <p className="mt-1 text-xs text-muted">yakin: {(row.confidence * 100).toFixed(0)}% · {row.date_text}</p>
+                  <p className="mt-1 text-xs text-muted">Keyakinan bacaan {(row.confidence * 100).toFixed(0)}%{row.date_text ? `, tarikh ${row.date_text}` : ""}</p>
                 </li>
               ))}
             </ul>
