@@ -7,7 +7,7 @@ alter table customers add column if not exists view_token text;
 
 -- Backfill existing rows with an unguessable token.
 update customers
-set view_token = encode(gen_random_bytes(24), 'hex')
+set view_token = encode(extensions.gen_random_bytes(24), 'hex')
 where view_token is null;
 
 -- Every customer must have exactly one view token.
@@ -20,7 +20,7 @@ create or replace function set_customer_view_token()
 returns trigger as $$
 begin
   if new.view_token is null or new.view_token = '' then
-    new.view_token := encode(gen_random_bytes(24), 'hex');
+    new.view_token := encode(extensions.gen_random_bytes(24), 'hex');
   end if;
   return new;
 end;
