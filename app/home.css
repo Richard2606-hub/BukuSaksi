@@ -57,6 +57,13 @@
 .ledger-shortcuts a:hover { background: var(--wash); }
 .ledger-shortcuts svg { color: var(--green); }
 .ledger :is(a,button):focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+.ledger-noshop { border: 1px solid var(--green); border-radius: 11px; padding: clamp(18px, 2.4vw, 30px); max-width: 640px; }
+.ledger-noshop p { color: var(--soft); line-height: 1.5; }
+.ledger-noshop .ledger-noshop-email { color: var(--ink); font-weight: 700; font-size: 18px; margin-top: 12px; overflow-wrap: anywhere; user-select: all; }
+.ledger-noshop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 20px; }
+.ledger-noshop-actions a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; color: var(--green); }
+.ledger-noshop-actions a:not(.ledger-noshop-primary):hover { text-decoration: underline; }
+.ledger-noshop-actions .ledger-noshop-primary { padding: 0 20px; border-radius: 7px; background: var(--green); color: var(--paper); }
 .ledger-mobile-about { display: none; }
 .ledger-privacy { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--soft); }
 .ledger-privacy:hover { text-decoration: underline; }
