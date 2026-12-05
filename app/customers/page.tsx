@@ -169,7 +169,7 @@ export default function CustomersPage() {
             )}
             {c.phone_e164 && c.balance_sen > 0 && (
               <a
-                href={waLink(c.phone_e164, `Hai ${c.nickname}! Baki anda masih ${rm(c.balance_sen)}. Boleh settled bila-bila masa. Terima kasih! 🙏`)}
+                href={waLink(c.phone_e164, `Hai ${c.nickname}! Baki anda masih ${rm(c.balance_sen)}. Boleh settled bila-bila masa. Terima kasih!`)}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-2 block text-center rounded-lg surface border py-2 text-sm font-medium"

@@ -20,15 +20,15 @@ export function confirmMessage(opts: {
   code: string;
 }): string {
   return [
-    `Hai ${opts.customerNickname}!`,
-    ``,
-    `${opts.shopName}: ${opts.itemsLine}`,
-    `Jumlah: ${opts.amountDisplay} (${opts.date})`,
-    `Kod resit: ${opts.code}`,
-    ``,
-    `Sila sahkan di sini: ${opts.url}`,
-    ``,
-    `Terima kasih! 🙏`,
+ `Hai ${opts.customerNickname}`,
+ ``,
+ `${opts.shopName}: ${opts.itemsLine}`,
+ `Jumlah: ${opts.amountDisplay} (${opts.date})`,
+ `Kod resit: ${opts.code}`,
+ ``,
+ `Sila sahkan di sini: ${opts.url}`,
+ ``,
+ `Terima kasih!`,
   ].join("\n");
 }
 
@@ -40,12 +40,12 @@ export function billMessage(opts: {
 }): string {
   const lines = opts.items.map((i) => `• ${i.name} x${i.qty} — RM${(i.price_sen * i.qty / 100).toFixed(2)}`);
   return [
-    `Bil dari ${opts.shopName}`,
-    ``,
+ `Bil dari ${opts.shopName}`,
+ ``,
     ...lines,
-    `Jumlah: ${opts.totalDisplay}`,
-    ``,
-    `Butiran: ${opts.url}`,
+ `Jumlah: ${opts.totalDisplay}`,
+ ``,
+ `Butiran: ${opts.url}`,
   ].join("\n");
 }
 
@@ -57,13 +57,13 @@ export function receiptMessage(opts: {
   url: string;
 }): string {
   return [
-    `Resit daripada ${opts.shopName}`,
-    ``,
-    `Bayaran diterima: ${opts.amountDisplay}`,
-    `Kod resit: ${opts.code}`,
-    ``,
-    `Semak rekod anda: ${opts.url}`,
-    ``,
-    `Terima kasih! 🙏`,
+ `Resit daripada ${opts.shopName}`,
+ ``,
+ `Bayaran diterima: ${opts.amountDisplay}`,
+ `Kod resit: ${opts.code}`,
+ ``,
+ `Semak rekod anda: ${opts.url}`,
+ ``,
+ `Terima kasih!`,
   ].join("\n");
 }

@@ -86,10 +86,10 @@ async function otherNames(shopId: string, exceptId: string): Promise<string[]> {
 function fallbackReminder(nickname: string, amount: string, tone: string, language: string): string {
   if (language === "english") {
     return tone === "lembut"
-      ? `Hi ${nickname}! Just a small note from us — your balance is ${amount}. No rush, whenever you're ready. Thank you! 🙏`
-      : `Hi ${nickname}! Your current balance is ${amount}. Do drop by when you're free. Thank you! 🙏`;
+      ? `Hi ${nickname}! Just a small note from us — your balance is ${amount}. No rush, whenever you're ready. Thank you!`
+      : `Hi ${nickname}! Your current balance is ${amount}. Do drop by when you're free. Thank you!`;
   }
   return tone === "lembut"
-    ? `Hai ${nickname}! Ingat je, baki anda ${amount}. Tak mengapa, bila ada masa je. Terima kasih banyak! 🙏`
-    : `Hai ${nickname}! Baki terkini anda ${amount}. Bila senggang boleh settle ye. Terima kasih! 🙏`;
+    ? `Hai ${nickname}! Ingat je, baki anda ${amount}. Tak mengapa, bila ada masa je. Terima kasih banyak!`
+    : `Hai ${nickname}! Baki terkini anda ${amount}. Bila senggang boleh settle ye. Terima kasih!`;
 }
