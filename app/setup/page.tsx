@@ -19,13 +19,14 @@ export default function SetupPage() {
       body: JSON.stringify({ name }),
     });
     const json = await res.json().catch(() => ({}));
-    setBusy(false);
     if (res.ok) {
+      // Stay busy until the home page has loaded, so a second tap can't create a second shop.
       router.push("/");
       router.refresh();
-    } else {
-      setError(json.error ?? "Ralat. Cuba lagi.");
+      return;
     }
+    setBusy(false);
+    setError(json.error ?? "Ralat. Cuba lagi.");
   }
 
   return (

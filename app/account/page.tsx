@@ -3,17 +3,20 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getMyShops, getOwner, getShopContext } from "@/lib/auth";
 import { MAX_OWNED_SHOPS } from "@/lib/roles";
-import { useSupabase as supabaseEnabled } from "@/lib/store"; // a plain function, not a React hook
+import { shopIsEmpty, useSupabase as supabaseEnabled } from "@/lib/store"; // a plain function, not a React hook
 import SignOutButton from "./signout-button";
 import RenameShop from "./rename-shop";
 import ShopSwitcher from "./shop-switcher";
 import HelpersPanel from "./helpers-panel";
+import DeleteShop from "./delete-shop";
 
 async function AccountCard() {
   const owner = await getOwner();
   const ctx = await getShopContext();
   const myShops = ctx ? await getMyShops() : [];
   const owned = myShops.filter((s) => s.role === "owner").length;
+  const isOwner = ctx?.role === "owner";
+  const canDelete = Boolean(ctx && isOwner && supabaseEnabled() && (await shopIsEmpty(ctx.shop.id)));
 
   return (
     <div className="account-sheet rounded-2xl surface border p-6">
@@ -30,6 +33,10 @@ async function AccountCard() {
               currentId={ctx.shop.id}
               canCreate={owned < MAX_OWNED_SHOPS}
             />
+          )}
+          {canDelete && <DeleteShop name={ctx.shop.name} />}
+          {isOwner && supabaseEnabled() && !canDelete && (
+            <p className="text-xs text-muted mt-6">Kedai yang sudah ada rekod tidak boleh dipadam.</p>
           )}
         </>
       ) : owner ? (

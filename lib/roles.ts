@@ -10,6 +10,7 @@ const OWNER_ONLY_ACTIONS = new Set<string>([
   "payment.record",
   "correction.create",
   "shop.rename",
+  "shop.delete",
   "helper.add",
   "helper.remove",
 ]);
@@ -56,4 +57,10 @@ export function pickCurrentShop<T extends { shop_id: string; role: ShopRole }>(
     memberships.find((m) => m.role === "owner") ??
     memberships[0]
   );
+}
+
+// Shop names compared the way people read them: case and extra spaces don't count.
+export function sameShopName(a: string, b: string): boolean {
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+  return norm(a) === norm(b);
 }

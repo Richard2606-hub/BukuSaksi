@@ -141,6 +141,42 @@ export async function renameShop(shopId: string, name: string): Promise<Shop | u
   return s;
 }
 
+// A shop can be deleted only while it has no records (entries are append-only).
+export async function shopIsEmpty(shopId: string): Promise<boolean> {
+  if (useSupabase()) {
+    for (const table of ["customers", "bills", "entries", "book_imports"]) {
+      const { count, error } = await sb()
+        .from(table).select("id", { count: "exact", head: true }).eq("shop_id", shopId);
+      if (error) throw new Error(`shop check failed: ${error.message}`);
+      if ((count ?? 0) > 0) return false;
+    }
+    return true;
+  }
+  const db = getLocal();
+  return !db.customers.some((c) => c.shop_id === shopId)
+    && !db.bills.some((b) => b.shop_id === shopId)
+    && !db.entries.some((e) => e.shop_id === shopId);
+}
+
+export type DeleteShopResult = "deleted" | "not_empty" | "not_found";
+
+// Deletes an empty shop with its members and usage log, in one transaction (migration 0005).
+export async function deleteEmptyShop(shopId: string): Promise<DeleteShopResult> {
+  if (useSupabase()) {
+    const { data, error } = await sb().rpc("delete_empty_shop", { p_shop_id: shopId });
+    if (error) throw new Error(`shop delete failed: ${error.message}`);
+    return data as DeleteShopResult;
+  }
+  const db = getLocal();
+  if (!db.shops.some((s) => s.id === shopId)) return "not_found";
+  if (!(await shopIsEmpty(shopId))) return "not_empty";
+  db.shops = db.shops.filter((s) => s.id !== shopId);
+  db.usage = db.usage.filter((u) => u.shop_id !== shopId);
+  for (const [k, m] of Object.entries(db.members)) if (m.shop_id === shopId) delete db.members[k];
+  saveLocal(db);
+  return "deleted";
+}
+
 // ---------- shop members (owner / helper) ----------
 // One person (email) can own several shops and help in others: one row per (email, shop).
 

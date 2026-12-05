@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canDo, normaliseEmail, belongsToShop, cleanShopName, SHOP_NAME_MAX, pickCurrentShop, MAX_HELPERS, MAX_OWNED_SHOPS } from "@/lib/roles";
+import { canDo, normaliseEmail, belongsToShop, cleanShopName, SHOP_NAME_MAX, pickCurrentShop, MAX_HELPERS, MAX_OWNED_SHOPS, sameShopName } from "@/lib/roles";
 
 describe("canDo (who may do what in a shop)", () => {
   it("lets the owner do everything", () => {
@@ -83,5 +83,14 @@ describe("shop limits", () => {
   it("allows 2 helpers per shop and 5 owned shops per person", () => {
     expect(MAX_HELPERS).toBe(2);
     expect(MAX_OWNED_SHOPS).toBe(5);
+  });
+});
+
+describe("sameShopName (no duplicate shops for one owner)", () => {
+  it("ignores case and extra spaces", () => {
+    expect(sameShopName("Kedai Runcit Sang Kancil", "kedai  runcit sang kancil ")).toBe(true);
+  });
+  it("tells different names apart", () => {
+    expect(sameShopName("Kedai Runcit Sang Kancil", "Kedai Runcit Sang Kancil 2")).toBe(false);
   });
 });
