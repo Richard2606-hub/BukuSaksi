@@ -27,6 +27,7 @@ function rm(sen: number): string {
 export default function CustomersPage() {
   const [data, setData] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<{ id: string; nickname: string; phone: string } | null>(null);
 
   const load = async () => {
     const res = await fetch("/api/entries", {
@@ -62,6 +63,26 @@ export default function CustomersPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "correction.create", ref_entry_id: customerId }),
     });
+  }
+
+  async function saveContact() {
+    if (!editing) return;
+    const res = await fetch("/api/entries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "customer.update",
+        customer_id: editing.id,
+        nickname: editing.nickname,
+        phone: editing.phone,
+      }),
+    });
+    if (!res.ok) {
+      window.alert((await res.json().catch(() => ({}))).error ?? "Gagal simpan maklumat pelanggan.");
+      return;
+    }
+    setEditing(null);
+    load();
   }
 
   return (
@@ -102,10 +123,42 @@ export default function CustomersPage() {
                     <span className="text-xs surface border rounded px-1.5 py-0.5">{c.unfinished_count} belum selesai</span>
                   )}
                 </div>
-                <div className="text-xs text-muted">{c.entry_count} catatan</div>
+                <div className="text-xs text-muted">
+                  {c.entry_count} catatan{c.phone_e164 ? ` · ${c.phone_e164}` : " · tiada no. WhatsApp"}
+                </div>
               </div>
               <div className={`font-bold ${c.balance_sen > 0 ? "text-[var(--text)]" : "mod-success-text"}`}>{rm(c.balance_sen)}</div>
             </div>
+            {editing?.id === c.id ? (
+              <div className="mt-3 space-y-2">
+                <input
+                  value={editing.nickname}
+                  onChange={(e) => setEditing({ ...editing, nickname: e.target.value })}
+                  className="w-full rounded-lg border border-[var(--border)] p-2 text-sm"
+                  placeholder="Nama pelanggan"
+                  aria-label="Nama pelanggan"
+                />
+                <input
+                  value={editing.phone}
+                  onChange={(e) => setEditing({ ...editing, phone: e.target.value })}
+                  className="w-full rounded-lg border border-[var(--border)] p-2 text-sm"
+                  placeholder="No. WhatsApp (cth 0123456789)"
+                  aria-label="No. WhatsApp"
+                  inputMode="tel"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={saveContact} className="rounded-lg mod-button py-2 text-sm font-medium">Simpan</button>
+                  <button onClick={() => setEditing(null)} className="rounded-lg surface border py-2 text-sm font-medium">Batal</button>
+                </div>
+              </div>
+            ) : (
+              <button
+                onClick={() => setEditing({ id: c.id, nickname: c.nickname, phone: c.phone_e164 })}
+                className="mt-3 w-full rounded-lg surface border py-2 text-sm font-medium"
+              >
+                Edit maklumat pelanggan
+              </button>
+            )}
             {c.balance_sen > 0 && (
               <button
                 onClick={() => recordPayment(c.id, c.balance_sen)}

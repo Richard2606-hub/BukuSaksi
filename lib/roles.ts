@@ -9,6 +9,7 @@ export type ShopRole = "owner" | "helper";
 const OWNER_ONLY_ACTIONS = new Set<string>([
   "payment.record",
   "correction.create",
+  "customer.update",
   "shop.rename",
   "shop.delete",
   "helper.add",

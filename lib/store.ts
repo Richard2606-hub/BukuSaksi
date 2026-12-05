@@ -358,6 +358,33 @@ export async function saveCustomerPhone(customerId: string, phoneE164: string): 
   return c;
 }
 
+// Fix a wrong nickname or phone on an existing customer. Entries are untouched:
+// they reference the customer id, so correcting contact details never rewrites history.
+export async function updateCustomerContact(
+  customerId: string,
+  fields: { nickname?: string; phone_e164?: string }
+): Promise<Customer | undefined> {
+  const patch: Record<string, string> = {};
+  if (fields.nickname != null) patch.nickname = fields.nickname.trim();
+  if (fields.phone_e164 != null) patch.phone_e164 = fields.phone_e164.trim();
+  if (!Object.keys(patch).length) return getCustomer(customerId);
+  if (useSupabase()) {
+    const { data, error } = await sb()
+      .from("customers")
+      .update(patch)
+      .eq("id", customerId)
+      .select()
+      .single();
+    if (error) throw new Error(`customer update failed: ${error.message}`);
+    return data as Customer;
+  }
+  const db = getLocal();
+  const c = db.customers.find((x) => x.id === customerId);
+  if (c) Object.assign(c, patch);
+  saveLocal(db);
+  return c;
+}
+
 export async function createCustomer(shopId: string, nickname: string, phoneE164: string): Promise<Customer> {
   if (useSupabase()) {
     const { data, error } = await sb()

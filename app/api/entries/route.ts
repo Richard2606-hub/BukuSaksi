@@ -3,6 +3,7 @@ import {
   getCustomer, findCustomerByNickname, createCustomer,
   appendEntry, createBill, markBillPaid, entriesForCustomer,
   issueConfirmToken, getEntry, getBill, customerViewToken, saveCustomerPhone,
+  updateCustomerContact,
   listCustomers, getEntryFlagsMap, setEntryFlags, entriesForShop,
 } from "@/lib/store";
 import { receiptCode, balanceSen } from "@/lib/chain";
@@ -41,6 +42,26 @@ export async function POST(req: NextRequest) {
       if (existing) return NextResponse.json({ customer: existing, existing: true });
       const customer = await createCustomer(shop.id, nickname, phone);
       return NextResponse.json({ customer });
+    }
+
+    case "customer.update": {
+      // Fix a wrong contact: only the owner, only within this shop, and the
+      // nickname must stay unique if it is being changed.
+      const customer = await getCustomer(String(body.customer_id ?? ""));
+      if (!customer || !belongsToShop(customer, shop.id)) return NOT_FOUND();
+      const patch: { nickname?: string; phone_e164?: string } = {};
+      if (body.nickname != null) {
+        const nickname = String(body.nickname).trim();
+        if (!nickname) return NextResponse.json({ error: "nickname required" }, { status: 400 });
+        const clash = await findCustomerByNickname(shop.id, nickname);
+        if (clash && clash.id !== customer.id) {
+          return NextResponse.json({ error: "Nama pelanggan itu sudah ada." }, { status: 409 });
+        }
+        patch.nickname = nickname;
+      }
+      if (body.phone != null) patch.phone_e164 = String(body.phone).trim();
+      const updated = await updateCustomerContact(customer.id, patch);
+      return NextResponse.json({ customer: updated });
     }
 
     case "debt.create": {
