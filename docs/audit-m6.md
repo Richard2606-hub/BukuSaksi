@@ -3,8 +3,9 @@
 Written 5 Dec 2026, for milestone M6 in `docs/plan-ui-ux-i18n.md`. This file only reports findings; nothing in the app was changed.
 
 > **Status, 6 Dec 2026:**
-> - Fixed: F1–F11, F13, F16–F23, and copy rows CC1–CC4, CB8, CB9, CE1–CE3, CZ1–CZ7, CZ13 and CZ14.
-> - Still open: F12, F14, F15, N1–N20 and the other copy rows.
+> - Fixed: F1–F11, F13–F23, and copy rows CC1–CC4, CB8, CB9, CE1–CE3, CZ1–CZ7, CZ13 and CZ14.
+> - Dropped: F12. By the owner's decision the app opens in English, with no chooser.
+> - Still open: N1–N20 and the other copy rows.
 > - See plan §5, M6.
 
 ## 0. How this was run

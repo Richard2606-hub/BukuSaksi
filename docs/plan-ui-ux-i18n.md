@@ -167,11 +167,11 @@ Milestone numbers match the combined order in §5. M4 comes after the i18n found
 |---|---|
 | `lib/i18n/dictionaries/ms.ts` | Source of truth, nested by screen (`home.*`, `debt.*`, `customers.*`, `wa.*`, `errors.*`), `as const`. |
 | `lib/i18n/dictionaries/en.ts`, `zh.ts` | `export default {...} satisfies Dict` where `Dict` is the type of `ms`. **A missing or extra key is a TypeScript error**, which is the built-in completeness check. |
-| `lib/i18n/index.ts` | `LOCALES = ["ms","en","zh"]`, `DEFAULT_LOCALE = "ms"`, `pickLocale(cookie, acceptLanguage)`, `fmt(str, vars)` for `{name}` placeholders, `INTL = { ms: "ms-MY", en: "en-MY", zh: "zh-MY" }`. About 30 lines; no new dependency. |
+| `lib/i18n/index.ts` | `LOCALES = ["ms","en","zh"]`, `DEFAULT_LOCALE = "en"` (was `"ms"` until 6 Dec 2026), `pickLocale(cookie)`, `fmt(str, vars)` for `{name}` placeholders, `INTL = { ms: "ms-MY", en: "en-MY", zh: "zh-MY" }`. About 30 lines; no new dependency. |
 | `app/[lang]/layout.tsx` | The root layout moves here: `generateStaticParams()` returns the three locales, `dynamicParams = false`, `<html lang={lang === "zh" ? "zh-Hans" : lang}>`, and the theme script stays. Passes **only the current dictionary** to the provider. |
 | `app/i18n-provider.tsx` | Client context plus a `useT()` hook. Most pages are `"use client"`, so this is how they get text. |
 | Server components | `getT()` reads the locale with `next/root-params` (`lang()`), per the guide in `node_modules/next/dist/docs/app/guides/internationalization.md`. |
-| `proxy.ts` | Before the auth logic: if the path has no locale prefix, pick the locale (cookie `bs-lang`, then `Accept-Language`, then `ms`) and `NextResponse.rewrite` to `/${locale}${pathname}`. See the proxy notes below. |
+| `proxy.ts` | Before the auth logic: if the path has no locale prefix, pick the locale (cookie `bs-lang`, else `en`; there was no `Accept-Language` step after all) and `NextResponse.rewrite` to `/${locale}${pathname}`. See the proxy notes below. |
 | Route move | `git mv` `page.tsx, about, account, add-debt, c, customers, import, login, reminders, setup, snap-bill, ukur` into `app/[lang]/`. `app/api/` stays. CSS and shared components can stay where they are (imports use `@/app/...`). Do the move in **one commit with no other change**. |
 | `app/language-switcher.tsx` | A "BM · EN · 中文" segmented control in the header menu, Akaun, Log masuk and the customer page. It writes the cookie (`bs-lang`, 1 year, `SameSite=Lax`) and then calls `location.reload()`. A full reload clears the router cache, so no half-translated prefetched pages remain. People rarely switch, so a reload is fine. |
 
@@ -182,9 +182,9 @@ Milestone numbers match the combined order in §5. M4 comes after the i18n found
 - Keep `api/` excluded.
 - **Exclude paths with a file extension** (e.g. `/ledger-555.webp`); otherwise public files get rewritten to `/ms/ledger-555.webp` and break.
 
-**First visit:** show a one-time chooser on home and Log masuk ("Pilih bahasa · Choose language · 选择语言") with three big buttons. Until someone chooses, pick `zh` if the browser prefers Chinese, otherwise `ms`. Explicit choice beats guessing, because many BM-speaking owners run their phones in English.
+**First visit:** opens in English. There's no first-visit chooser and no guess from `Accept-Language`; the header switcher (BM · EN · 中文) is how people change it. *(Changed on 6 Dec 2026 by the owner's decision. This replaces the planned chooser and the `zh`/`ms` guess, and `DEFAULT_LOCALE` is now `"en"`.)*
 
-**Customer page (`/c/<token>`):** it opens in the *message* language. Every customer link in a WhatsApp message carries that language (`/en/c/<token>`), and the proxy saves it in the customer's cookie and shows `/c/<token>`. So a Malay customer on an English phone who gets a BM message sees a BM page. The page has its own switcher, and the owner's *screen* language never applies there. Old unprefixed links use the customer's cookie, or BM. *(Changed in M3: this replaces the earlier `Accept-Language` rule, which would have shown many BM customers an English page.)*
+**Customer page (`/c/<token>`):** it opens in the *message* language. Every customer link in a WhatsApp message carries that language (`/en/c/<token>`), and the proxy saves it in the customer's cookie and shows `/c/<token>`. So a Malay customer on an English phone who gets a BM message sees a BM page. The page has its own switcher, and the owner's *screen* language never applies there. Old unprefixed links use the customer's cookie, or English (BM before 6 Dec 2026). *(Changed in M3: this replaces the earlier `Accept-Language` rule, which would have shown many BM customers an English page.)*
 
 **Alternative considered:** the `next-intl` library. It's worth it only if you later need ICU plural rules or a translator platform. BM and Chinese have no plural forms, and the few English plurals can use neutral wording ("Catatan: 3").
 
@@ -312,11 +312,11 @@ Draft for native review.
   - Fixed, copy: CC1–CC4, CB8, CB9, CE1–CE3, CZ1–CZ7, CZ13 and CZ14.
     - zh glossary: 项目 → 商品, 账簿 → 账本.
     - en: "Sign in".
-  - Left for later:
-    - F12, the first-visit language chooser.
-    - F14, visible labels on item rows and edit forms.
-    - F15, customer search, sort and history.
-    - All nice-to-haves (N1–N20) and the remaining copy rows.
+  - Fixed on 6 Dec 2026, second pass:
+    - F14: item rows have a visible "Kuantiti · Harga seunit (RM) · Jumlah" header. Import rows, the Pelanggan edit form and Akaun rename have visible labels.
+    - F15: Pelanggan has search (name, or the number however it's typed) and sort (highest balance, or name). Each row links to that customer's own record page (balance and history, no confirm buttons). Row actions sit in one row on wide screens.
+  - Dropped: F12, the first-visit chooser. By the owner's decision, the app opens in English and the header switcher changes the language (§4.2, §7.1).
+  - Left for later: the nice-to-haves (N1–N20) and the remaining copy rows.
 
 | # | Milestone | Done when | Effort |
 |---|---|---|---|
@@ -337,7 +337,7 @@ Draft for native review.
 
 ## 7. Decisions, with recommended defaults
 
-1. **First-visit language:** one-time chooser; `zh` if the phone prefers Chinese, otherwise `ms`. *(Recommended.)*
+1. **First-visit language:** English, with no chooser. *(Decided by the owner on 6 Dec 2026. The plan recommended a one-time chooser.)*
 2. **Chinese script:** Simplified only. *(Recommended; Malaysian schools and media use Simplified.)*
 3. **Remember message language per customer:** no; that needs a database change and the Supabase setup stays as it is. The picker remembers the last language used on this phone.
 4. **Tamil:** not now; the structure supports adding it later.

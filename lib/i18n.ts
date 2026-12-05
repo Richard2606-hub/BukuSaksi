@@ -1,11 +1,11 @@
-// Languages: Bahasa Malaysia (default), English, Simplified Chinese.
+// Languages: Bahasa Malaysia, English (default), Simplified Chinese.
 // URLs carry no language. proxy.ts reads the bs-lang cookie and rewrites
-// /about to /ms/about, so every page under app/[lang] is prerendered per language.
+// /about to /en/about, so every page under app/[lang] is prerendered per language.
 // No dictionaries here: this file is shared by proxy.ts and client components.
 
 export const LOCALES = ["ms", "en", "zh"] as const;
 export type Locale = (typeof LOCALES)[number];
-export const DEFAULT_LOCALE: Locale = "ms";
+export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_COOKIE = "bs-lang";
 
 export const isLocale = (value: unknown): value is Locale =>
@@ -18,15 +18,15 @@ export const INTL: Record<Locale, string> = { ms: "ms-MY", en: "en-MY", zh: "zh-
 // Each language named in itself, for the switcher.
 export const LANGUAGE_NAME: Record<Locale, string> = { ms: "BM", en: "EN", zh: "中文" };
 
-// shortcut: the cookie only, no Accept-Language guess. Turn on browser detection
-// once every page is translated (plan M5); until then a Chinese phone would land on half-BM pages.
+// The saved choice, else English. No first-visit chooser and no guess from the phone's
+// language: the owner's decision (plan §7.1, 6 Dec 2026).
 export function pickLocale(cookie: string | undefined): Locale {
   return isLocale(cookie) ? cookie : DEFAULT_LOCALE;
 }
 
 // What the proxy does with a path:
 // - "/en/about" (a language in the URL): remember en and redirect to the plain "/about";
-// - anything else: serve it from the language tree, e.g. "/about" -> "/ms/about".
+// - anything else: serve it from the language tree, e.g. "/about" -> "/en/about".
 export function routeLocale(
   pathname: string,
   cookie: string | undefined

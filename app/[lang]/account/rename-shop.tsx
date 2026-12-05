@@ -39,7 +39,7 @@ export default function RenameShop({ current }: { current: string }) {
 
   return (
     <div className="mt-2">
-      <label htmlFor="rename-shop" className="sr-only">{t.account.newName}</label>
+      <label htmlFor="rename-shop" className="field-label mb-1">{t.account.newName}</label>
       <input
         id="rename-shop"
         value={name}

@@ -17,6 +17,15 @@ export function ItemRows({ items, onChange }: { items: Item[]; onChange: (items:
 
   return (
     <>
+      {/* Visible column names, laid out like each row's numbers line (audit F14). The inputs keep their own labels. */}
+      {items.length > 0 && (
+        <div className="item-rows-head" aria-hidden="true">
+          <span className="item-head-qty">{t.items.qty}</span>
+          <span className="invisible">×</span>
+          <span className="item-price">{t.items.price}</span>
+          <span className="item-row-total">{t.common.total}</span>
+        </div>
+      )}
       <ul className="item-rows">
         {items.map((item, idx) => (
           <li key={idx} className="item-row">

@@ -2,11 +2,11 @@ import { describe, it, expect } from "vitest";
 import { fmt, formatDate, pickLocale, routeLocale } from "@/lib/i18n";
 
 describe("routeLocale (what the proxy does with a path)", () => {
-  it("serves plain paths from the cookie's language, BM by default", () => {
-    expect(routeLocale("/", undefined)).toEqual({ rewrite: "/ms", locale: "ms" });
-    expect(routeLocale("/about", undefined)).toEqual({ rewrite: "/ms/about", locale: "ms" });
+  it("serves plain paths from the cookie's language, English by default", () => {
+    expect(routeLocale("/", undefined)).toEqual({ rewrite: "/en", locale: "en" });
+    expect(routeLocale("/about", undefined)).toEqual({ rewrite: "/en/about", locale: "en" });
     expect(routeLocale("/c/abc123", "zh")).toEqual({ rewrite: "/zh/c/abc123", locale: "zh" });
-    expect(routeLocale("/customers", "en")).toEqual({ rewrite: "/en/customers", locale: "en" });
+    expect(routeLocale("/customers", "ms")).toEqual({ rewrite: "/ms/customers", locale: "ms" });
   });
   it("turns a language in the URL into the cookie and a plain URL", () => {
     expect(routeLocale("/en/about", "ms")).toEqual({ redirect: "/about", locale: "en" });
@@ -14,7 +14,7 @@ describe("routeLocale (what the proxy does with a path)", () => {
     expect(routeLocale("/ms/", "en")).toEqual({ redirect: "/", locale: "ms" });
   });
   it("does not mistake look-alike paths for a language", () => {
-    expect(routeLocale("/english", undefined)).toEqual({ rewrite: "/ms/english", locale: "ms" });
+    expect(routeLocale("/english", undefined)).toEqual({ rewrite: "/en/english", locale: "en" });
     expect(routeLocale("/msg", "zh")).toEqual({ rewrite: "/zh/msg", locale: "zh" });
   });
 });
@@ -22,8 +22,9 @@ describe("routeLocale (what the proxy does with a path)", () => {
 describe("pickLocale", () => {
   it("trusts only a supported cookie value", () => {
     expect(pickLocale("zh")).toBe("zh");
-    expect(pickLocale("fr")).toBe("ms");
-    expect(pickLocale(undefined)).toBe("ms");
+    expect(pickLocale("fr")).toBe("en");
+    expect(pickLocale(undefined)).toBe("en");
+    expect(pickLocale("ms")).toBe("ms");
   });
 });
 

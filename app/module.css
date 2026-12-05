@@ -49,10 +49,23 @@
 .review-fields {min-width:0;}
 .module-content .writing-field {padding-left:16px;line-height:32px;background-image:repeating-linear-gradient(transparent 0 31px,var(--border) 31px 32px);background-position:0 12px;min-height:118px;}
 .field-heading {display:block;font-weight:700;margin:18px 0 5px;}
+/* A small visible label above its field (audit F14), for fields that repeat per row or card. */
+.field-label {display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600;color:var(--muted);}
 .balance-summary {background:#154e36;color:#fffaf0;border-radius:9px;padding:20px 24px;}
 .balance-summary strong {display:block;font-size:clamp(36px,5vw,54px);line-height:1.15;letter-spacing:-.035em;}
 .report-grid {border-block:1px solid var(--border);padding-block:12px;margin-block:14px;}
 .report-grid .font-bold {font-variant-numeric:tabular-nums;font-size:1.4rem;}
+/* Pelanggan (audit F15): search + sort above the list. Row actions: full width on phones except the
+   .pair (record, edit) that share a line; one inline row when wide. */
+.customer-tools {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:12px;}
+.customer-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+.customer-actions > * {flex:1 1 100%;}
+.customer-actions > .pair {flex-basis:140px;}
+@media(min-width:720px) {
+  .customer-actions {justify-content:flex-end;}
+  .customer-actions > *,.customer-actions > .pair {flex:0 0 auto;}
+  .module-page .customer-actions .btn {width:auto;}
+}
 .customer-record {max-width:620px;}
 .receipt {position:relative;padding:24px;background:var(--card);border:1px solid var(--border);border-top:3px solid var(--accent);margin:0 0 24px;}
 .receipt::after {content:"";position:absolute;bottom:-7px;left:0;right:0;height:8px;background:linear-gradient(135deg,var(--card) 50%,transparent 51%) 0 0/16px 16px repeat-x;filter:drop-shadow(0 1px 0 var(--border));}
@@ -95,6 +108,8 @@
 
 /* Item rows: name and remove on top, quantity stepper, price and line total below (plan F15). */
 .item-rows {margin-top:6px;}
+.item-rows-head {display:flex;align-items:flex-end;gap:8px;margin-top:6px;font-size:12px;font-weight:600;line-height:1.25;color:var(--muted);}
+.item-head-qty {width:calc(88px + 2.75rem + 2px);text-align:center;}
 .item-row {display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;padding-block:10px;border-bottom:1px solid var(--border);}
 .item-row-numbers {grid-column:1/-1;display:flex;align-items:center;gap:8px;}
 .stepper {display:flex;align-items:center;border:1px solid var(--border);border-radius:8px;background:var(--card);}

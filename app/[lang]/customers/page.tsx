@@ -8,8 +8,9 @@ import { Sheet } from "@/app/sheet";
 import { Tick, toast, useReveal } from "@/app/feedback";
 import { waLink } from "@/lib/wa";
 import { WA } from "@/lib/dictionaries/wa";
-import { fmt } from "@/lib/i18n";
+import { INTL, fmt } from "@/lib/i18n";
 import { senToDisplay } from "@/lib/totals";
+import { customerMatches } from "@/lib/customer-search";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -18,6 +19,8 @@ interface Summary {
     id: string;
     nickname: string;
     phone_e164: string;
+    // The permanent customer link: balance and history, no confirm buttons.
+    view_token?: string;
     balance_sen: number;
     entry_count: number;
     unconfirmed: number;
@@ -46,9 +49,11 @@ const postEntries = (body: object) =>
   fetch("/api/entries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export default function CustomersPage() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const msgLang = useMessageLang();
   const [data, setData] = useState<Summary | null>(null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"balance" | "name">("balance");
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<{ id: string; nickname: string; phone: string; error: string } | null>(null);
   const [paying, setPaying] = useState<Paying | null>(null);
@@ -104,6 +109,9 @@ export default function CustomersPage() {
 
   const isOwner = data?.my_role !== "helper";
   const c = t.customers;
+  const shown = (data?.customers ?? [])
+    .filter((x) => customerMatches(query, x))
+    .sort((a, b) => (sort === "name" ? a.nickname.localeCompare(b.nickname, INTL[locale]) : b.balance_sen - a.balance_sen));
 
   return (
     <ModuleShell title={t.nav.customers} path="/customers">
@@ -118,7 +126,23 @@ export default function CustomersPage() {
             ))}
           </dl>
           <h2 className="mb-3">{c.balances}</h2>
+          {data.customers.length > 1 && (
+            <div className="customer-tools">
+              <label className="field-label">
+                {c.search}
+                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full rounded-lg border border-[var(--border)] p-2" />
+              </label>
+              <label className="field-label">
+                {c.sort}
+                <select value={sort} onChange={(e) => setSort(e.target.value === "name" ? "name" : "balance")} className="rounded-lg border border-[var(--border)] p-2">
+                  <option value="balance">{c.sortBalance}</option>
+                  <option value="name">{c.sortName}</option>
+                </select>
+              </label>
+            </div>
+          )}
           {data.customers.some((x) => x.phone_e164 && x.balance_sen > 0) && <div className="mb-3"><MessageLanguage {...msgLang} /></div>}
+          {shown.length === 0 && <p className="text-sm text-muted">{fmt(c.noMatch, { query: query.trim() })}</p>}
         </>
       )}
 
@@ -140,7 +164,7 @@ export default function CustomersPage() {
       )}
 
       <ul className="space-y-3">
-        {data?.customers.map((x) => (
+        {shown.map((x) => (
           <li key={x.id} className="rounded-xl surface border p-4 sm:p-5">
             <div className="flex justify-between items-start gap-2">
               <div className="min-w-0">
@@ -161,56 +185,64 @@ export default function CustomersPage() {
               </div>
               <div className={`font-bold whitespace-nowrap ${x.balance_sen > 0 ? "text-[var(--text)]" : "mod-success-text"}`}>{senToDisplay(x.balance_sen)}</div>
             </div>
-            {editing?.id === x.id ? (
+            {editing?.id === x.id && (
               <div className="mt-3 space-y-2">
-                <input
-                  value={editing.nickname}
-                  onChange={(e) => setEditing({ ...editing, nickname: e.target.value, error: "" })}
-                  className="w-full rounded-lg border border-[var(--border)] p-2 text-sm"
-                  placeholder={t.common.customerName}
-                  aria-label={t.common.customerName}
-                />
-                <input
-                  value={editing.phone}
-                  onChange={(e) => setEditing({ ...editing, phone: e.target.value, error: "" })}
-                  className="w-full rounded-lg border border-[var(--border)] p-2 text-sm"
-                  placeholder={c.phoneEditPlaceholder}
-                  aria-label={c.phone}
-                  inputMode="tel"
-                />
+                <label className="field-label">
+                  {t.common.customerName}
+                  <input
+                    value={editing.nickname}
+                    onChange={(e) => setEditing({ ...editing, nickname: e.target.value, error: "" })}
+                    className="w-full rounded-lg border border-[var(--border)] p-2 text-sm"
+                  />
+                </label>
+                <label className="field-label">
+                  {c.phone}
+                  <input
+                    value={editing.phone}
+                    onChange={(e) => setEditing({ ...editing, phone: e.target.value, error: "" })}
+                    className="w-full rounded-lg border border-[var(--border)] p-2 text-sm"
+                    placeholder={t.common.phonePlaceholder}
+                    inputMode="tel"
+                  />
+                </label>
                 {editing.error && <p role="alert" className="mod-error-text text-sm">{editing.error}</p>}
                 <div className="grid grid-cols-2 gap-2">
                   <button onClick={saveContact} className="btn btn-primary">{t.common.save}</button>
                   <button onClick={() => setEditing(null)} className="btn btn-quiet">{t.common.cancel}</button>
                 </div>
               </div>
-            ) : isOwner && (
-              <button onClick={() => setEditing({ id: x.id, nickname: x.nickname, phone: x.phone_e164, error: "" })} className="btn btn-quiet mt-3 text-sm">
-                {c.edit}
-              </button>
             )}
-            {x.balance_sen > 0 && (
-              isOwner ? (
-                <button
-                  onClick={() => setPaying({ id: x.id, nickname: x.nickname, balance: x.balance_sen, amount: 0, busy: false, error: "" })}
-                  className="btn btn-primary mt-2 text-sm"
+            {/* Primary first; one inline row on wide screens (audit F15). */}
+            <div className="customer-actions">
+              {x.balance_sen > 0 && (
+                isOwner ? (
+                  <button
+                    onClick={() => setPaying({ id: x.id, nickname: x.nickname, balance: x.balance_sen, amount: 0, busy: false, error: "" })}
+                    className="btn btn-primary text-sm"
+                  >
+                    {c.recordPayment}
+                  </button>
+                ) : (
+                  <p className="rounded-lg surface border py-2 text-xs text-muted text-center">{c.ownerOnlyPay}</p>
+                )
+              )}
+              {x.phone_e164 && x.balance_sen > 0 && (
+                <a
+                  href={waLink(x.phone_e164, fmt(WA[msgLang.value].balanceNudge, { name: x.nickname, amount: senToDisplay(x.balance_sen) }))}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-quiet text-sm"
                 >
-                  {c.recordPayment}
+                  {c.sendReminder}
+                </a>
+              )}
+              {x.view_token && <Link href={`/c/${x.view_token}`} className="btn btn-quiet text-sm pair">{c.viewRecord}</Link>}
+              {isOwner && editing?.id !== x.id && (
+                <button onClick={() => setEditing({ id: x.id, nickname: x.nickname, phone: x.phone_e164, error: "" })} className="btn btn-quiet text-sm pair">
+                  {c.edit}
                 </button>
-              ) : (
-                <p className="mt-3 rounded-lg surface border py-2 text-xs text-muted text-center">{c.ownerOnlyPay}</p>
-              )
-            )}
-            {x.phone_e164 && x.balance_sen > 0 && (
-              <a
-                href={waLink(x.phone_e164, fmt(WA[msgLang.value].balanceNudge, { name: x.nickname, amount: senToDisplay(x.balance_sen) }))}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-quiet mt-2 text-sm"
-              >
-                {c.sendReminder}
-              </a>
-            )}
+              )}
+            </div>
           </li>
         ))}
       </ul>

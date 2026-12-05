@@ -132,9 +132,18 @@ export default function ImportPage() {
                   {row.confidence < 0.7 && <p className="mod-warning-text text-sm mb-2">{m.lowConfidence}</p>}
                   {row.paid && <p className="text-muted text-sm mb-2">{m.paidInBook}</p>}
                   <div className="grid grid-cols-2 gap-2">
-                    <input aria-label={t.common.customerName} value={row.customer} onChange={(e) => editRow(idx, { customer: e.target.value })} className="rounded border border-[var(--border)] p-2 text-sm font-semibold" placeholder={m.namePlaceholder} />
-                    <PriceInput label={m.amount} value={row.amount_sen} onChange={(sen) => editRow(idx, { amount_sen: sen })} />
-                    <input aria-label={m.item} value={row.item} onChange={(e) => editRow(idx, { item: e.target.value })} className="col-span-2 rounded border border-[var(--border)] p-2 text-sm" placeholder={m.item} />
+                    <label className="field-label">
+                      {t.common.customerName}
+                      <input value={row.customer} onChange={(e) => editRow(idx, { customer: e.target.value })} className="rounded border border-[var(--border)] p-2 text-sm font-semibold" placeholder={m.namePlaceholder} />
+                    </label>
+                    <label className="field-label">
+                      {m.amount}
+                      <PriceInput label={m.amount} value={row.amount_sen} onChange={(sen) => editRow(idx, { amount_sen: sen })} />
+                    </label>
+                    <label className="field-label col-span-2">
+                      {m.item}
+                      <input value={row.item} onChange={(e) => editRow(idx, { item: e.target.value })} className="rounded border border-[var(--border)] p-2 text-sm" />
+                    </label>
                   </div>
                   <p className="mt-1 text-xs text-muted">
                     {fmt(row.date_text ? m.confidenceDate : m.confidence, { pct: (row.confidence * 100).toFixed(0), date: row.date_text })}
