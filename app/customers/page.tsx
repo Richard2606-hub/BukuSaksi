@@ -1,6 +1,7 @@
 "use client";
 
 import { ModuleShell } from "@/app/module-shell";
+import { waLink } from "@/lib/wa";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -112,6 +113,16 @@ export default function CustomersPage() {
               >
                 Dah bayar (rekod bayaran)
               </button>
+            )}
+            {c.phone_e164 && c.balance_sen > 0 && (
+              <a
+                href={waLink(c.phone_e164, `Hai ${c.nickname}! Baki anda masih ${rm(c.balance_sen)}. Boleh settled bila-bila masa. Terima kasih! 🙏`)}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 block text-center rounded-lg surface border py-2 text-sm font-medium"
+              >
+                Hantar peringatan di WhatsApp
+              </a>
             )}
           </li>
         ))}

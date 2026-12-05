@@ -1,6 +1,6 @@
 "use client";
 
-import { ModuleShell, PhotoPicker } from "@/app/module-shell";
+import { ModuleShell, PhotoPicker, PriceInput } from "@/app/module-shell";
 import { useState } from "react";
 import { downscaleImage } from "@/lib/image";
 import { QuotaNote, useQuota } from "@/app/quota-note";
@@ -185,7 +185,7 @@ export default function SnapBillPage() {
                 <li key={idx} className="item-grid">
                   <input aria-label="Nama item" value={item.name} onChange={(e) => editItem(idx, "name", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" placeholder="item" />
                   <input aria-label="Kuantiti" type="number" min={1} value={item.qty} onChange={(e) => editItem(idx, "qty", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
-                  <input aria-label="Harga seunit (RM)" type="number" step="0.01" min={0} value={rm(item.price_sen)} onChange={(e) => editItem(idx, "price_sen", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
+                  <PriceInput value={item.price_sen} onChange={(sen) => editItem(idx, "price_sen", String(sen / 100))} />
                 </li>
               ))}
             </ul>
