@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billMessage, confirmMessage, receiptMessage, waLink } from "@/lib/wa";
+import { billMessage, confirmMessage, receiptMessage, waLink, waLinkOrNull } from "@/lib/wa";
 import { LOCALES } from "@/lib/i18n";
 
 const confirm = {
@@ -58,5 +58,20 @@ describe("waLink", () => {
 
   it("strips spaces, dashes and other punctuation", () => {
     expect(waLink("019 567-1796", "")).toContain("60195671796");
+  });
+});
+
+describe("waLinkOrNull", () => {
+  it("returns null when phone is missing or has no digits", () => {
+    expect(waLinkOrNull("", "hi")).toBeNull();
+    expect(waLinkOrNull("   ", "hi")).toBeNull();
+    expect(waLinkOrNull(null, "hi")).toBeNull();
+    expect(waLinkOrNull("---", "hi")).toBeNull();
+  });
+
+  it("builds a wa.me link when digits are present", () => {
+    expect(waLinkOrNull("019-5671796", "hi")).toBe(
+      `https://wa.me/60195671796?text=${encodeURIComponent("hi")}`
+    );
   });
 });

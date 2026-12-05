@@ -2,12 +2,15 @@
 
 import { ModuleShell } from "@/app/module-shell";
 import { bold, useT } from "@/app/i18n-provider";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 interface MyShop { id: string; name: string; role: "owner" | "helper" }
 
 // First sign-in of a new owner: name the shop, then start with an empty book.
+// It can be skipped: someone who only helps in another person's shop waits on the
+// home page until that owner adds their email.
 // Someone who already belongs to a shop (e.g. an invited helper who landed here)
 // is pointed back to that shop instead — creating a shop makes you its owner,
 // which is not what a helper expects.
@@ -115,6 +118,12 @@ export default function SetupPage() {
           {busy ? t.setup.creating : t.setup.start}
         </button>
         <p className="text-xs text-muted mt-3">{t.setup.later}</p>
+        {!busy && (
+          <div className="border-t border-[var(--border)] mt-5 pt-4 text-center">
+            <Link href="/" className="mod-link font-semibold underline">{t.setup.skip}</Link>
+            <p className="text-xs text-muted mt-1">{t.setup.skipNote}</p>
+          </div>
+        )}
       </div>
     </ModuleShell>
   );

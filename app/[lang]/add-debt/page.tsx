@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 interface Parsed {
   customer: string;
   items: Item[];
+  note?: string;
 }
 
 interface Debt {
@@ -113,29 +114,30 @@ export default function AddDebtPage() {
     const problem = itemsProblem(items, t);
     if (problem) return setError(problem);
     setBusy(true); setError("");
-    const total = items.reduce((sum, i) => sum + i.qty * i.price_sen, 0);
     const res = await postEntries({
       action: "debt.create",
       customer_nickname: parsed.customer,
       customer_phone: phone,
       items,
-      total_sen: total,
+      note: parsed.note ?? "",
       important,
       msg_lang: msgLang.value,
     });
     const json = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setError(json.error ?? t.debt.saveFailed);
+    // The server's total: rows without a name were left out.
+    const amount: number = json.entry?.amount_sen ?? 0;
     setDone({
       id: json.entry?.id ?? String(Date.now()),
       wa_link: json.wa_link ?? null,
       confirm_url: json.confirm_url,
       view_url: json.view_url ?? "",
       code: json.code,
-      amount: total,
+      amount,
       important: Boolean(json.flags?.important),
     });
-    toast(fmt(t.debt.toast, { name: parsed.customer, amount: senToDisplay(total) }));
+    toast(fmt(t.debt.toast, { name: parsed.customer, amount: senToDisplay(amount) }));
     setParsed(null); setLine(""); setPhone(""); setCopied(false); setImportant(false);
     refreshDebts();
   }

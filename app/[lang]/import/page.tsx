@@ -16,6 +16,7 @@ interface Row {
   date_text: string;
   paid: boolean;
   confidence: number;
+  include?: boolean;
 }
 
 export default function ImportPage() {
@@ -57,7 +58,8 @@ export default function ImportPage() {
       }
       const json = await res.json().catch(() => ({}));
       setQuota(json.quota);
-      if (res.ok && json.rows?.length) setRows(json.rows);
+      // A line marked paid in the book is not an outstanding balance: skipped unless the owner includes it.
+      if (res.ok && json.rows?.length) setRows((json.rows as Row[]).map((r) => ({ ...r, include: !r.paid })));
       else setError(json.error ?? m.noRows);
     } catch {
       setError(m.sendFailed);
@@ -68,10 +70,9 @@ export default function ImportPage() {
 
   async function saveAll() {
     if (!rows) return;
-    // A line marked paid in the book is not an outstanding balance.
-    const unpaid = rows.filter((r) => !r.paid);
-    if (!unpaid.length) {
-      setError(m.allPaid);
+    const chosen = rows.filter((r) => r.include !== false);
+    if (!chosen.length) {
+      setError(m.noneChosen);
       return;
     }
     setBusy(true); setError("");
@@ -79,7 +80,7 @@ export default function ImportPage() {
       const res = await fetch("/api/entries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "opening.import", rows: unpaid }),
+        body: JSON.stringify({ action: "opening.import", rows: chosen }),
       });
       if (res.ok) {
         setSaved(true);
@@ -130,9 +131,16 @@ export default function ImportPage() {
             <p className="text-sm text-[var(--text)] mb-2">{m.review}</p>
             <ul className="space-y-3">
               {rows.map((row, idx) => (
-                <li key={idx} className={`rounded-xl surface border p-3 ${row.confidence < 0.7 ? "mod-warning" : ""}`}>
-                  {row.confidence < 0.7 && <p className="mod-warning-text text-sm mb-2">{m.lowConfidence}</p>}
-                  {row.paid && <p className="text-muted text-sm mb-2">{m.paidInBook}</p>}
+                <li key={idx} className={`rounded-xl surface border p-3 ${row.include === false ? "opacity-60" : ""} ${row.confidence < 0.7 ? "mod-warning" : ""}`}>
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="text-sm">
+                      {row.confidence < 0.7 && <p className="mod-warning-text">{m.lowConfidence}</p>}
+                      {row.paid && <p className="text-muted">{m.paidInBook}</p>}
+                    </div>
+                    <button type="button" onClick={() => editRow(idx, { include: row.include === false })} className="btn btn-quiet btn-inline text-sm shrink-0">
+                      {row.include === false ? m.include : m.skip}
+                    </button>
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <label className="field-label">
                       {t.common.customerName}
@@ -154,7 +162,7 @@ export default function ImportPage() {
               ))}
             </ul>
             <button onClick={saveAll} disabled={busy} className="btn btn-primary mt-4">
-              {m.save}
+              {fmt(m.save, { count: rows.filter((r) => r.include !== false).length })}
             </button>
           </div>
         )}

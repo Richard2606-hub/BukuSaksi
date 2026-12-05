@@ -30,6 +30,7 @@ export default function SnapBillPage() {
   const [done, setDone] = useState<{ bill_id: string; customer_id: string; wa_link: string | null; link: string; total: number; asDebt: boolean } | null>(null);
   const [myRole, setMyRole] = useState<"owner" | "helper" | null>(null);
   const [receipt, setReceipt] = useState<{ code: string; wa_link: string | null } | null>(null);
+  const [copied, setCopied] = useState(false);
   const doneRef = useReveal<HTMLDivElement>(done?.bill_id);
   const receiptRef = useReveal<HTMLDivElement>(receipt?.code);
 
@@ -98,13 +99,14 @@ export default function SnapBillPage() {
       return;
     }
     setBusy(true); setError(""); setItems(null);
+    // Items from photos read before a failure are kept, not thrown away.
+    const merged: Item[] = [];
     try {
-      const merged: Item[] = [];
       for (const p of previews) merged.push(...await readOnePhoto(p));
       setItems(merged);
       if (!merged.length) setError(t.bill.noneFound);
     } catch (err) {
-      setItems([]);
+      setItems(merged);
       setError(err instanceof Error ? err.message : t.bill.readFailed);
     } finally {
       setBusy(false);
@@ -126,6 +128,7 @@ export default function SnapBillPage() {
     setBusy(false);
     if (!res.ok) return setHint(json.error ?? t.bill.prepareFailed);
     setReceipt(null);
+    setCopied(false);
     if (json.my_role) setMyRole(json.my_role);
     setDone({ bill_id: json.bill.id, customer_id: json.customer.id, wa_link: json.wa_link ?? null, link: json.bill_url, total: json.bill.total_sen, asDebt: false });
   }
@@ -148,8 +151,19 @@ export default function SnapBillPage() {
     const json = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setError(json.error ?? t.bill.laterFailed);
+    setCopied(false);
     setDone({ ...done, wa_link: json.wa_link ?? null, link: json.confirm_url, asDebt: true });
     toast(t.bill.becameDebt);
+  }
+
+  async function copyLink() {
+    if (!done) return;
+    try {
+      await navigator.clipboard.writeText(done.link);
+      setCopied(true);
+    } catch {
+      // Clipboard unavailable (e.g. HTTP): the link is shown below to select by hand.
+    }
   }
 
   const total = items?.reduce((sum, i) => sum + i.qty * i.price_sen, 0) ?? 0;
@@ -187,6 +201,12 @@ export default function SnapBillPage() {
               {busy ? t.bill.reading : t.bill.read}
             </button>
           )}
+          {/* No photo, or ILMU is off: type the order in instead. */}
+          {!items && (
+            <button type="button" onClick={() => { setError(""); setItems([{ name: "", qty: 1, price_sen: 0 }]); }} className="btn btn-quiet mt-2">
+              {t.bill.manual}
+            </button>
+          )}
           {error && <p role="alert" className="mt-3 mod-error-text text-sm">{error}</p>}
         </div>
 
@@ -219,7 +239,10 @@ export default function SnapBillPage() {
               {done.asDebt ? t.bill.sendConfirmWa : t.bill.sendWa}
             </a>
           ) : (
-            <p className="text-xs text-muted mt-2 break-all">{fmt(t.bill.noPhone, { link: done.link })}</p>
+            <div className="mt-3">
+              <button onClick={copyLink} className="btn btn-primary">{copied ? t.debt.copied : t.bill.copyLink}</button>
+              <p className="text-xs text-muted mt-2 break-all">{fmt(t.bill.noPhone, { link: done.link })}</p>
+            </div>
           )}
           {receipt ? (
             <div ref={receiptRef} tabIndex={-1} className="mt-3 rounded-lg bg-[var(--card)] border border-[var(--accent)] p-3 text-sm">

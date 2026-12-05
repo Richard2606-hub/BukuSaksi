@@ -57,6 +57,7 @@ export default function CustomersPage() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<{ id: string; nickname: string; phone: string; error: string } | null>(null);
   const [paying, setPaying] = useState<Paying | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const paidRef = useReveal<HTMLParagraphElement>(paying?.done?.code);
 
   const load = useCallback(() => {
@@ -112,6 +113,16 @@ export default function CustomersPage() {
   const shown = (data?.customers ?? [])
     .filter((x) => customerMatches(query, x))
     .sort((a, b) => (sort === "name" ? a.nickname.localeCompare(b.nickname, INTL[locale]) : b.balance_sen - a.balance_sen));
+
+  // The customer's permanent record, in the message language, to paste into any chat.
+  async function copyViewLink(customerId: string, viewToken: string) {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/${msgLang.value}/c/${viewToken}`);
+      setCopiedId(customerId);
+    } catch {
+      // No clipboard (plain http, older WebView): "View record" still opens the link.
+    }
+  }
 
   return (
     <ModuleShell title={t.nav.customers} path="/customers">
@@ -237,6 +248,11 @@ export default function CustomersPage() {
                 </a>
               )}
               {x.view_token && <Link href={`/c/${x.view_token}`} className="btn btn-quiet text-sm pair">{c.viewRecord}</Link>}
+              {x.view_token && (
+                <button onClick={() => copyViewLink(x.id, x.view_token!)} className="btn btn-quiet text-sm pair">
+                  {copiedId === x.id ? t.debt.copied : c.copyLink}
+                </button>
+              )}
               {isOwner && editing?.id !== x.id && (
                 <button onClick={() => setEditing({ id: x.id, nickname: x.nickname, phone: x.phone_e164, error: "" })} className="btn btn-quiet text-sm pair">
                   {c.edit}

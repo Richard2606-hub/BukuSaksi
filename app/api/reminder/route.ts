@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCustomer, entriesForCustomer, listCustomers, logUsage } from "@/lib/store";
 import { balanceSen } from "@/lib/chain";
-import { toneCheck } from "@/lib/pengawal";
+import { scrubForPrivacy, toneCheck } from "@/lib/pengawal";
 import { ilmuAvailable, ilmuJson, MODEL_FLAGSHIP } from "@/lib/ilmu";
 import { senToDisplay } from "@/lib/totals";
-import { waLink } from "@/lib/wa";
+import { waLinkOrNull } from "@/lib/wa";
 import { requireShop } from "@/lib/auth";
 import { belongsToShop } from "@/lib/roles";
 import { getQuota, spendQuota } from "@/lib/quota";
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       draft: fallback,
       tone_check: toneCheck(fallback, await otherNames(shop.id, customer_id)),
-      wa_link: customer.phone_e164 ? waLink(customer.phone_e164, fallback) : null,
+      wa_link: waLinkOrNull(customer.phone_e164, fallback),
       source: "local",
       ...extra,
     });
@@ -70,13 +70,13 @@ Tone: ${toneDesc}. Language: ${langDesc}. Write the reminder.`,
       validate: (raw) => JSON.parse(raw) as { message: string },
     });
 
-    const message = String(draft.message ?? "").slice(0, 600);
+    const message = scrubForPrivacy(String(draft.message ?? "").slice(0, 600));
     const check = toneCheck(message, await otherNames(shop.id, customer_id));
     await logUsage(shop.id, "reminder_drafted", `${tone}/${language}/ok=${check.ok}`);
     return NextResponse.json({
       draft: message,
       tone_check: check,
-      wa_link: customer.phone_e164 ? waLink(customer.phone_e164, message) : null,
+      wa_link: waLinkOrNull(customer.phone_e164, message),
       source: "ilmu",
       quota,
     });
@@ -104,6 +104,11 @@ function fallbackReminder(nickname: string, amount: string, tone: string, langua
     return fmt(tone === "lembut"
       ? "{name}你好！小小提醒，你的余额是 {amount}。不急，方便时再还就好。谢谢！"
       : "{name}你好！你目前的余额是 {amount}。有空时请过来结一下。谢谢！", { name: nickname, amount });
+  }
+  if (language === "manglish") {
+    return tone === "lembut"
+      ? `Hi ${nickname}! Just a gentle reminder, your balance is ${amount}. Takpe, settle bila free ya. Thank you!`
+      : `Hi ${nickname}! Your current balance is ${amount}. Boleh settle bila senang nanti ya. Thanks!`;
   }
   return tone === "lembut"
     ? `Hai ${nickname}! Ingat je, baki anda ${amount}. Tak mengapa, bila ada masa je. Terima kasih banyak!`

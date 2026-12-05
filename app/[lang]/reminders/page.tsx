@@ -2,7 +2,7 @@
 
 import { senToDisplay } from "@/lib/totals";
 import { LANGUAGE_NAME, fmt, listJoin, type Locale } from "@/lib/i18n";
-import type { ToneProblem } from "@/lib/pengawal";
+import { toneCheck as checkTone, type ToneProblem } from "@/lib/pengawal";
 import { useT } from "@/app/i18n-provider";
 import { ModuleShell } from "@/app/module-shell";
 import { QuotaNote, useQuota } from "@/app/quota-note";
@@ -109,6 +109,14 @@ export default function RemindersPage() {
 
   const problemText = (p: ToneProblem) => fmt(r.problems[p.code], { name: p.name ?? "" });
 
+  // An edited draft is checked again as it is typed, so a threat can't be added after the check.
+  function onDraftChange(next: string) {
+    setDraft(next);
+    setCopied(false);
+    const others = (customers ?? []).filter((c) => c.id !== selected).map((c) => c.nickname);
+    setToneCheck(checkTone(next, others));
+  }
+
   return (
     <ModuleShell title={t.nav.reminders} path="/reminders">
       <QuotaNote quota={quota} />
@@ -175,14 +183,17 @@ export default function RemindersPage() {
             {source === "ilmu" && <span className="text-xs mod-success mod-link rounded px-1.5 py-0.5">{r.sourceIlmu}</span>}
           </div>
           {notice && <p className="text-xs mod-warning-text mb-2">{notice}</p>}
-          <textarea ref={boxRef} aria-label={r.preview} value={draft} onChange={(e) => { setDraft(e.target.value); setToneCheck(null); }} rows={5} className="w-full rounded-lg border border-[var(--border)] p-3 text-sm" />
+          <textarea ref={boxRef} aria-label={r.preview} value={draft} onChange={(e) => onDraftChange(e.target.value)} rows={5} className="w-full rounded-lg border border-[var(--border)] p-3 text-sm" />
           {toneCheck && !toneCheck.ok && (
             <p className="mt-2 text-xs mod-error-text">
               {fmt(r.checkFirst, { problems: listJoin(toneCheck.problems.map(problemText), locale) })}
+              <span className="block">{r.editFirst}</span>
             </p>
           )}
           {toneCheck?.ok && <p className="mt-2 text-xs mod-success-text">{r.checkOk}</p>}
-          {waLink ? (
+          {waLink && toneCheck && !toneCheck.ok ? (
+            <button disabled className="btn btn-primary mt-3">{r.openWa}</button>
+          ) : waLink ? (
             <a href={waLink.split("?")[0] + "?text=" + encodeURIComponent(draft)} target="_blank" rel="noreferrer" className="btn btn-primary mt-3">
               {r.openWa}
             </a>

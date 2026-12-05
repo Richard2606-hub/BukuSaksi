@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ringgitToSen, senToRinggit, senToDisplay, billTotalSen } from "@/lib/totals";
-import { toneCheck } from "@/lib/pengawal";
+import { toneCheck, scrubForPrivacy } from "@/lib/pengawal";
 
 describe("ringgitToSen (never floats)", () => {
   it("converts common inputs", () => {
@@ -92,5 +92,14 @@ describe("toneCheck in Chinese", () => {
   });
   it("catches a two-character Chinese name of another customer", () => {
     expect(toneCheck("你好！像阿明一样，请今天付款。", ["阿明"]).problems).toEqual([{ code: "otherCustomer", name: "阿明" }]);
+  });
+});
+
+describe("scrubForPrivacy", () => {
+  it("removes IC numbers", () => {
+    expect(scrubForPrivacy("IC: 890123-45-6789")).not.toContain("890123");
+  });
+  it("removes long digit runs", () => {
+    expect(scrubForPrivacy("acc 123456789012")).not.toContain("123456789012");
   });
 });

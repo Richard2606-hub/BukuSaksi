@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseLocally } from "@/lib/parse-local";
+import { parseBillLocally, parseLocally } from "@/lib/parse-local";
 
 const total = (r: ReturnType<typeof parseLocally>) => r!.items.reduce((t, i) => t + i.qty * i.price_sen, 0);
 
@@ -42,5 +42,20 @@ describe("parseLocally (Catat hutang without ILMU)", () => {
     expect(parseLocally("ali ambil roti semalam")).toBeNull();
     expect(parseLocally("Ali 2 roti")).toBeNull();
     expect(parseLocally("Ali 2 roti 0")).toBeNull();
+  });
+});
+
+describe("parseBillLocally (Bil Kilat line fallback)", () => {
+  it("parses items without a leading customer name", () => {
+    const r = parseBillLocally("2 roti 1 milo 8.50");
+    expect(r?.items).toEqual([
+      { name: "roti", qty: 2, price_sen: 0 },
+      { name: "milo", qty: 1, price_sen: 850 },
+    ]);
+  });
+
+  it("still accepts a leading customer name when included", () => {
+    const r = parseBillLocally("Ali 2 roti 6.00");
+    expect(r?.items).toEqual([{ name: "roti", qty: 2, price_sen: 300 }]);
   });
 });

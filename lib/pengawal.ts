@@ -41,3 +41,11 @@ export function toneCheck(
   }
   return { ok: problems.length === 0, problems };
 }
+
+// Data minimisation: strip IC numbers and bank account digits from anything going out.
+// The mark is language-neutral because it lands in text the customer reads.
+export function scrubForPrivacy(text: string): string {
+  return text
+    .replace(/\b\d{6}-\d{2}-\d{4}\b/g, "[•••]")
+    .replace(/\b\d{10,16}\b/g, "[•••]");
+}

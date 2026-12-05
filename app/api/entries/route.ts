@@ -8,7 +8,8 @@ import {
 } from "@/lib/store";
 import { receiptCode, balanceSen } from "@/lib/chain";
 import { billTotalSen, senToDisplay } from "@/lib/totals";
-import { billMessage, confirmMessage, receiptMessage, waLink } from "@/lib/wa";
+import { billMessage, confirmMessage, receiptMessage, waLinkOrNull } from "@/lib/wa";
+import { scrubForPrivacy } from "@/lib/pengawal";
 import { requireShop } from "@/lib/auth";
 import { belongsToShop } from "@/lib/roles";
 import { routeT } from "@/lib/i18n-route";
@@ -44,9 +45,6 @@ async function customerFor(shopId: string, nickname: string, phone: string) {
   }
   return customer;
 }
-
-// No number, no WhatsApp link: the UI shows a copy-link fallback instead.
-const waLinkOrNull = (phone: string, message: string) => (phone ? waLink(phone, message) : null);
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
@@ -87,18 +85,19 @@ export async function POST(req: NextRequest) {
       // Typed-fields path (M2) or a parsed one-liner. Total recomputed in code.
       const items = cleanItems(body.items);
       const nickname = String(body.customer_nickname ?? "").trim();
-      const total = body.total_sen != null ? Math.round(Number(body.total_sen)) : billTotalSen(items);
+      const total = billTotalSen(items);
       if (!nickname || items.length === 0 || !Number.isFinite(total) || total <= 0) {
         return NextResponse.json({ error: "customer_nickname and items required" }, { status: 400 });
       }
       const customer = await customerFor(shop.id, nickname, String(body.customer_phone ?? "").trim());
+      const cleanNote = typeof body.note === "string" && body.note.trim() ? scrubForPrivacy(body.note.trim()) : null;
       const entry = await appendEntry({
         shop_id: shop.id,
         customer_id: customer.id,
         type: "debt",
         amount_sen: total,
         items,
-        note: typeof body.note === "string" ? body.note : null,
+        note: cleanNote,
       });
       const flags = await setEntryFlags(entry.id, {
         important: Boolean(body.important),
@@ -107,6 +106,7 @@ export async function POST(req: NextRequest) {
       const token = await issueConfirmToken(customer.id, entry.id);
       const link = customerLink(token);
       const viewToken = await customerViewToken(customer.id);
+      // wa_link is null when there is no recipient: the UI shows a copy-link fallback.
       const wa = waLinkOrNull(
         customer.phone_e164,
         confirmMessage({
@@ -247,7 +247,7 @@ export async function POST(req: NextRequest) {
         ? (body.rows as { customer?: unknown; amount_sen?: unknown; item?: unknown }[]).map((r) => ({
             customer: String(r?.customer ?? "").trim(),
             amount_sen: Math.round(Number(r?.amount_sen)),
-            item: String(r?.item ?? "").trim(),
+            item: scrubForPrivacy(String(r?.item ?? "").trim()),
           }))
         : [];
       if (rows.length === 0) {
@@ -317,12 +317,23 @@ export async function POST(req: NextRequest) {
     case "summary": {
       // M5 data: customers with balances computed from entries, never stored.
       const allCustomers = await listCustomers(shop.id);
-      const customers = [];
+      const customerEntries = await Promise.all(allCustomers.map((c) => entriesForCustomer(c.id)));
+      const allDebtIds = customerEntries.flatMap((entries) =>
+        entries.filter((e) => e.type === "debt").map((e) => e.id)
+      );
+      const flagsMap = await getEntryFlagsMap(allDebtIds);
       const now = Date.now();
       const dayMs = 86400000;
       const totals = { today: 0, week: 0, month: 0, outstanding: 0 };
-      for (const c of allCustomers) {
-        const entries = await entriesForCustomer(c.id);
+
+      const customers = allCustomers.map((c, idx) => {
+        const entries = customerEntries[idx];
+        const debtIds = entries.filter((e) => e.type === "debt").map((e) => e.id);
+        const important_count = debtIds.filter((id) => flagsMap[id]?.important && !flagsMap[id]?.finished).length;
+        const unfinished_count = debtIds.filter((id) => !flagsMap[id]?.finished).length;
+        const balance_sen = balanceSen(entries);
+
+        totals.outstanding += Math.max(0, balance_sen);
         for (const e of entries) {
           if (e.type !== "debt") continue;
           const age = now - new Date(e.created_at).getTime();
@@ -330,13 +341,8 @@ export async function POST(req: NextRequest) {
           if (age < 7 * dayMs) totals.week += e.amount_sen;
           if (age < 30 * dayMs) totals.month += e.amount_sen;
         }
-        const debtIds = entries.filter((e) => e.type === "debt").map((e) => e.id);
-        const flagsMap = await getEntryFlagsMap(debtIds);
-        const important_count = debtIds.filter((id) => flagsMap[id]?.important && !flagsMap[id]?.finished).length;
-        const unfinished_count = debtIds.filter((id) => !flagsMap[id]?.finished).length;
-        const balance_sen = balanceSen(entries);
-        totals.outstanding += Math.max(0, balance_sen);
-        customers.push({
+
+        return {
           ...c,
           balance_sen,
           // Money entries only: a confirm or dispute isn't a new "catatan" (audit N18).
@@ -348,8 +354,8 @@ export async function POST(req: NextRequest) {
           disputed: entries.some((e) => e.type === "dispute"),
           important_count,
           unfinished_count,
-        });
-      }
+        };
+      });
       return NextResponse.json({
         shop,
         // The viewer's role so pages can hide owner-only actions up front

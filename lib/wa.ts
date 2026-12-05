@@ -12,6 +12,13 @@ export function waLink(phoneE164: string, message: string): string {
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
+// Returns null when no digits exist so callers never emit a broken "https://wa.me/60" link.
+export function waLinkOrNull(phoneE164: string | null | undefined, message: string): string | null {
+  const digits = (phoneE164 ?? "").replace(/[^\d]/g, "");
+  if (!digits) return null;
+  return waLink(phoneE164!, message);
+}
+
 export function confirmMessage(opts: {
   shopName: string;
   customerNickname: string;

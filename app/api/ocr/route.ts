@@ -12,11 +12,15 @@ export async function POST(req: NextRequest) {
   if (!guard.ok) return guard.res;
   const { shop } = guard.ctx;
   const body = await req.json().catch(() => null);
-  const imageBase64: string | undefined = body?.image_base64;
+  const rawImage = typeof body?.image_base64 === "string" ? body.image_base64.trim() : "";
+  const imageBase64 = rawImage.replace(/^data:image\/[^;]+;base64,/, "");
   const kind: "page" | "order" = body?.kind === "order" ? "order" : "page";
 
   if (!imageBase64) {
     return NextResponse.json({ error: "image_base64 required" }, { status: 400 });
+  }
+  if (imageBase64.length > 6_000_000) {
+    return NextResponse.json({ error: (await routeT()).t.bill.tooBig }, { status: 413 });
   }
   if (!ilmuAvailable()) {
     // The config hint is for the developer's log; the owner gets a translated way forward (audit F18).

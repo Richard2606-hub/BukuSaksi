@@ -5,24 +5,26 @@ import { addHelper, listShopMembers, removeHelper } from "@/lib/store";
 import { MAX_HELPERS, normaliseEmail } from "@/lib/roles";
 import { routeT } from "@/lib/i18n-route";
 import { fmt } from "@/lib/i18n";
+import { inviteOutcome, type InviteOutcome } from "@/lib/invite";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Sends the invitation email so the helper knows they were added. The
 // membership row (not the email) is what grants access, so a failed send
-// never blocks the owner — it is reported back as "invited: false".
-async function sendInviteEmail(email: string): Promise<boolean> {
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return false;
+// never blocks the owner; the outcome is reported back so the page can say
+// whether an email went out, wasn't needed, or the owner should tell them.
+async function sendInviteEmail(email: string, redirectTo: string): Promise<InviteOutcome> {
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return "failed";
   try {
     const admin = createClient(
       process.env.SUPABASE_URL,
       process.env.SUPABASE_SERVICE_ROLE_KEY,
       { auth: { persistSession: false } }
     );
-    const { error } = await admin.auth.admin.inviteUserByEmail(email);
-    return !error;
+    const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo });
+    return inviteOutcome(error);
   } catch {
-    return false;
+    return "failed";
   }
 }
 
@@ -55,10 +57,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: fmt(t.errors.helpersFull, { max: MAX_HELPERS }) }, { status: 409 });
   }
   const m = await addHelper(guard.ctx.shop.id, email);
-  const invited = await sendInviteEmail(m.email);
+  const redirectTo = new URL("/api/auth/callback", new URL(req.url).origin).toString();
+  const invite = await sendInviteEmail(m.email, redirectTo);
   return NextResponse.json({
     member: { email: m.email, role: m.role, joined: Boolean(m.user_id) },
-    invited,
+    invite,
+    invited: invite === "sent",
   });
 }
 

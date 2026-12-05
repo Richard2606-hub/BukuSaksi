@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { ModuleShell } from "@/app/module-shell";
 import { getT, pageTitle } from "@/lib/i18n-server";
 
@@ -34,6 +35,7 @@ export default async function AboutPage() {
         </ul>
         <p className="text-muted mt-2 text-xs">{a.footnote}</p>
       </details>
+      <p className="mt-4 text-sm"><Link href="/privacy" className="mod-link underline">{t.privacy.title}</Link></p>
     </ModuleShell>
   );
 }

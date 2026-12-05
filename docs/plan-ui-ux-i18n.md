@@ -295,7 +295,7 @@ Draft for native review.
   - The tone guard learned Chinese first (simplified and traditional, no `\b`). It now returns problem codes, and it checks two-character Chinese names of other customers.
   - Then `zh` reminders went on: a 中文 button, the ILMU prompt and a Chinese fallback template. The reminder language follows the message language until the owner picks one.
   - `parseLocally` accepts any script (`\p{L}`), so "阿明 2 面包 1 美禄 8.50" works.
-  - The privacy scrub mark was `[•••]`. Nothing in the app called `scrubForPrivacy`, so the cleanup removed it.
+  - The privacy scrub mark is `[•••]`. The cleanup removed `scrubForPrivacy` as unused; the merge below brought it back, because the teammates' reminder, note and import code calls it.
   - Still open: ILMU's Chinese quality (§4.3.6), native review of `en`/`zh`, and the developer-only English validation errors.
 - M6, plugin audit part done on 6 Dec 2026. The audit is in `docs/audit-m6.md`; native review and the usability test are still to do, by people.
   - Fixed, must fix:
@@ -349,6 +349,13 @@ Draft for native review.
     - Dictionary keys that repeated another key in all three languages were merged, e.g. `nav.tabHome` into `nav.home`.
     - Akaun no longer repeats the sign-in page's "customers don't need an account" line.
     - `correction.create` is removed by the owner's decision: it had no button. The "correction" entry type, its labels and its balance rule stay, so any existing correction records still show and add up.
+  - Merged with `origin/main`, 6 Dec 2026: the teammates' 11 commits, carried into `app/[lang]` and translated into BM, EN and 中文.
+    - Sign-in: Google sign-in first, the email link second with a 60 s resend wait, and clear email-limit errors.
+    - Home no longer forces setup: someone with no shop sees their email and "Open your own shop". Setup has "Skip for now".
+    - Helper invites say whether the email went out, wasn't needed, hit the email limit or failed.
+    - New Privacy policy page in all three languages, linked from home, sign-in and Tentang. It says a mistake is fixed with a new entry, since `correction.create` is gone.
+    - Bil Kilat: "Or type the items yourself", items read before a failed photo are kept, and a copy-link button when there's no number. Pelanggan rows can copy the record link. Import rows can be skipped or included. Peringatan re-checks an edited draft and blocks WhatsApp while the check fails.
+    - Server side: debt totals are always computed from the items, notes and imported items are scrubbed, appends retry on a seq clash, and a receipt only lowers the balance when its bill went on credit.
   - Still to do, by people: native review of every row marked Native, and the usability test.
 
 | # | Milestone | Done when | Effort |

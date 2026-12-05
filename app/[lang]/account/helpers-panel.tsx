@@ -6,6 +6,7 @@ import { useT } from "@/app/i18n-provider";
 import { LoadError } from "@/app/feedback";
 
 interface Member { email: string; role: "owner" | "helper"; joined: boolean }
+type Invite = "sent" | "has_account" | "rate_limited" | "failed";
 
 // Who works in this shop. The owner can add up to the helper limit and remove helpers.
 // Helpers record debts, bills and reminders; only the owner taps Dah bayar.
@@ -17,7 +18,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [invited, setInvited] = useState<boolean | null>(null);
+  const [invite, setInvite] = useState<Invite | null>(null);
   // Remove asks once, in place (plan F3: no window.confirm).
   const [removing, setRemoving] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -43,7 +44,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
       document.getElementById("helper-email")?.focus();
       return;
     }
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setInvite(null);
     const res = await fetch("/api/shop/helpers", {
       method,
       headers: { "Content-Type": "application/json" },
@@ -54,7 +55,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
     if (!res.ok) return setError(json.error ?? t.common.errorRetry);
     if (method === "POST") {
       setEmail("");
-      setInvited(json.invited === true);
+      setInvite(["sent", "has_account", "rate_limited", "failed"].includes(json.invite) ? json.invite : json.invited ? "sent" : "failed");
     }
     load();
   }
@@ -125,11 +126,9 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
           <p className="text-xs text-muted mt-1">
             {a.helperNote}
           </p>
-          {invited !== null && (
-            <p role="status" className={`text-xs mt-2 ${invited ? "mod-success-text" : "mod-warning-text"}`}>
-              {invited
-                ? a.invited
-                : a.inviteFailed}
+          {invite && (
+            <p role="status" className={`text-xs mt-2 ${invite === "sent" || invite === "has_account" ? "mod-success-text" : "mod-warning-text"}`}>
+              {{ sent: a.invited, has_account: a.inviteHasAccount, rate_limited: a.inviteRateLimited, failed: a.inviteFailed }[invite]}
             </p>
           )}
         </div>
