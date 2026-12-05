@@ -1,9 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { requireShop } from "@/lib/auth";
 import { addHelper, listShopMembers, removeHelper } from "@/lib/store";
 import { MAX_HELPERS, normaliseEmail } from "@/lib/roles";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Sends the invitation email so the helper knows they were added. The
+// membership row (not the email) is what grants access, so a failed send
+// never blocks the owner — it is reported back as "invited: false".
+async function sendInviteEmail(email: string): Promise<boolean> {
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return false;
+  try {
+    const admin = createClient(
+      process.env.SUPABASE_URL,
+      process.env.SUPABASE_SERVICE_ROLE_KEY,
+      { auth: { persistSession: false } }
+    );
+    const { error } = await admin.auth.admin.inviteUserByEmail(email);
+    return !error;
+  } catch {
+    return false;
+  }
+}
 
 // GET: who is in the shop being worked in (owner and helpers can both see this).
 export async function GET() {
@@ -16,7 +35,8 @@ export async function GET() {
   });
 }
 
-// POST { email }: the owner adds a helper. They get access when they sign in with that email.
+// POST { email }: the owner adds a helper and an invitation email is sent to them.
+// They get access when they sign in with that email.
 export async function POST(req: NextRequest) {
   const guard = await requireShop("helper.add");
   if (!guard.ok) return guard.res;
@@ -32,7 +52,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `Had ${MAX_HELPERS} pembantu sudah penuh. Buang seorang dahulu.` }, { status: 409 });
   }
   const m = await addHelper(guard.ctx.shop.id, email);
-  return NextResponse.json({ member: { email: m.email, role: m.role, joined: Boolean(m.user_id) } });
+  const invited = await sendInviteEmail(m.email);
+  return NextResponse.json({
+    member: { email: m.email, role: m.role, joined: Boolean(m.user_id) },
+    invited,
+  });
 }
 
 // DELETE { email }: the owner removes a helper (never the owner).

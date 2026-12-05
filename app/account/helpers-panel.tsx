@@ -12,6 +12,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [invited, setInvited] = useState<boolean | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/shop/helpers");
@@ -44,7 +45,10 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
     const json = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setError(json.error ?? "Ralat. Cuba lagi.");
-    if (method === "POST") setEmail("");
+    if (method === "POST") {
+      setEmail("");
+      setInvited(json.invited === true);
+    }
     load();
   }
 
@@ -98,6 +102,13 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
           <p className="text-xs text-muted mt-1">
             Mereka log masuk dengan emel ini. Pembantu boleh catat hutang, bil dan peringatan; hanya pemilik boleh tekan Dah bayar.
           </p>
+          {invited !== null && (
+            <p className={`text-xs mt-2 ${invited ? "text-emerald-500" : "text-amber-500"}`}>
+              {invited
+                ? "Emel jemputan telah dihantar kepada mereka."
+                : "Emel jemputan gagal dihantar — beritahu mereka log masuk di laman ini dengan emel tersebut."}
+            </p>
+          )}
         </div>
       )}
       {error && <p className="mod-error-text text-sm mt-2">{error}</p>}
