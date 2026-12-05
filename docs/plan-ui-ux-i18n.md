@@ -283,6 +283,13 @@ Draft for native review.
   - A "Bahasa mesej" picker sits next to the send buttons on Catat hutang, Bil Kilat and Pelanggan.
   - Left untranslated on purpose: developer-only validation errors (in English, e.g. "nickname required"; the forms check these first) and ILMU's own error text.
   - The rest of those three pages gets translated in M4.
+- M4 done on 5 Dec 2026:
+  - Catat hutang, Bil Kilat, Pelanggan and the customer page are reworked and fully translated.
+  - New shared pieces: `app/feedback.tsx` (toast, reveal, tick), `app/sheet.tsx` (native `<dialog>`) and `app/item-rows.tsx` (stepper, remove, add).
+  - Phones get the bottom bar plus a "Lagi" sheet; the desktop menu stays.
+  - All motion sits behind `prefers-reduced-motion: no-preference`.
+  - Saving now needs at least one item with a price.
+  - Helpers panel: removal is confirmed in place. Its text stays BM until M5.
 
 | # | Milestone | Done when | Effort |
 |---|---|---|---|

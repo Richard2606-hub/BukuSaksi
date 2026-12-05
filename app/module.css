@@ -47,8 +47,6 @@
 .photo-picker input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
 .photo-source img {margin:14px auto 0;max-height:340px;object-fit:contain;}
 .review-fields {min-width:0;}
-.item-grid {display:grid;grid-template-columns:minmax(0,1fr) 55px 88px;gap:6px;}
-.item-labels {font-size:12px;color:var(--muted);margin:16px 0 5px;}
 .module-content .writing-field {padding-left:16px;line-height:32px;background-image:repeating-linear-gradient(transparent 0 31px,var(--border) 31px 32px);background-position:0 12px;min-height:118px;}
 .field-heading {display:block;font-weight:700;margin:18px 0 5px;}
 .balance-summary {background:#154e36;color:#fffaf0;border-radius:9px;padding:20px 24px;}
@@ -70,11 +68,80 @@
   .module-content {padding:24px 16px 48px;}
   .photo-review:has(.review-fields) {grid-template-columns:1fr;}
   .module-content :is(input,textarea,select) {font-size:16px;}
-  .item-grid {grid-template-columns:minmax(0,1fr) 46px 72px;}
   .module-menu summary span:last-child {display:none;}
   .receipt {padding:18px;}
 }
 
+
+/* Buttons (plan F12): one place for size, pressed, busy and disabled states.
+   Prefixed with .module-page so they beat the generic ".module-content button" rule. */
+.module-page .btn {display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:10px 16px;border-radius:8px;font-weight:600;text-align:center;}
+.module-page .btn:disabled {opacity:.45;}
+.module-page .btn-inline {width:auto;}
+.btn-primary {background:var(--button);color:var(--button-text);}
+.btn-secondary {background:var(--card);color:var(--accent);border:1px solid var(--accent);}
+.btn-quiet {background:var(--card);color:var(--text);border:1px solid var(--border);}
+.btn-danger {background:var(--card);color:var(--red);border:1px solid var(--red);}
+.module-page .chip {min-height:44px;padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:var(--card);color:var(--text);font-size:13px;font-weight:600;}
+.module-page .chip[aria-pressed="true"] {background:var(--button);color:var(--button-text);border-color:var(--button);}
+.module-page .icon-button {width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;color:var(--muted);border-radius:8px;}
+.module-page .icon-button:hover {background:var(--hover);}
+
+/* Penting: a star that fills in when pressed (plan F5). */
+.module-page .star {display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px 0 6px;border-radius:8px;color:var(--muted);font-weight:600;}
+.star svg {width:24px;height:24px;}
+.star[aria-pressed="true"] {color:var(--gold);}
+.star[aria-pressed="true"] svg {fill:currentColor;}
+
+/* Item rows: name and remove on top, quantity stepper, price and line total below (plan F15). */
+.item-rows {margin-top:6px;}
+.item-row {display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;padding-block:10px;border-bottom:1px solid var(--border);}
+.item-row-numbers {grid-column:1/-1;display:flex;align-items:center;gap:8px;}
+.stepper {display:flex;align-items:center;border:1px solid var(--border);border-radius:8px;background:var(--card);}
+.module-page .stepper button {width:44px;font-size:20px;font-weight:700;color:var(--accent);}
+.module-page .stepper input {width:2.75rem;border:0;text-align:center;font-weight:700;padding:0;-moz-appearance:textfield;}
+.stepper input::-webkit-inner-spin-button {appearance:none;}
+.module-content .item-price {width:5.75rem;padding:0 8px;}
+.item-row-total {margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
+
+/* Collapsible "Hutang terkini (n)". */
+.module-content details.debt-list > summary {display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;}
+details.debt-list > summary::-webkit-details-marker {display:none;}
+details.debt-list > summary::after {content:"▾";color:var(--muted);transition:transform .15s;}
+details.debt-list[open] > summary::after {transform:rotate(180deg);}
+
+/* Loading placeholders (motion 5). */
+.skeleton {background:var(--hover);border-radius:8px;}
+
+/* Toast (plan F3/F4). */
+.toast-region {position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;display:flex;justify-content:center;padding:0 16px;pointer-events:none;}
+.toast {max-width:480px;padding:12px 18px;border-radius:10px;background:var(--text);color:var(--bg);font-weight:600;box-shadow:0 8px 24px #0003;}
+
+/* Sheet on native <dialog>: bottom sheet on phones, centred on wider screens. */
+.sheet {width:100%;max-width:none;max-height:none;margin:auto auto 0;padding:0;border:0;background:transparent;color:var(--text);}
+.sheet::backdrop {background:#0008;}
+.sheet-body {max-width:560px;max-height:85svh;overflow:auto;margin:0 auto;padding:12px 20px calc(24px + env(safe-area-inset-bottom));background:var(--card);border-radius:16px 16px 0 0;}
+.sheet-head {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;}
+.sheet-head h2 {font-size:22px;font-weight:700;}
+.module-page .sheet-close {width:44px;min-height:44px;font-size:28px;line-height:1;color:var(--muted);}
+.more-links a {display:flex;align-items:center;gap:14px;min-height:52px;padding:0 10px;border-radius:8px;font-weight:600;}
+.more-links a:hover,.more-links a[aria-current] {background:var(--hover);color:var(--accent);}
+@media(min-width:721px) {
+  .sheet {margin:auto;}
+  .sheet-body {border-radius:12px;}
+}
+
+/* Bottom bar: phones only; wider screens keep the ☰ menu. */
+.bottom-bar {display:none;}
+@media(max-width:720px) {
+  .module-menu {display:none;}
+  .bottom-bar {position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--border);}
+  .bottom-bar :is(a,button) {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;}
+  .bottom-bar :is([aria-current="page"],[data-current]) {color:var(--accent);}
+  .bottom-bar svg {width:24px;height:24px;}
+  .module-page:has(.bottom-bar) .module-content {padding-bottom:calc(60px + 48px + env(safe-area-inset-bottom));}
+  .module-page:has(.bottom-bar) .toast-region {bottom:calc(72px + env(safe-area-inset-bottom));}
+}
 
 .about-intro {display:flow-root;border-bottom:1px solid var(--border);padding-bottom:20px;line-height:1.7;}
 .module-content:has(.about-intro) ul {line-height:1.65;}

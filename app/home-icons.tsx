@@ -8,6 +8,9 @@ const paths = {
   chart: "M3 3v18h18 M7 16v-4m5 4V6m5 10V9",
   person: "M15.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z M4 21v-2a8 7 0 0 1 16 0v2z",
   arrow: "M4 12h15m-6-6 6 6-6 6",
+  more: "M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0 M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0 M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
+  star: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z",
+  x: "M6 6l12 12M18 6 6 18",
 } as const;
 
 export function HomeIcon({ name }: { name: keyof typeof paths }) {

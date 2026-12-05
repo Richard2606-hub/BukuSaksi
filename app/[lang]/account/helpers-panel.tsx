@@ -13,6 +13,8 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [invited, setInvited] = useState<boolean | null>(null);
+  // Remove asks once, in place (plan F3: no window.confirm).
+  const [removing, setRemoving] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/shop/helpers");
@@ -71,15 +73,28 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
               <span className="block truncate text-sm">{m.email}</span>
               <span className="text-xs text-muted">{m.joined ? "Sudah log masuk" : "Belum log masuk"}</span>
             </span>
-            {isOwner && (
+            {isOwner && (removing === m.email ? (
+              <span className="flex shrink-0 gap-2">
+                <button
+                  onClick={() => { setRemoving(null); send("DELETE", m.email); }}
+                  disabled={busy}
+                  className="rounded-xl mod-danger-button px-3 py-1.5 text-sm font-medium disabled:opacity-40"
+                >
+                  Ya, buang
+                </button>
+                <button onClick={() => setRemoving(null)} className="rounded-xl surface border px-3 py-1.5 text-sm font-medium">
+                  Batal
+                </button>
+              </span>
+            ) : (
               <button
-                onClick={() => window.confirm(`Buang ${m.email} sebagai pembantu?`) && send("DELETE", m.email)}
+                onClick={() => setRemoving(m.email)}
                 disabled={busy}
                 className="shrink-0 rounded-xl mod-danger-button px-3 py-1.5 text-sm font-medium disabled:opacity-40"
               >
                 Buang
               </button>
-            )}
+            ))}
           </li>
         ))}
       </ul>

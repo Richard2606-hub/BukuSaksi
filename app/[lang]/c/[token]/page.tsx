@@ -5,7 +5,8 @@ import { useT } from "@/app/i18n-provider";
 import { senToDisplay } from "@/lib/totals";
 import { ModuleShell } from "@/app/module-shell";
 import { useCallback, useEffect, useState } from "react";
-import { verifyChain, ChainIssue, ChainEntry } from "@/lib/chain";
+import { verifyChain, receiptCode, ChainIssue, ChainEntry } from "@/lib/chain";
+import { Tick } from "@/app/feedback";
 
 interface PageData {
   shop_name: string;
@@ -100,7 +101,17 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
     );
   }
   if (!data) {
-    return <ModuleShell title={t.customer.title} customer><p className="text-muted">{t.common.loading}</p></ModuleShell>;
+    // Skeleton instead of "Memuat…" (motion 5): the receipt card, balance line and history rows.
+    return (
+      <ModuleShell title={t.customer.title} customer>
+        <div aria-busy="true" aria-label={t.common.loading} className="space-y-3">
+          <div className="skeleton h-56" />
+          <div className="skeleton h-12" />
+          <div className="skeleton h-16" />
+          <div className="skeleton h-16" />
+        </div>
+      </ModuleShell>
+    );
   }
 
   const pendingEntry = data.entries.find(entry => entry.id === data.pending?.id);
@@ -120,25 +131,19 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
               ))}
             </ul>
           )}
-          <p className="text-xs mod-warning-text mt-2">{t.customer.receiptCode} <span className="font-mono font-bold">{data.pending.code}</span></p>
+          <p className="text-xs mod-warning-text mt-2">{t.common.receiptCode} <span className="font-mono font-bold">{data.pending.code}</span></p>
           <p className="text-xs mod-warning-text mt-1">{t.customer.isCorrect}</p>
           <div className="grid grid-cols-2 gap-3 mt-4">
-            <button onClick={() => decide("confirm")} disabled={busy}
-              className="rounded-xl mod-button py-4 font-bold disabled:opacity-40">
-              {t.customer.yes}
-            </button>
-            <button onClick={() => decide("dispute")} disabled={busy}
-              className="rounded-xl mod-danger-button py-4 font-bold disabled:opacity-40">
-              {t.customer.no}
-            </button>
+            <button onClick={() => decide("confirm")} disabled={busy} className="btn btn-primary">{t.customer.yes}</button>
+            <button onClick={() => decide("dispute")} disabled={busy} className="btn btn-danger">{t.customer.no}</button>
           </div>
         </section>
       )}
 
       {error && <p role="alert" className="mod-error-text">{error}</p>}
       {decided === "confirm" && (
-        <div role="status" className="rounded-2xl mod-success border p-5 mb-6 text-center">
-          <p className="font-bold mod-success-text">{t.customer.confirmed}</p>
+        <div role="status" className="rounded-2xl mod-success border p-5 mb-6">
+          <p className="font-bold mod-success-text flex items-center justify-center gap-2"><Tick />{t.customer.confirmed}</p>
         </div>
       )}
       {decided === "dispute" && (
@@ -157,8 +162,7 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
       <section>
         <div className="flex justify-between items-center mb-2">
           <h2 className="font-semibold">{t.customer.history}</h2>
-          <button onClick={semak} disabled={checking}
-            className="rounded-lg mod-button px-3 py-1.5 text-sm font-medium disabled:opacity-40">
+          <button onClick={semak} disabled={checking} className="btn btn-secondary btn-inline text-sm">
             {checking ? t.customer.checking : t.customer.check}
           </button>
         </div>
@@ -186,13 +190,14 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
                 <p className="font-medium text-sm">{t.customer.types[e.type as keyof typeof t.customer.types] ?? e.type}</p>
                 {e.items.length > 0 && <p className="text-xs text-muted">{e.items.map((i) => `${i.name} x${i.qty}`).join(", ")}</p>}
                 <p className="text-xs text-muted">{formatDate(e.created_at, locale)}</p>
+                {/* The receipt code from the WhatsApp message, labelled; confirmations carry no money, so no code. */}
+                {e.type !== "confirm" && e.type !== "dispute" && (
+                  <p className="text-xs text-muted">{t.common.receiptCode} <span className="font-mono">{receiptCode(e.hash)}</span></p>
+                )}
               </div>
-              <div className="text-right">
-                <p className={`font-bold ${e.type === "payment" || e.type === "receipt" ? "mod-success-text" : e.type === "confirm" || e.type === "dispute" ? "text-muted text-sm" : "text-[var(--text)]"}`}>
-                  {e.type === "confirm" || e.type === "dispute" ? "" : senToDisplay(e.amount_sen)}
-                </p>
-                <p className="text-xs font-mono text-muted">{e.hash.slice(0, 8).toUpperCase()}</p>
-              </div>
+              <p className={`font-bold whitespace-nowrap ${e.type === "payment" || e.type === "receipt" ? "mod-success-text" : "text-[var(--text)]"}`}>
+                {e.type === "confirm" || e.type === "dispute" ? "" : senToDisplay(e.amount_sen)}
+              </p>
             </li>
           ))}
         </ul>

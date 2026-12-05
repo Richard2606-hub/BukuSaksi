@@ -2,18 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { Quota, QuotaBucket } from "@/lib/limits";
-
-const LABEL: Record<QuotaBucket, string> = {
-  photo: "bacaan foto",
-  line: "catatan ILMU",
-  reminder: "draf peringatan",
-};
-
-const WHEN_OUT: Record<QuotaBucket, string> = {
-  photo: "Taip item secara manual, atau cuba lagi esok.",
-  line: "Catat hutang masih boleh guna format asas: Nama 2 roti 8.50",
-  reminder: "Peringatan masih boleh guna templat asas.",
-};
+import { fmt } from "@/lib/i18n";
+import { useT } from "./i18n-provider";
 
 // Today's ILMU allowance, fetched once when a page opens.
 export function useQuota(bucket: QuotaBucket): [Quota | null, (q: Quota | undefined) => void] {
@@ -33,28 +23,27 @@ export function useQuota(bucket: QuotaBucket): [Quota | null, (q: Quota | undefi
 // Heads-up when 20% or less is left, and a clear notice once it runs out.
 // With `always`, also shows the plain count (used on the photo pages).
 export function QuotaNote({ quota, always = false }: { quota: Quota | null; always?: boolean }) {
+  const { t } = useT();
   if (!quota) return null;
-  const label = LABEL[quota.bucket];
+  const q = t.quotaNote;
+  const label = q.labels[quota.bucket];
   if (quota.exhausted) {
     return (
       <div role="status" className="mod-warning rounded-xl border p-3 text-sm my-3">
-        <p className="font-semibold mod-warning-text">Had {label} ILMU hari ini sudah habis ({quota.limit}/{quota.limit}).</p>
-        <p className="text-muted mt-1">{WHEN_OUT[quota.bucket]} Had diset semula pada 12 tengah malam.</p>
+        <p className="font-semibold mod-warning-text">{fmt(q.exhausted, { label, limit: quota.limit })}</p>
+        <p className="text-muted mt-1">{q.whenOut[quota.bucket]} {q.resets}</p>
       </div>
     );
   }
   if (quota.low) {
     return (
       <div role="status" className="mod-warning rounded-xl border p-3 text-sm my-3">
-        <p className="font-semibold mod-warning-text">Tinggal {quota.remaining} {label} ILMU hari ini.</p>
-        <p className="text-muted mt-1">Had harian kedai: {quota.limit}. Diset semula pada 12 tengah malam.</p>
+        <p className="font-semibold mod-warning-text">{fmt(q.low, { count: quota.remaining, label })}</p>
+        <p className="text-muted mt-1">{fmt(q.dailyLimit, { limit: quota.limit })}</p>
       </div>
     );
   }
   if (!always) return null;
-  return (
-    <p className="text-xs text-muted my-2">
-      {label[0].toUpperCase() + label.slice(1)} ILMU hari ini: {quota.used}/{quota.limit}
-    </p>
-  );
+  const used = fmt(q.used, { label, used: quota.used, limit: quota.limit });
+  return <p className="text-xs text-muted my-2">{used[0].toUpperCase() + used.slice(1)}</p>;
 }

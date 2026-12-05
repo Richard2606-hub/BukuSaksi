@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { HomeIcon } from "./home-icons";
 import ThemeToggle from "./theme-toggle";
 import LanguageSwitcher from "./language-switcher";
 import { useT } from "./i18n-provider";
+import { Sheet } from "./sheet";
+import { Toaster } from "./feedback";
 import "./module.css";
 
 const links = [
@@ -19,10 +21,21 @@ const links = [
   ["/about", "about", "book"],
 ] as const;
 
+// Phone bottom bar (plan F2): the daily jobs one tap away; the rest sit under "Lagi".
+const tabs = [
+  ["/", "tabHome", "book"],
+  ["/add-debt", "tabDebt", "pen"],
+  ["/snap-bill", "tabBill", "camera"],
+  ["/customers", "tabCustomers", "people"],
+] as const;
+const moreLinks = links.filter(([href]) => !tabs.some(([tab]) => tab === href));
+
 export function ModuleShell({ title, path, children, customer = false }: {
   title: string; path?: string; children: ReactNode; customer?: boolean;
 }) {
   const { t } = useT();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const inMore = moreLinks.some(([href]) => href === path);
   return (
     <div className="module-page">
       <header className="module-mast">
@@ -51,6 +64,30 @@ export function ModuleShell({ title, path, children, customer = false }: {
         <h1>{title}</h1>
         {children}
       </main>
+      {!customer && (
+        <>
+          <nav className="bottom-bar" aria-label={t.nav.shopMenu}>
+            {tabs.map(([href, key, icon]) => (
+              <Link key={href} href={href} aria-current={href === path ? "page" : undefined}>
+                <HomeIcon name={icon} /><span>{t.nav[key]}</span>
+              </Link>
+            ))}
+            <button type="button" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" data-current={inMore || undefined}>
+              <HomeIcon name="more" /><span>{t.nav.more}</span>
+            </button>
+          </nav>
+          <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={t.nav.more}>
+            <nav className="more-links" aria-label={t.nav.more}>
+              {moreLinks.map(([href, key, icon]) => (
+                <Link key={href} href={href} aria-current={href === path ? "page" : undefined} onClick={() => setMoreOpen(false)}>
+                  <HomeIcon name={icon} />{t.nav[key]}
+                </Link>
+              ))}
+            </nav>
+          </Sheet>
+        </>
+      )}
+      <Toaster />
     </div>
   );
 }

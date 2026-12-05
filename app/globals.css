@@ -58,11 +58,27 @@ button, a {
   touch-action: manipulation;
 }
 
-/* Pressed feedback: buttons and block links dip slightly when tapped. */
+/* Motion: small, tied to actions, and off when the phone asks for reduced motion (plan §2 motion 1–5). */
 @media (prefers-reduced-motion: no-preference) {
+  /* 1. Buttons and block links dip slightly when tapped. */
   button, a, summary, .photo-picker { transition: transform 80ms ease-out; }
   :is(button:not(:disabled), a, summary, .photo-picker):active { transform: scale(.98); }
+  /* 2. The review card unfolds once when the line or photo has been read. */
+  .unfold { animation: unfold 260ms ease-out; transform-origin: top; }
+  /* 3. The success tick draws itself. */
+  .tick path { stroke-dasharray: 22; stroke-dashoffset: 22; animation: draw 420ms 120ms ease-out forwards; }
+  /* 4. A newly added row glows briefly. */
+  .row-new { animation: row-new 1.8s ease-out; }
+  /* 5. Loading placeholders breathe. */
+  .skeleton { animation: breathe 1.3s ease-in-out infinite; }
+  .toast { animation: rise 200ms ease-out; }
+  .sheet[open] .sheet-body { animation: rise 220ms ease-out; }
 }
+@keyframes unfold { from { opacity: 0; transform: translateY(-6px) scaleY(.97); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes row-new { from { background-color: var(--gold-bg); } }
+@keyframes breathe { 50% { opacity: .55; } }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 
 /* Language switcher (BM · EN · 中文) in the page headers. */
 .lang-switch { min-height: 44px; padding: 0 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; }

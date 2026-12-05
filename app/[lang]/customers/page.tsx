@@ -1,11 +1,15 @@
 "use client";
 
 import { ModuleShell } from "@/app/module-shell";
+import { useT } from "@/app/i18n-provider";
+import { MessageLanguage, useMessageLang } from "@/app/message-language";
+import { PriceInput } from "@/app/price-input";
+import { Sheet } from "@/app/sheet";
+import { Tick, toast } from "@/app/feedback";
 import { waLink } from "@/lib/wa";
 import { WA } from "@/lib/dictionaries/wa";
 import { fmt } from "@/lib/i18n";
-import { MessageLanguage, useMessageLang } from "@/app/message-language";
-import { ringgitToSen, senToDisplay } from "@/lib/totals";
+import { senToDisplay } from "@/lib/totals";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -25,173 +29,224 @@ interface Summary {
   my_role?: "owner" | "helper";
 }
 
+// The payment sheet (plan F3: replaces window.prompt). `done` once the receipt is sealed.
+interface Paying {
+  id: string;
+  nickname: string;
+  balance: number;
+  amount: number;
+  busy: boolean;
+  error: string;
+  done?: { code: string; wa_link: string | null };
+}
+
+const postEntries = (body: object) =>
+  fetch("/api/entries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
 export default function CustomersPage() {
+  const { t } = useT();
   const msgLang = useMessageLang();
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState<{ id: string; nickname: string; phone: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; nickname: string; phone: string; error: string } | null>(null);
+  const [paying, setPaying] = useState<Paying | null>(null);
 
   const load = useCallback(() => {
-    fetch("/api/entries", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "summary" }),
-    })
+    postEntries({ action: "summary" })
       .then(async (res) => {
         const json = await res.json().catch(() => ({}));
         // An error body (signed out, no shop) has no totals: never render it as data.
         if (res.ok) setData(json);
-        else setError(json.error ?? "Gagal memuat pelanggan.");
+        else setError(json.error ?? t.customers.loadFailed);
       })
-      .catch(() => setError("Gagal memuat pelanggan."));
-  }, []);
+      .catch(() => setError(t.customers.loadFailed));
+  }, [t]);
   useEffect(() => {
     load();
   }, [load]);
 
-  async function recordPayment(customerId: string, balance: number) {
-    const input = window.prompt(`Bayaran diterima (RM):`, (balance / 100).toFixed(2));
-    if (!input) return;
-    const sen = ringgitToSen(input); // "1,000" is RM1000, not RM1
-    if (!Number.isFinite(sen) || sen <= 0) return;
-    const res = await fetch("/api/entries", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "payment.record", customer_id: customerId, amount_sen: sen }),
-    });
+  async function recordPayment() {
+    if (!paying) return;
+    if (paying.amount <= 0) {
+      document.getElementById("pay-amount")?.focus();
+      return setPaying({ ...paying, error: t.customers.payInvalid });
+    }
+    setPaying({ ...paying, busy: true, error: "" });
+    const res = await postEntries({ action: "payment.record", customer_id: paying.id, amount_sen: paying.amount, msg_lang: msgLang.value });
+    const json = await res.json().catch(() => ({}));
     // e.g. a helper: only the owner may record money received
-    if (!res.ok) window.alert((await res.json().catch(() => ({}))).error ?? "Gagal rekod bayaran.");
+    if (!res.ok) return setPaying({ ...paying, busy: false, error: json.error ?? t.customers.payFailed });
+    setPaying({ ...paying, busy: false, done: { code: json.code, wa_link: json.wa_link ?? null } });
+    toast(fmt(t.customers.paidToast, { amount: senToDisplay(paying.amount), name: paying.nickname }));
     load();
   }
 
   async function saveContact() {
     if (!editing) return;
-    const res = await fetch("/api/entries", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "customer.update",
-        customer_id: editing.id,
-        nickname: editing.nickname,
-        phone: editing.phone,
-      }),
+    const res = await postEntries({
+      action: "customer.update",
+      customer_id: editing.id,
+      nickname: editing.nickname,
+      phone: editing.phone,
     });
     if (!res.ok) {
-      window.alert((await res.json().catch(() => ({}))).error ?? "Gagal simpan maklumat pelanggan.");
-      return;
+      const error = (await res.json().catch(() => ({}))).error ?? t.customers.saveFailed;
+      return setEditing({ ...editing, error });
     }
+    toast(fmt(t.customers.savedToast, { name: editing.nickname }));
     setEditing(null);
     load();
   }
 
   const isOwner = data?.my_role !== "helper";
+  const c = t.customers;
 
   return (
-    <ModuleShell title="Pelanggan" path="/customers">
+    <ModuleShell title={t.nav.customers} path="/customers">
 
       {data && data.customers.length > 0 && (
         <>
-          <div className="balance-summary"><span>Jumlah belum bayar</span><strong>{senToDisplay(data.totals.outstanding)}</strong></div>
+          <div className="balance-summary"><span>{c.outstanding}</span><strong>{senToDisplay(data.totals.outstanding)}</strong></div>
           <dl className="report-grid grid grid-cols-3 gap-2">
-            {([["Hari ini", data.totals.today], ["Minggu ini", data.totals.week], ["Bulan ini", data.totals.month]] as const).map(([label, amount]) => (
+            {([[c.today, data.totals.today], [c.week, data.totals.week], [c.month, data.totals.month]] as const).map(([label, amount]) => (
               <div key={label}><dt className="text-sm text-muted">{label}</dt><dd className="font-bold">{senToDisplay(amount)}</dd></div>
             ))}
           </dl>
-          <h2 className="mb-3">Baki pelanggan</h2>
-          {data.customers.some((c) => c.phone_e164 && c.balance_sen > 0) && <div className="mb-3"><MessageLanguage {...msgLang} /></div>}
+          <h2 className="mb-3">{c.balances}</h2>
+          {data.customers.some((x) => x.phone_e164 && x.balance_sen > 0) && <div className="mb-3"><MessageLanguage {...msgLang} /></div>}
         </>
       )}
 
-      {error && <p className="mod-error-text">{error}</p>}
-      {!data && !error && <p className="text-muted">Memuat…</p>}
+      {error && <p role="alert" className="mod-error-text">{error}</p>}
+      {!data && !error && (
+        // Skeleton rows instead of "Memuat…" (motion 5).
+        <div aria-busy="true" aria-label={t.common.loading}>
+          <div className="skeleton h-24 mb-4" />
+          <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-28" />)}</div>
+        </div>
+      )}
       {data && data.customers.length === 0 && (
         <div className="rounded-xl surface border p-5">
-          <p className="font-semibold">Belum ada pelanggan.</p>
-          <p className="text-sm text-muted mt-1">Pelanggan muncul di sini selepas hutang atau bil pertama mereka dicatat. Anda juga boleh import halaman buku 555 lama.</p>
-          <Link href="/add-debt" className="mt-4 block text-center rounded-xl mod-button py-3 font-semibold">Catat hutang pertama</Link>
-          <Link href="/import" className="mt-2 block text-center rounded-xl mod-outline border py-3 font-semibold">Import buku 555</Link>
+          <p className="font-semibold">{c.emptyTitle}</p>
+          <p className="text-sm text-muted mt-1">{c.emptyBody}</p>
+          <Link href="/add-debt" className="btn btn-primary mt-4">{c.firstDebt}</Link>
+          <Link href="/import" className="btn btn-secondary mt-2">{c.importBook}</Link>
         </div>
       )}
 
       <ul className="space-y-3">
-        {data?.customers.map((c) => (
-          <li key={c.id} className="rounded-xl surface border p-4 sm:p-5">
-            <div className="flex justify-between items-start">
-              <div>
+        {data?.customers.map((x) => (
+          <li key={x.id} className="rounded-xl surface border p-4 sm:p-5">
+            <div className="flex justify-between items-start gap-2">
+              <div className="min-w-0">
                 <div className="font-semibold flex items-center gap-2 flex-wrap">
-                  {c.nickname}
-                  {c.disputed && <span className="text-xs mod-error mod-error-text rounded px-1.5 py-0.5">Tak betul</span>}
-                  {c.unconfirmed > 0 && <span className="text-xs mod-warning mod-warning-text rounded px-1.5 py-0.5">{c.unconfirmed} belum sah</span>}
-                  {(c.important_count ?? 0) > 0 && (
-                    <span className="text-xs mod-warning mod-warning-text rounded px-1.5 py-0.5">{c.important_count} penting</span>
+                  {x.nickname}
+                  {x.disputed && <span className="text-xs mod-error mod-error-text rounded px-1.5 py-0.5">{c.disputed}</span>}
+                  {x.unconfirmed > 0 && <span className="text-xs mod-warning mod-warning-text rounded px-1.5 py-0.5">{fmt(c.unconfirmed, { count: x.unconfirmed })}</span>}
+                  {(x.important_count ?? 0) > 0 && (
+                    <span className="text-xs mod-warning mod-warning-text rounded px-1.5 py-0.5">{fmt(c.importantCount, { count: x.important_count ?? 0 })}</span>
                   )}
-                  {(c.unfinished_count ?? 0) > 0 && (
-                    <span className="text-xs surface border rounded px-1.5 py-0.5">{c.unfinished_count} belum selesai</span>
+                  {(x.unfinished_count ?? 0) > 0 && (
+                    <span className="text-xs surface border rounded px-1.5 py-0.5">{fmt(c.openCount, { count: x.unfinished_count ?? 0 })}</span>
                   )}
                 </div>
                 <div className="text-xs text-muted">
-                  {c.entry_count} catatan{c.phone_e164 ? ` · ${c.phone_e164}` : " · tiada no. WhatsApp"}
+                  {fmt(c.entries, { count: x.entry_count })} · {x.phone_e164 || c.noPhone}
                 </div>
               </div>
-              <div className={`font-bold ${c.balance_sen > 0 ? "text-[var(--text)]" : "mod-success-text"}`}>{senToDisplay(c.balance_sen)}</div>
+              <div className={`font-bold whitespace-nowrap ${x.balance_sen > 0 ? "text-[var(--text)]" : "mod-success-text"}`}>{senToDisplay(x.balance_sen)}</div>
             </div>
-            {editing?.id === c.id ? (
+            {editing?.id === x.id ? (
               <div className="mt-3 space-y-2">
                 <input
                   value={editing.nickname}
-                  onChange={(e) => setEditing({ ...editing, nickname: e.target.value })}
+                  onChange={(e) => setEditing({ ...editing, nickname: e.target.value, error: "" })}
                   className="w-full rounded-lg border border-[var(--border)] p-2 text-sm"
-                  placeholder="Nama pelanggan"
-                  aria-label="Nama pelanggan"
+                  placeholder={t.common.customerName}
+                  aria-label={t.common.customerName}
                 />
                 <input
                   value={editing.phone}
-                  onChange={(e) => setEditing({ ...editing, phone: e.target.value })}
+                  onChange={(e) => setEditing({ ...editing, phone: e.target.value, error: "" })}
                   className="w-full rounded-lg border border-[var(--border)] p-2 text-sm"
-                  placeholder="No. WhatsApp (cth 0123456789)"
-                  aria-label="No. WhatsApp"
+                  placeholder={c.phoneEditPlaceholder}
+                  aria-label={c.phone}
                   inputMode="tel"
                 />
+                {editing.error && <p role="alert" className="mod-error-text text-sm">{editing.error}</p>}
                 <div className="grid grid-cols-2 gap-2">
-                  <button onClick={saveContact} className="rounded-lg mod-button py-2 text-sm font-medium">Simpan</button>
-                  <button onClick={() => setEditing(null)} className="rounded-lg surface border py-2 text-sm font-medium">Batal</button>
+                  <button onClick={saveContact} className="btn btn-primary">{t.common.save}</button>
+                  <button onClick={() => setEditing(null)} className="btn btn-quiet">{t.common.cancel}</button>
                 </div>
               </div>
             ) : isOwner && (
-              <button
-                onClick={() => setEditing({ id: c.id, nickname: c.nickname, phone: c.phone_e164 })}
-                className="mt-3 w-full rounded-lg surface border py-2 text-sm font-medium"
-              >
-                Edit maklumat pelanggan
+              <button onClick={() => setEditing({ id: x.id, nickname: x.nickname, phone: x.phone_e164, error: "" })} className="btn btn-quiet mt-3 text-sm">
+                {c.edit}
               </button>
             )}
-            {c.balance_sen > 0 && (
+            {x.balance_sen > 0 && (
               isOwner ? (
                 <button
-                  onClick={() => recordPayment(c.id, c.balance_sen)}
-                  className="mt-3 w-full rounded-lg mod-button py-2 text-sm font-medium"
+                  onClick={() => setPaying({ id: x.id, nickname: x.nickname, balance: x.balance_sen, amount: 0, busy: false, error: "" })}
+                  className="btn btn-primary mt-2 text-sm"
                 >
-                  Dah bayar (rekod bayaran)
+                  {c.recordPayment}
                 </button>
               ) : (
-                <p className="mt-3 w-full rounded-lg surface border py-2 text-xs text-muted text-center">
-                  Hanya pemilik boleh rekod bayaran
-                </p>
+                <p className="mt-3 rounded-lg surface border py-2 text-xs text-muted text-center">{c.ownerOnlyPay}</p>
               )
             )}
-            {c.phone_e164 && c.balance_sen > 0 && (
+            {x.phone_e164 && x.balance_sen > 0 && (
               <a
-                href={waLink(c.phone_e164, fmt(WA[msgLang.value].balanceNudge, { name: c.nickname, amount: senToDisplay(c.balance_sen) }))}
+                href={waLink(x.phone_e164, fmt(WA[msgLang.value].balanceNudge, { name: x.nickname, amount: senToDisplay(x.balance_sen) }))}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 block text-center rounded-lg surface border py-2 text-sm font-medium"
+                className="btn btn-quiet mt-2 text-sm"
               >
-                Hantar peringatan di WhatsApp
+                {c.sendReminder}
               </a>
             )}
           </li>
         ))}
       </ul>
+
+      <Sheet open={paying !== null} onClose={() => setPaying(null)} title={paying ? fmt(c.payTitle, { name: paying.nickname }) : ""}>
+        {paying?.done ? (
+          <div>
+            <p className="font-semibold mod-success-text flex items-center gap-2"><Tick />{c.paidTitle}</p>
+            <p className="text-sm mt-1">
+              {senToDisplay(paying.amount)} · {t.common.receiptCode} <span className="font-mono font-bold">{paying.done.code}</span>
+            </p>
+            {paying.done.wa_link ? (
+              <a href={paying.done.wa_link} target="_blank" rel="noreferrer" className="btn btn-primary mt-4">{t.common.sendReceipt}</a>
+            ) : (
+              <p className="text-xs text-muted mt-3">{t.common.noPhoneReceipt}</p>
+            )}
+            <button onClick={() => setPaying(null)} className="btn btn-quiet mt-2">{t.common.close}</button>
+          </div>
+        ) : paying && (
+          <div>
+            <label htmlFor="pay-amount" className="field-heading">{c.payAmount}</label>
+            <PriceInput
+              id="pay-amount"
+              autoFocus
+              label={c.payAmount}
+              value={paying.amount}
+              onChange={(sen) => setPaying({ ...paying, amount: sen, error: "" })}
+              className="w-full p-3 text-lg"
+            />
+            <button type="button" className="chip mt-2" onClick={() => setPaying({ ...paying, amount: paying.balance, error: "" })}>
+              {fmt(c.payFull, { amount: senToDisplay(paying.balance) })}
+            </button>
+            {paying.error && <p role="alert" className="mod-error-text text-sm mt-2">{paying.error}</p>}
+            <MessageLanguage {...msgLang} />
+            <button onClick={recordPayment} disabled={paying.busy} className="btn btn-primary mt-4">
+              {paying.busy ? c.paying : c.payRecord}
+            </button>
+            <p className="text-xs text-muted mt-2">{t.common.bankCheck}</p>
+          </div>
+        )}
+      </Sheet>
     </ModuleShell>
   );
 }
