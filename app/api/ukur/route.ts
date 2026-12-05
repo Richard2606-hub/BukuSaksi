@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { usageLog, listCustomers } from "@/lib/store";
 import { ilmuAvailable } from "@/lib/ilmu";
 import { requireShop } from "@/lib/auth";
+import { getAllQuotas } from "@/lib/quota";
 
 
 // M9 Ukur: counts of real use — the proof-of-use evidence.
@@ -21,6 +22,7 @@ export async function GET() {
     dispute_rate: confirmations + disputes > 0 ? disputes / (confirmations + disputes) : null,
     customer_count: (await listCustomers(shop.id)).length,
     ilmu_configured: ilmuAvailable(),
+    quotas: await getAllQuotas(shop.id),
     recent: log.slice(0, 50),
   });
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { ModuleShell } from "@/app/module-shell";
+import { QuotaNote, useQuota } from "@/app/quota-note";
 import { useEffect, useState } from "react";
 
 interface Parsed {
@@ -31,6 +32,7 @@ export default function AddDebtPage() {
   const [important, setImportant] = useState(false);
   const [finished, setFinished] = useState(false);
   const [source, setSource] = useState("");
+  const [quota, setQuota] = useQuota("line");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [phone, setPhone] = useState("");
@@ -72,6 +74,7 @@ export default function AddDebtPage() {
         body: JSON.stringify({ line, mode: "debt" }),
       });
       const json = await res.json();
+      setQuota(json.quota);
       if (!res.ok) throw new Error(json.error ?? "gagal");
       setParsed(json);
       setSource(json.source ?? "");
@@ -170,6 +173,7 @@ export default function AddDebtPage() {
         placeholder="cth: Ali 2 roti 1 milo 8.50"
         className="writing-field mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
       />
+      <QuotaNote quota={quota} />
       <button
         onClick={parse}
         disabled={!line.trim() || busy}

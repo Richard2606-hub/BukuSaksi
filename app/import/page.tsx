@@ -3,6 +3,7 @@
 import { ModuleShell, PhotoPicker } from "@/app/module-shell";
 import { useState } from "react";
 import { downscaleImage } from "@/lib/image";
+import { QuotaNote, useQuota } from "@/app/quota-note";
 
 interface Row {
   customer: string;
@@ -15,6 +16,7 @@ interface Row {
 
 export default function ImportPage() {
   const [preview, setPreview] = useState<string | null>(null);
+  const [quota, setQuota] = useQuota("photo");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -43,6 +45,7 @@ export default function ImportPage() {
     });
     const json = await res.json();
     setBusy(false);
+    setQuota(json.quota);
     if (res.status === 413) {
       setError("Foto terlalu besar untuk dihantar — cuba ambil gambar dengan jarak lebih dekat.");
       return;
@@ -90,6 +93,7 @@ export default function ImportPage() {
         <div className="photo-source">
           <PhotoPicker label={preview ? "Tukar foto" : "Ambil foto halaman buku"} onChange={onFile} />
           {preview && <img src={preview} alt="buku 555" className="mt-3 rounded-xl max-h-64 object-cover" />}
+          <QuotaNote quota={quota} always />
           {preview && !rows && !saved && (
             <button onClick={readPage} disabled={busy} className="mt-3 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
               {busy ? "ILMU sedang baca…" : "Baca halaman"}

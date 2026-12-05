@@ -3,6 +3,7 @@
 import { ModuleShell, PhotoPicker } from "@/app/module-shell";
 import { useState } from "react";
 import { downscaleImage } from "@/lib/image";
+import { QuotaNote, useQuota } from "@/app/quota-note";
 
 interface Item { name: string; qty: number; price_sen: number }
 
@@ -10,6 +11,7 @@ function rm(sen: number): string { return (sen / 100).toFixed(2); }
 
 export default function SnapBillPage() {
   const [previews, setPreviews] = useState<string[]>([]);
+  const [quota, setQuota] = useQuota("photo");
   const [items, setItems] = useState<Item[] | null>(null);
   const [customer, setCustomer] = useState("");
   const [phone, setPhone] = useState("");
@@ -51,6 +53,7 @@ export default function SnapBillPage() {
       body: JSON.stringify({ image_base64: base64, kind: "order" }),
     });
     const json = await res.json();
+    setQuota(json.quota);
     if (res.status === 413) throw new Error("Foto terlalu besar untuk dihantar — cuba ambil gambar dengan jarak lebih dekat.");
     if (!res.ok) throw new Error(json.error ?? "Tiada item dikesan pada salah satu foto.");
     if (!json.items?.length) return [];
@@ -59,6 +62,13 @@ export default function SnapBillPage() {
 
   async function readPhoto() {
     if (!previews.length) return;
+    // Each photo is one ILMU read: don't start a batch that the daily limit can't finish.
+    if (quota && previews.length > quota.remaining) {
+      setError(quota.remaining === 0
+        ? "Had bacaan foto ILMU hari ini sudah habis. Taip item secara manual di bawah, atau cuba lagi esok."
+        : `${previews.length} foto dipilih, tapi tinggal ${quota.remaining} bacaan foto hari ini. Buang ${previews.length - quota.remaining} foto dahulu.`);
+      return;
+    }
     setBusy(true); setError(""); setItems(null);
     try {
       const merged: Item[] = [];
@@ -157,6 +167,7 @@ export default function SnapBillPage() {
               ))}
             </div>
           )}
+          <QuotaNote quota={quota} always />
           {previews.length > 0 && !items && (
             <button onClick={readPhoto} disabled={busy} className="mt-3 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
               {busy ? "ILMU sedang baca…" : "Baca pesanan"}

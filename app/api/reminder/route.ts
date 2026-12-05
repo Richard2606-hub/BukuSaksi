@@ -7,6 +7,7 @@ import { senToDisplay } from "@/lib/totals";
 import { waLink } from "@/lib/wa";
 import { requireShop } from "@/lib/auth";
 import { belongsToShop } from "@/lib/roles";
+import { getQuota, spendQuota, QUOTA_MESSAGES } from "@/lib/quota";
 
 
 // M4 Peringatan: flagship model drafts; M8 Pengawal checks; owner edits and presses send.
@@ -25,9 +26,20 @@ export async function POST(req: NextRequest) {
 
   const fallback = fallbackReminder(customer.nickname, senToDisplay(balance), tone, language);
 
-  if (!ilmuAvailable()) {
-    return NextResponse.json({ draft: fallback, tone_check: toneCheck(fallback, await otherNames(shop.id, customer_id)), source: "local" });
-  }
+  const local = async (extra: Record<string, unknown> = {}) => NextResponse.json({
+    draft: fallback,
+    tone_check: toneCheck(fallback, await otherNames(shop.id, customer_id)),
+    wa_link: waLink(customer.phone_e164, fallback),
+    source: "local",
+    ...extra,
+  });
+
+  if (!ilmuAvailable()) return local();
+
+  // Daily limit per shop: when it runs out, the built-in templates still work.
+  const before = await getQuota(shop.id, "reminder");
+  if (before.exhausted) return local({ quota: before, notice: QUOTA_MESSAGES.reminder });
+  const quota = await spendQuota(shop.id, before, `${tone}/${language}`);
 
   const langDesc =
     language === "bm" ? "Bahasa Malaysia, warm but polite" :
@@ -56,10 +68,11 @@ Tone: ${toneDesc}. Language: ${langDesc}. Write the reminder.`,
       tone_check: check,
       wa_link: waLink(customer.phone_e164, message),
       source: "ilmu",
+      quota,
     });
   } catch (e) {
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "reminder failed", draft: fallback, source: "local" },
+      { error: e instanceof Error ? e.message : "reminder failed", draft: fallback, source: "local", quota },
       { status: 502 }
     );
   }

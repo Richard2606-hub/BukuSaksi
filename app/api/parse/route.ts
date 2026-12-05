@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ilmuAvailable, ilmuJson, MODEL_MINI } from "@/lib/ilmu";
 import { parseResultSchema, billItemsSchema } from "@/lib/schemas";
-import { ringgitToSen } from "@/lib/totals";
+import { parseLocally } from "@/lib/parse-local";
 import { requireShop } from "@/lib/auth";
+import { getQuota, spendQuota, QUOTA_MESSAGES } from "@/lib/quota";
 
 
 // M2 step 2: ilmu-mini-v3.3 turns one casual line into JSON. Amounts are never computed by the model.
@@ -34,6 +35,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ...fallback, source: "local" });
   }
 
+  // Daily limit per shop: when it runs out, the plain-code parser still works.
+  const before = await getQuota(guard.ctx.shop.id, "line");
+  if (before.exhausted) {
+    if (fallback) return NextResponse.json({ ...fallback, source: "local", quota: before, notice: QUOTA_MESSAGES.line });
+    return NextResponse.json({ error: QUOTA_MESSAGES.line, code: "quota", quota: before }, { status: 429 });
+  }
+  const quota = await spendQuota(guard.ctx.shop.id, before, mode);
+
   try {
     const result = await ilmuJson({
       model: MODEL_MINI,
@@ -44,34 +53,12 @@ export async function POST(req: NextRequest) {
         return mode === "bill" ? billItemsSchema.parse(parsed) : parseResultSchema.parse(parsed);
       },
     });
-    return NextResponse.json({ ...result, source: "ilmu" });
+    return NextResponse.json({ ...result, source: "ilmu", quota });
   } catch (e) {
-    if (fallback) return NextResponse.json({ ...fallback, source: "local" });
+    if (fallback) return NextResponse.json({ ...fallback, source: "local", quota });
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "parse failed" },
+      { error: e instanceof Error ? e.message : "parse failed", quota },
       { status: 502 }
     );
   }
-}
-
-// Plain code parses the common shape: leading name, trailing total.
-function parseLocally(line: string) {
-  const m = line.match(/^(.{1,30}?)\s+((?:\d+\s+\S+\s*)+)(RM?\s?[\d.,]+)$/i);
-  if (!m) return null;
-  const customer = m[1].trim();
-  const totalSen = ringgitToSen(m[3]);
-  if (!Number.isFinite(totalSen) || totalSen <= 0) return null;
-
-  const items: { name: string; qty: number; price_sen: number }[] = [];
-  const itemRe = /(\d+)\s+([a-zA-Z\u00C0-\u024F][\w\u00C0-\u024F'-]*)/g;
-  let im: RegExpExecArray | null;
-  while ((im = itemRe.exec(m[2])) !== null) {
-    items.push({ name: im[2], qty: parseInt(im[1], 10), price_sen: 0 });
-  }
-  if (items.length === 0) return null;
-  // Total goes on the last item; code, not the model, owns the amount.
-  items[items.length - 1].price_sen = Math.round(totalSen / items[items.length - 1].qty);
-  const sum = items.reduce((t, i) => t + i.qty * i.price_sen, 0);
-  if (sum !== totalSen) items[items.length - 1].price_sen += totalSen - sum;
-  return { customer, items, note: "" };
 }

@@ -2,12 +2,20 @@
 
 import { ModuleShell } from "@/app/module-shell";
 import { useEffect, useState } from "react";
+import type { Quota, QuotaBucket } from "@/lib/limits";
+
+const QUOTA_LABEL: Record<QuotaBucket, string> = {
+  photo: "Bacaan foto",
+  line: "Catatan satu baris",
+  reminder: "Draf peringatan",
+};
 
 interface Ukur {
   counts: Record<string, number>;
   dispute_rate: number | null;
   customer_count: number;
   ilmu_configured: boolean;
+  quotas?: Record<QuotaBucket, Quota>;
   recent: { kind: string; detail: string; created_at: string }[];
 }
 
@@ -51,6 +59,27 @@ export default function UkurPage() {
           <p className="mt-4 text-xs text-muted">
             ILMU API: {data.ilmu_configured ? "dikonfigurasi" : "belum — set ILMU_API_KEY dalam .env.local"}
           </p>
+          {data.quotas && (
+            <>
+              <h2 className="mt-6 font-semibold">Had ILMU hari ini</h2>
+              <p className="text-xs text-muted">Dikongsi oleh pemilik dan pembantu. Diset semula pada 12 tengah malam.</p>
+              <ul className="mt-2 space-y-2">
+                {(Object.values(data.quotas) as Quota[]).map((q) => (
+                  <li key={q.bucket} className={`rounded-xl border p-3 ${q.exhausted || q.low ? "mod-warning" : "surface"}`}>
+                    <div className="flex justify-between text-sm">
+                      <span>{QUOTA_LABEL[q.bucket]}</span>
+                      <span className={q.exhausted || q.low ? "font-semibold mod-warning-text" : "font-semibold"}>
+                        {q.used}/{q.limit}{q.exhausted ? " · habis" : q.low ? ` · tinggal ${q.remaining}` : ""}
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 rounded-full bg-[var(--border)] overflow-hidden" aria-hidden="true">
+                      <div className="h-full bg-[var(--accent)]" style={{ width: `${Math.min(100, (q.used / Math.max(1, q.limit)) * 100)}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <h2 className="mt-6 font-semibold">Acara terkini</h2>
           <ul className="mt-2 text-xs text-[var(--text)] space-y-1">
             {data.recent.map((ev, i) => (

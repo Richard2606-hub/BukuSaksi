@@ -1,6 +1,7 @@
 "use client";
 
 import { ModuleShell } from "@/app/module-shell";
+import { QuotaNote, useQuota } from "@/app/quota-note";
 import { useEffect, useState } from "react";
 
 interface Customer { id: string; nickname: string; balance_sen: number }
@@ -15,6 +16,7 @@ export default function RemindersPage() {
   const [waLink, setWaLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [quota, setQuota] = useQuota("reminder");
 
   useEffect(() => {
     fetch("/api/entries", {
@@ -36,6 +38,7 @@ export default function RemindersPage() {
     });
     const json = await res.json();
     setBusy(false);
+    setQuota(json.quota);
     if (json.draft) {
       setDraft(json.draft);
       setToneCheck(json.tone_check ?? null);
@@ -47,6 +50,7 @@ export default function RemindersPage() {
 
   return (
     <ModuleShell title="Peringatan" path="/reminders">
+      <QuotaNote quota={quota} />
 
       <label htmlFor="recipient" className="text-sm text-[var(--text)]">Pelanggan (ada baki):</label>
       <select id="recipient" value={selected ?? ""} onChange={(e) => setSelected(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--border)] p-3">

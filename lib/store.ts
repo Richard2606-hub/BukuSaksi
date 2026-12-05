@@ -629,6 +629,24 @@ export async function logUsage(shopId: string, kind: string, detail = "") {
   saveLocal(db);
 }
 
+// How many events of one kind a shop logged since a moment (for daily ILMU limits).
+export async function countUsageSince(shopId: string, kind: string, since: Date): Promise<number> {
+  if (useSupabase()) {
+    const { count, error } = await sb()
+      .from("usage_events")
+      .select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId)
+      .eq("kind", kind)
+      .gte("created_at", since.toISOString());
+    if (error) throw new Error(`usage count failed: ${error.message}`);
+    return count ?? 0;
+  }
+  const t = since.getTime();
+  return getLocal().usage.filter(
+    (u) => u.shop_id === shopId && u.kind === kind && new Date(u.created_at).getTime() >= t
+  ).length;
+}
+
 export async function usageLog(shopId: string): Promise<UsageEvent[]> {
   if (useSupabase()) {
     const { data } = await sb()
