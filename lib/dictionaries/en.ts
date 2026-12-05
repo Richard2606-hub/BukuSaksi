@@ -414,7 +414,6 @@ const en: Dict = {
     customerExists: "A customer with that name already exists.",
     billPaid: "This bill is already paid.",
     billIsDebt: "This bill is already a debt.",
-    cannotCorrect: "This entry can't be corrected.",
     importRow: "Row {row}: a name and an amount (more than RM0) are needed.",
     emailInvalid: "Invalid email.",
     helperExists: "This email is already in this shop.",

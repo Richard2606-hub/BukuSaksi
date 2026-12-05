@@ -8,7 +8,7 @@ import { LoadError } from "@/app/feedback";
 interface Member { email: string; role: "owner" | "helper"; joined: boolean }
 
 // Who works in this shop. The owner can add up to the helper limit and remove helpers.
-// Helpers record debts, bills and reminders; only the owner taps Dah bayar or makes corrections.
+// Helpers record debts, bills and reminders; only the owner taps Dah bayar.
 export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
   const { t } = useT();
   const a = t.account;

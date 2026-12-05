@@ -415,7 +415,6 @@ const zh: Dict = {
     customerExists: "已经有同名的顾客。",
     billPaid: "这张账单已付款。",
     billIsDebt: "这张账单已转为赊账。",
-    cannotCorrect: "这笔记录不能更正。",
     importRow: "第 {row} 行：需要名字和金额（多于 RM0）。",
     emailInvalid: "电邮无效。",
     helperExists: "这个电邮已在这家店里。",

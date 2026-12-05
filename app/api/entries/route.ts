@@ -20,7 +20,7 @@ interface ItemInput {
   price_sen: number;
 }
 
-// entries API: the owner appends debts, payments, corrections; marks bills paid.
+// entries API: the owner appends debts and payments; marks bills paid.
 // The shop always comes from the signed-in member (requireShop), never from the
 // request; every customer, bill and entry id in a request is checked against it.
 
@@ -170,49 +170,6 @@ export async function POST(req: NextRequest) {
         }
       }
       return NextResponse.json({ entry, wa_link: wa, code: receiptCode(entry.hash) });
-    }
-
-    case "correction.create": {
-      const ref = await getEntry(String(body.ref_entry_id ?? ""));
-      if (!belongsToShop(ref, shop.id)) return NOT_FOUND();
-      // Only money entries can be corrected; a confirm/dispute/correction carries no balance of its own.
-      const addsToBalance = ref.type === "debt" || ref.type === "opening";
-      if (!addsToBalance && ref.type !== "payment" && ref.type !== "receipt") {
-        return NextResponse.json({ error: tr.errors.cannotCorrect }, { status: 400 });
-      }
-      // amount_sen: the right amount, or 0 to cancel the entry.
-      const amount = Math.round(Number(body.amount_sen));
-      if (!Number.isFinite(amount) || amount < 0 || amount === ref.amount_sen) {
-        return NextResponse.json({ error: "amount_sen must be 0 or a new amount" }, { status: 400 });
-      }
-      // Reversal of the old entry, then the corrected one of the same kind; customer confirms both.
-      const reversal = await appendEntry({
-        shop_id: shop.id,
-        customer_id: ref.customer_id,
-        type: "correction",
-        amount_sen: addsToBalance ? -ref.amount_sen : ref.amount_sen,
-        ref_entry_id: ref.id,
-        note: `pembetulan untuk ${receiptCode(ref.hash)}`,
-      });
-      let corrected = null;
-      if (amount > 0) {
-        corrected = await appendEntry({
-          shop_id: shop.id,
-          customer_id: ref.customer_id,
-          type: addsToBalance ? "debt" : ref.type,
-          amount_sen: amount,
-          items: ref.items,
-          ref_entry_id: ref.id,
-          bill_id: ref.bill_id,
-          note: "jumlah betul",
-        });
-      }
-      const token = await issueConfirmToken(ref.customer_id, corrected?.id ?? reversal.id);
-      return NextResponse.json({
-        reversal,
-        corrected,
-        confirm_url: customerLink(token),
-      });
     }
 
     case "bill.create": {

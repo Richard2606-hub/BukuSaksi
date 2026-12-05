@@ -424,7 +424,6 @@ const ms = {
     customerExists: "Nama pelanggan itu sudah ada.",
     billPaid: "Bil ini sudah dibayar.",
     billIsDebt: "Bil ini sudah jadi hutang.",
-    cannotCorrect: "Catatan ini tidak boleh dibetulkan.",
     importRow: "Baris {row}: nama dan jumlah (lebih RM0) diperlukan.",
     emailInvalid: "Emel tidak sah.",
     helperExists: "Emel ini sudah ada dalam kedai ini.",

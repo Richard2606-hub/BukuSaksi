@@ -348,7 +348,7 @@ Draft for native review.
     - Akaun uses the shared `.btn` styles, so the older `mod-button` set is gone.
     - Dictionary keys that repeated another key in all three languages were merged, e.g. `nav.tabHome` into `nav.home`.
     - Akaun no longer repeats the sign-in page's "customers don't need an account" line.
-    - `correction.create` stays: it has no button yet, but it is the only way to fix an entry in the append-only record.
+    - `correction.create` is removed by the owner's decision: it had no button. The "correction" entry type, its labels and its balance rule stay, so any existing correction records still show and add up.
   - Still to do, by people: native review of every row marked Native, and the usability test.
 
 | # | Milestone | Done when | Effort |
