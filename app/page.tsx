@@ -66,6 +66,7 @@ function LedgerHome({ email, shop }: { email?: string; shop?: CurrentShop }) {
           {shortcuts.map(({href, label, icon}) => <Link key={href} href={href}><HomeIcon name={icon} />{label}</Link>)}
         </nav>
         <Link className="ledger-mobile-about" href="/about">Tentang Buku Saksi</Link>
+        <Link className="ledger-privacy" href="/privacy">Dasar Privasi</Link>
       </main>
     </div>
   );

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { ModuleShell } from "@/app/module-shell";
 export default function AboutPage() {
   return (
@@ -35,6 +36,7 @@ export default function AboutPage() {
         <li><b>ilmu-v3.1</b> — draf peringatan sopan dalam BM, Inggeris atau Manglish.</li>
       </ul>
       <p className="text-muted mt-2 text-xs">Wang, jumlah dan hash dikira oleh kod biasa, bukan model. Pemilik menyemak setiap hasil AI sebelum disimpan.</p>
+      <p className="mt-4 text-sm"><Link href="/privacy" className="mod-link underline">Dasar Privasi</Link></p>
     </ModuleShell>
   );
 }

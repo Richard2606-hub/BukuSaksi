@@ -121,6 +121,9 @@ function LoginForm() {
             <p className="text-xs text-muted mt-3">
               Tiada kata laluan. Pelanggan tidak perlu log masuk — pautan WhatsApp sahaja cukup.
             </p>
+            <p className="text-xs text-muted mt-2">
+              Cara kami mengurus data anda: <Link href="/privacy" className="mod-link underline">Dasar Privasi</Link>.
+            </p>
           </div>
         </div>
       )}
