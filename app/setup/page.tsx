@@ -2,14 +2,33 @@
 
 import { ModuleShell } from "@/app/module-shell";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-// First sign-in of a new owner (option B): name the shop, then start with an empty book.
+interface MyShop { id: string; name: string; role: "owner" | "helper" }
+
+// First sign-in of a new owner: name the shop, then start with an empty book.
+// Someone who already belongs to a shop (e.g. an invited helper who landed here)
+// is pointed back to that shop instead — creating a shop makes you its owner,
+// which is not what a helper expects.
 export default function SetupPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [myShops, setMyShops] = useState<MyShop[] | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/shop")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (alive && json) setMyShops(json.shops ?? []);
+      })
+      .catch(() => {
+        if (alive) setMyShops([]);
+      });
+    return () => { alive = false; };
+  }, []);
 
   async function create() {
     setBusy(true); setError("");
@@ -29,11 +48,55 @@ export default function SetupPage() {
     setError(json.error ?? "Ralat. Cuba lagi.");
   }
 
+  async function goToShop(id: string) {
+    setBusy(true);
+    await fetch("/api/shop/select", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ shop_id: id }),
+    });
+    router.push("/");
+    router.refresh();
+  }
+
+  // Already a member of a shop: no need to create one.
+  if (myShops && myShops.length > 0) {
+    return (
+      <ModuleShell title="Sediakan kedai anda" path="/setup">
+        <div className="rounded-2xl surface border p-6">
+          <p className="text-sm text-muted mb-4">
+            Anda sudah ada kedai. Tidak perlu buka kedai baharu — teruskan ke kedai anda:
+          </p>
+          <ul className="space-y-2">
+            {myShops.map((s) => (
+              <li key={s.id}>
+                <button
+                  onClick={() => goToShop(s.id)}
+                  disabled={busy}
+                  className="w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40"
+                >
+                  {s.name} · {s.role === "owner" ? "Pemilik" : "Pembantu"}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {myShops.every((s) => s.role === "helper") && (
+            <p className="text-xs text-muted mt-4">
+              Anda dijemput sebagai pembantu. Jika anda juga mahu kedai sendiri, boleh buka kemudian di Akaun.
+            </p>
+          )}
+        </div>
+      </ModuleShell>
+    );
+  }
+
   return (
     <ModuleShell title="Sediakan kedai anda" path="/setup">
       <div className="rounded-2xl surface border p-6">
         <p className="text-sm text-muted mb-4">
-          Kedai baharu bermula kosong. Anda pemiliknya, dan hanya anda serta pembantu yang anda tambah boleh melihatnya.
+          Kedai baharu bermula kosong. <b>Anda akan menjadi pemiliknya</b>, dan hanya anda serta pembantu
+          yang anda tambah boleh melihatnya. Kalau anda dijemput sebagai pembantu, minta pemilik kedai
+          tambah emel anda di halaman Akaun mereka.
         </p>
         <label htmlFor="shop-name" className="text-sm text-[var(--text)]">Nama kedai</label>
         <input

@@ -1,10 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CURRENT_SHOP_COOKIE, SHOP_COOKIE_OPTIONS, getSessionUser, requireShop } from "@/lib/auth";
 import { createShopWithOwner, deleteEmptyShop, getShopById, listMemberships, renameShop } from "@/lib/store";
+import { getMyShops } from "@/lib/auth";
 import { cleanShopName, MAX_OWNED_SHOPS, SHOP_NAME_MAX, sameShopName } from "@/lib/roles";
 
 const BAD_NAME = () =>
   NextResponse.json({ error: `Nama kedai mesti 2 hingga ${SHOP_NAME_MAX} aksara.` }, { status: 400 });
+
+// GET: the signed-in person's shops and their role in each, so the setup page
+// can tell an invited helper apart from a brand-new owner.
+export async function GET() {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ error: "Log masuk pemilik diperlukan." }, { status: 401 });
+  const myShops = await getMyShops();
+  return NextResponse.json({
+    shops: myShops.map((s) => ({ id: s.shop.id, name: s.shop.name, role: s.role })),
+    has_any_shop: myShops.length > 0,
+  });
+}
 
 // POST: any signed-in person creates a shop they own (their first, or another one).
 export async function POST(req: NextRequest) {

@@ -31,7 +31,7 @@ async function AccountCard() {
             <ShopSwitcher
               shops={myShops.map((s) => ({ id: s.shop.id, name: s.shop.name, role: s.role }))}
               currentId={ctx.shop.id}
-              canCreate={owned < MAX_OWNED_SHOPS}
+              canCreate={isOwner && owned < MAX_OWNED_SHOPS}
             />
           )}
           {canDelete && <DeleteShop name={ctx.shop.name} />}
