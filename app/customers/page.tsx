@@ -18,6 +18,7 @@ interface Summary {
     unfinished_count?: number;
   }[];
   totals: { today: number; week: number; month: number; outstanding: number };
+  my_role?: "owner" | "helper";
 }
 
 function rm(sen: number): string {
@@ -57,14 +58,6 @@ export default function CustomersPage() {
     load();
   }
 
-  async function correct(customerId: string) {
-    await fetch("/api/entries", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "correction.create", ref_entry_id: customerId }),
-    });
-  }
-
   async function saveContact() {
     if (!editing) return;
     const res = await fetch("/api/entries", {
@@ -84,6 +77,8 @@ export default function CustomersPage() {
     setEditing(null);
     load();
   }
+
+  const isOwner = data?.my_role !== "helper";
 
   return (
     <ModuleShell title="Pelanggan" path="/customers">
@@ -151,7 +146,7 @@ export default function CustomersPage() {
                   <button onClick={() => setEditing(null)} className="rounded-lg surface border py-2 text-sm font-medium">Batal</button>
                 </div>
               </div>
-            ) : (
+            ) : isOwner && (
               <button
                 onClick={() => setEditing({ id: c.id, nickname: c.nickname, phone: c.phone_e164 })}
                 className="mt-3 w-full rounded-lg surface border py-2 text-sm font-medium"
@@ -160,12 +155,18 @@ export default function CustomersPage() {
               </button>
             )}
             {c.balance_sen > 0 && (
-              <button
-                onClick={() => recordPayment(c.id, c.balance_sen)}
-                className="mt-3 w-full rounded-lg mod-button py-2 text-sm font-medium"
-              >
-                Dah bayar (rekod bayaran)
-              </button>
+              isOwner ? (
+                <button
+                  onClick={() => recordPayment(c.id, c.balance_sen)}
+                  className="mt-3 w-full rounded-lg mod-button py-2 text-sm font-medium"
+                >
+                  Dah bayar (rekod bayaran)
+                </button>
+              ) : (
+                <p className="mt-3 w-full rounded-lg surface border py-2 text-xs text-muted text-center">
+                  Hanya pemilik boleh rekod bayaran
+                </p>
+              )
             )}
             {c.phone_e164 && c.balance_sen > 0 && (
               <a

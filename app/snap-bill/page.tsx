@@ -19,6 +19,7 @@ export default function SnapBillPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ bill_id: string; customer_id: string; wa_link: string; total: number } | null>(null);
+  const [myRole, setMyRole] = useState<"owner" | "helper" | null>(null);
   const [receipt, setReceipt] = useState<{ code: string; wa_link: string | null } | null>(null);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -96,6 +97,7 @@ export default function SnapBillPage() {
     setBusy(false);
     if (res.ok) {
       setReceipt(null);
+      if (json.my_role) setMyRole(json.my_role);
       setDone({ bill_id: json.bill.id, customer_id: json.customer.id, wa_link: json.wa_link, total: json.bill.total_sen });
     }
     else setError(json.error ?? "gagal");
@@ -219,6 +221,15 @@ export default function SnapBillPage() {
               ) : (
                 <p className="text-muted mt-2 text-xs">Tiada nombor WhatsApp pelanggan — resit direkodkan dalam rantaian sahaja.</p>
               )}
+            </div>
+          ) : myRole === "helper" ? (
+            <div className="mt-2">
+              <button onClick={sendForConfirm} className="w-full rounded-xl mod-button py-2 text-sm font-semibold">
+                Bayar nanti → hutang
+              </button>
+              <p className="text-xs text-muted mt-2 text-center">
+                Hanya pemilik boleh tekan Dah bayar (selepas semak bank/e-wallet sendiri).
+              </p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2 mt-2">

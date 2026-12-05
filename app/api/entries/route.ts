@@ -232,6 +232,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         bill,
         customer,
+        // The viewer's role: helpers don't see the Dah bayar button.
+        my_role: guard.ctx.role,
         bill_url: `${base}/c/${viewToken ?? ""}`,
         wa_link: waLink(
           customer.phone_e164,
@@ -381,6 +383,9 @@ export async function POST(req: NextRequest) {
       }
       return NextResponse.json({
         shop,
+        // The viewer's role so pages can hide owner-only actions up front
+        // (Dah bayar, edit maklumat) instead of failing on tap.
+        my_role: guard.ctx.role,
         customers: customers.sort((a, b) => b.balance_sen - a.balance_sen),
         totals,
       });
