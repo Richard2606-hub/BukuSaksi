@@ -31,6 +31,13 @@ describe("parseLocally (Catat hutang without ILMU)", () => {
     expect(parseLocally("Ali 4 roti 6")?.items[0]).toEqual({ name: "roti", qty: 4, price_sen: 150 });
   });
 
+  it("reads Chinese names and items", () => {
+    const r = parseLocally("阿明 2 面包 1 美禄 8.50");
+    expect(r?.customer).toBe("阿明");
+    expect(r?.items.map((i) => i.name)).toEqual(["面包", "美禄"]);
+    expect(total(r)).toBe(850);
+  });
+
   it("returns null for free text it can't read safely", () => {
     expect(parseLocally("ali ambil roti semalam")).toBeNull();
     expect(parseLocally("Ali 2 roti")).toBeNull();

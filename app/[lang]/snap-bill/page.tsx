@@ -45,8 +45,9 @@ export default function SnapBillPage() {
       setItems(null);
       setDone(null);
       setReceipt(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.bill.imageFailed);
+    } catch {
+      // lib/image.ts errors are BM-only; the translated line covers both cases.
+      setError(t.bill.imageFailed);
     }
   }
 

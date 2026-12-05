@@ -10,7 +10,8 @@ export function parseLocally(line: string) {
   if (!Number.isFinite(totalSen) || totalSen <= 0) return null;
 
   const items: { name: string; qty: number; price_sen: number }[] = [];
-  const itemRe = /(\d+)\s+([a-zA-Z\u00C0-\u024F][\w\u00C0-\u024F'-]*)/g;
+  // Any script's letters, so Chinese (\u9762\u5305) and Tamil item names work too.
+  const itemRe = /(\d+)\s+(\p{L}[\p{L}\p{M}\p{N}_'-]*)/gu;
   let im: RegExpExecArray | null;
   while ((im = itemRe.exec(m[2])) !== null) {
     items.push({ name: im[2], qty: parseInt(im[1], 10), price_sen: 0 });

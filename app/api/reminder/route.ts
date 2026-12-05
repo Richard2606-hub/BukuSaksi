@@ -19,10 +19,13 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const customer_id: string = body?.customer_id ?? "";
   const tone: "lembut" | "biasa" | "tegas" = ["lembut", "biasa", "tegas"].includes(body?.tone) ? body.tone : "biasa";
-  const language: "bm" | "english" | "manglish" = ["bm", "english", "manglish"].includes(body?.language) ? body.language : "bm";
+  // zh is safe to offer only because lib/pengawal.ts checks Chinese too.
+  const language: "bm" | "english" | "manglish" | "zh" = ["bm", "english", "manglish", "zh"].includes(body?.language) ? body.language : "bm";
 
   const customer = await getCustomer(customer_id);
-  if (!belongsToShop(customer, shop.id)) return NextResponse.json({ error: "customer not found" }, { status: 404 });
+  if (!belongsToShop(customer, shop.id)) {
+    return NextResponse.json({ error: (await routeT()).t.errors.recordNotFound }, { status: 404 });
+  }
   const balance = balanceSen(await entriesForCustomer(customer_id));
 
   const fallback = fallbackReminder(customer.nickname, senToDisplay(balance), tone, language);
@@ -45,6 +48,7 @@ export async function POST(req: NextRequest) {
   const langDesc =
     language === "bm" ? "Bahasa Malaysia, warm but polite" :
     language === "english" ? "simple English" :
+    language === "zh" ? "Simplified Chinese as written by Malaysian Chinese, warm and polite" :
     "Manglish, casual Malaysian English with BM words mixed in naturally";
   const toneDesc =
     tone === "lembut" ? "very gentle and kind" :
@@ -89,6 +93,11 @@ function fallbackReminder(nickname: string, amount: string, tone: string, langua
     return tone === "lembut"
       ? `Hi ${nickname}! Just a small note from us — your balance is ${amount}. No rush, whenever you're ready. Thank you!`
       : `Hi ${nickname}! Your current balance is ${amount}. Do drop by when you're free. Thank you!`;
+  }
+  if (language === "zh") {
+    return tone === "lembut"
+      ? `${nickname}你好！小小提醒，你的余额是 ${amount}。不急，方便时再来就好。谢谢！`
+      : `${nickname}你好！你目前的余额是 ${amount}。有空时请过来结一下。谢谢！`;
   }
   return tone === "lembut"
     ? `Hai ${nickname}! Ingat je, baki anda ${amount}. Tak mengapa, bila ada masa je. Terima kasih banyak!`

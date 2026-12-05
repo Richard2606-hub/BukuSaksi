@@ -1,12 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { fmt } from "@/lib/i18n";
+import { useT } from "@/app/i18n-provider";
 
 interface Member { email: string; role: "owner" | "helper"; joined: boolean }
 
 // Who works in this shop. The owner can add up to the helper limit and remove helpers.
 // Helpers record debts, bills and reminders; only the owner taps Dah bayar or makes corrections.
 export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
+  const { t } = useT();
+  const a = t.account;
   const [members, setMembers] = useState<Member[] | null>(null);
   const [max, setMax] = useState(2);
   const [email, setEmail] = useState("");
@@ -39,7 +43,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
 
   async function send(method: "POST" | "DELETE", target: string) {
     if (method === "POST" && !target.includes("@")) {
-      setError("Masukkan emel pembantu yang betul, cth pembantu@emel.com.");
+      setError(a.helperEmailInvalid);
       document.getElementById("helper-email")?.focus();
       return;
     }
@@ -51,7 +55,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
     });
     const json = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) return setError(json.error ?? "Ralat. Cuba lagi.");
+    if (!res.ok) return setError(json.error ?? t.common.errorRetry);
     if (method === "POST") {
       setEmail("");
       setInvited(json.invited === true);
@@ -64,14 +68,14 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
 
   return (
     <div className="mt-6 pt-4 border-t border-[var(--border)]">
-      <p className="text-sm text-muted mb-2">Pembantu ({helpers.length}/{max})</p>
-      {helpers.length === 0 && <p className="text-sm text-muted">Belum ada pembantu.</p>}
+      <p className="text-sm text-muted mb-2">{fmt(a.helpers, { count: helpers.length, max })}</p>
+      {helpers.length === 0 && <p className="text-sm text-muted">{a.noHelpers}</p>}
       <ul className="space-y-2">
         {helpers.map((m) => (
           <li key={m.email} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] p-2.5">
             <span className="min-w-0">
               <span className="block truncate text-sm">{m.email}</span>
-              <span className="text-xs text-muted">{m.joined ? "Sudah log masuk" : "Belum log masuk"}</span>
+              <span className="text-xs text-muted">{m.joined ? a.joined : a.notJoined}</span>
             </span>
             {isOwner && (removing === m.email ? (
               <span className="flex shrink-0 gap-2">
@@ -80,10 +84,10 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
                   disabled={busy}
                   className="rounded-xl mod-danger-button px-3 py-1.5 text-sm font-medium disabled:opacity-40"
                 >
-                  Ya, buang
+                  {a.removeConfirm}
                 </button>
                 <button onClick={() => setRemoving(null)} className="rounded-xl surface border px-3 py-1.5 text-sm font-medium">
-                  Batal
+                  {t.common.cancel}
                 </button>
               </span>
             ) : (
@@ -92,7 +96,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
                 disabled={busy}
                 className="shrink-0 rounded-xl mod-danger-button px-3 py-1.5 text-sm font-medium disabled:opacity-40"
               >
-                Buang
+                {a.remove}
               </button>
             ))}
           </li>
@@ -101,14 +105,14 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
 
       {isOwner && helpers.length < max && (
         <div className="mt-3">
-          <label htmlFor="helper-email" className="text-sm text-[var(--text)]">Tambah pembantu (emel)</label>
+          <label htmlFor="helper-email" className="text-sm text-[var(--text)]">{a.addHelper}</label>
           <div className="flex gap-2 mt-1">
             <input
               id="helper-email" type="email" autoComplete="off"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && !busy && send("POST", email)}
-              placeholder="pembantu@emel.com"
+              placeholder={a.helperPlaceholder}
               className="min-w-0 flex-1 rounded-xl border border-[var(--border)] p-2.5"
             />
             <button
@@ -116,17 +120,17 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
               disabled={busy}
               className="shrink-0 rounded-xl mod-button px-4 font-medium disabled:opacity-40"
             >
-              Tambah
+              {a.add}
             </button>
           </div>
           <p className="text-xs text-muted mt-1">
-            Mereka log masuk dengan emel ini. Pembantu boleh catat hutang, bil dan peringatan; hanya pemilik boleh tekan Dah bayar.
+            {a.helperNote}
           </p>
           {invited !== null && (
             <p role="status" className={`text-xs mt-2 ${invited ? "mod-success-text" : "mod-warning-text"}`}>
               {invited
-                ? "Emel jemputan telah dihantar kepada mereka."
-                : "Emel jemputan gagal dihantar — beritahu mereka log masuk di laman ini dengan emel tersebut."}
+                ? a.invited
+                : a.inviteFailed}
             </p>
           )}
         </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { fmt } from "@/lib/i18n";
+import { useT } from "@/app/i18n-provider";
 import { ModuleShell, PhotoPicker } from "@/app/module-shell";
 import { PriceInput } from "@/app/price-input";
 import { useState } from "react";
@@ -16,6 +18,8 @@ interface Row {
 }
 
 export default function ImportPage() {
+  const { t } = useT();
+  const m = t.importBook;
   const [preview, setPreview] = useState<string | null>(null);
   const [quota, setQuota] = useQuota("photo");
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -31,8 +35,8 @@ export default function ImportPage() {
       setPreview(await downscaleImage(file));
       setRows(null);
       setSaved(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal baca imej.");
+    } catch {
+      setError(t.bill.imageFailed);
     }
   }
 
@@ -47,15 +51,15 @@ export default function ImportPage() {
       });
       // The host's 413 page is not JSON, so check it before parsing.
       if (res.status === 413) {
-        setError("Foto terlalu besar untuk dihantar — cuba ambil gambar dengan jarak lebih dekat.");
+        setError(t.bill.tooBig);
         return;
       }
       const json = await res.json().catch(() => ({}));
       setQuota(json.quota);
       if (res.ok && json.rows?.length) setRows(json.rows);
-      else setError(json.error ?? "Tiada baris dikesan.");
+      else setError(json.error ?? m.noRows);
     } catch {
-      setError("Gagal hantar foto. Semak sambungan internet.");
+      setError(m.sendFailed);
     } finally {
       setBusy(false);
     }
@@ -66,7 +70,7 @@ export default function ImportPage() {
     // A line marked paid in the book is not an outstanding balance.
     const unpaid = rows.filter((r) => !r.paid);
     if (!unpaid.length) {
-      setError("Semua baris sudah dibayar — tiada baki untuk disimpan.");
+      setError(m.allPaid);
       return;
     }
     setBusy(true); setError("");
@@ -80,10 +84,10 @@ export default function ImportPage() {
         setSaved(true);
         setRows(null);
       } else {
-        setError((await res.json().catch(() => ({}))).error ?? "Gagal simpan.");
+        setError((await res.json().catch(() => ({}))).error ?? m.saveFailed);
       }
     } catch {
-      setError("Gagal simpan. Semak sambungan internet.");
+      setError(m.saveFailed);
     } finally {
       setBusy(false);
     }
@@ -94,47 +98,49 @@ export default function ImportPage() {
   }
 
   return (
-    <ModuleShell title="Import Buku" path="/import">
+    <ModuleShell title={t.nav.import} path="/import">
 
       {saved && (
-        <div className="mb-4 rounded-xl mod-success border p-4 mod-success-text text-sm">
-          Baki awal disimpan &quot;dari buku, belum disahkan&quot;. Pelanggan boleh sahkan melalui pautan WhatsApp.
+        <div role="status" className="mb-4 rounded-xl mod-success border p-4 mod-success-text text-sm">
+          {m.saved}
         </div>
       )}
 
       <div className="photo-review">
         <div className="photo-source">
-          <PhotoPicker label={preview ? "Tukar foto" : "Ambil foto halaman buku"} onChange={onFile} />
+          <PhotoPicker label={preview ? m.changePhoto : m.takePhoto} onChange={onFile} />
           {/* eslint-disable-next-line @next/next/no-img-element -- local data-URL preview, nothing to optimise */}
-          {preview && <img src={preview} alt="buku 555" className="mt-3 rounded-xl max-h-64 object-cover" />}
+          {preview && <img src={preview} alt={m.photoAlt} className="mt-3 rounded-xl max-h-64 object-cover" />}
           <QuotaNote quota={quota} always />
           {preview && !rows && !saved && (
-            <button onClick={readPage} disabled={busy} className="mt-3 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
-              {busy ? "ILMU sedang baca…" : "Baca halaman"}
+            <button onClick={readPage} disabled={busy} className="btn btn-primary mt-3">
+              {busy ? t.bill.reading : m.read}
             </button>
           )}
-          {error && <p className="mt-3 mod-error-text text-sm">{error}</p>}
+          {error && <p role="alert" className="mt-3 mod-error-text text-sm">{error}</p>}
 
         </div>
         {rows && (
           <div className="review-fields">
-            <p className="text-sm text-[var(--text)] mb-2">Semak dan betulkan — baris kurang yakin diserlahkan:</p>
+            <p className="text-sm text-[var(--text)] mb-2">{m.review}</p>
             <ul className="space-y-3">
               {rows.map((row, idx) => (
                 <li key={idx} className={`rounded-xl surface border p-3 ${row.confidence < 0.7 ? "mod-warning" : ""}`}>
-                  {row.confidence < 0.7 && <p className="mod-warning-text text-sm mb-2">Semak bacaan baris ini</p>}
-                  {row.paid && <p className="text-muted text-sm mb-2">Dah bayar dalam buku — tidak disimpan sebagai baki</p>}
+                  {row.confidence < 0.7 && <p className="mod-warning-text text-sm mb-2">{m.lowConfidence}</p>}
+                  {row.paid && <p className="text-muted text-sm mb-2">{m.paidInBook}</p>}
                   <div className="grid grid-cols-2 gap-2">
-                    <input aria-label="Nama pelanggan" value={row.customer} onChange={(e) => editRow(idx, { customer: e.target.value })} className="rounded border border-[var(--border)] p-2 text-sm font-semibold" placeholder="nama" />
-                    <PriceInput label="Jumlah (RM)" value={row.amount_sen} onChange={(sen) => editRow(idx, { amount_sen: sen })} />
-                    <input aria-label="Item" value={row.item} onChange={(e) => editRow(idx, { item: e.target.value })} className="col-span-2 rounded border border-[var(--border)] p-2 text-sm" placeholder="item" />
+                    <input aria-label={t.common.customerName} value={row.customer} onChange={(e) => editRow(idx, { customer: e.target.value })} className="rounded border border-[var(--border)] p-2 text-sm font-semibold" placeholder={m.namePlaceholder} />
+                    <PriceInput label={m.amount} value={row.amount_sen} onChange={(sen) => editRow(idx, { amount_sen: sen })} />
+                    <input aria-label={m.item} value={row.item} onChange={(e) => editRow(idx, { item: e.target.value })} className="col-span-2 rounded border border-[var(--border)] p-2 text-sm" placeholder={m.item} />
                   </div>
-                  <p className="mt-1 text-xs text-muted">Keyakinan bacaan {(row.confidence * 100).toFixed(0)}%{row.date_text ? `, tarikh ${row.date_text}` : ""}</p>
+                  <p className="mt-1 text-xs text-muted">
+                    {fmt(row.date_text ? m.confidenceDate : m.confidence, { pct: (row.confidence * 100).toFixed(0), date: row.date_text })}
+                  </p>
                 </li>
               ))}
             </ul>
-            <button onClick={saveAll} disabled={busy} className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
-              Simpan sebagai baki awal
+            <button onClick={saveAll} disabled={busy} className="btn btn-primary mt-4">
+              {m.save}
             </button>
           </div>
         )}

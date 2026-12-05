@@ -290,6 +290,13 @@ Draft for native review.
   - All motion sits behind `prefers-reduced-motion: no-preference`.
   - Saving now needs at least one item with a price.
   - Helpers panel: removal is confirmed in place. Its text stays BM until M5.
+- M5 done on 5 Dec 2026:
+  - Peringatan, Import Buku, Ukur, Akaun (with its helper, rename, switch and delete parts) and Tentang are translated. No BM is left on EN/ZH screens apart from shop and customer names.
+  - The tone guard learned Chinese first (simplified and traditional, no `\b`). It now returns problem codes, and it checks two-character Chinese names of other customers.
+  - Then `zh` reminders went on: a 中文 button, the ILMU prompt and a Chinese fallback template. The reminder language follows the message language until the owner picks one.
+  - `parseLocally` accepts any script (`\p{L}`), so "阿明 2 面包 1 美禄 8.50" works.
+  - The privacy scrub mark is now `[•••]`. Nothing in the app calls `scrubForPrivacy` yet.
+  - Still open: ILMU's Chinese quality (§4.3.6), native review of `en`/`zh`, and the developer-only English validation errors.
 
 | # | Milestone | Done when | Effort |
 |---|---|---|---|

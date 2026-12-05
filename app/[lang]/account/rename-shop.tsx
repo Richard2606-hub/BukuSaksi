@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useT } from "@/app/i18n-provider";
 
 // Owner-only: change the shop name shown to customers on their link.
 export default function RenameShop({ current }: { current: string }) {
+  const { t } = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(current);
@@ -20,7 +22,7 @@ export default function RenameShop({ current }: { current: string }) {
     });
     const json = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) return setError(json.error ?? "Ralat. Cuba lagi.");
+    if (!res.ok) return setError(json.error ?? t.common.errorRetry);
     setOpen(false);
     router.refresh();
   }
@@ -28,14 +30,14 @@ export default function RenameShop({ current }: { current: string }) {
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} className="mod-link text-sm underline mt-1">
-        Tukar nama kedai
+        {t.account.rename}
       </button>
     );
   }
 
   return (
     <div className="mt-2">
-      <label htmlFor="rename-shop" className="sr-only">Nama kedai baharu</label>
+      <label htmlFor="rename-shop" className="sr-only">{t.account.newName}</label>
       <input
         id="rename-shop"
         value={name}
@@ -51,13 +53,13 @@ export default function RenameShop({ current }: { current: string }) {
           disabled={name.trim().length < 2 || busy}
           className="flex-1 rounded-xl mod-button py-2 font-medium disabled:opacity-40"
         >
-          {busy ? "Menyimpan…" : "Simpan"}
+          {busy ? t.common.saving : t.common.save}
         </button>
         <button
           onClick={() => { setOpen(false); setName(current); setError(""); }}
           className="flex-1 rounded-xl mod-outline py-2 font-medium"
         >
-          Batal
+          {t.common.cancel}
         </button>
       </div>
     </div>

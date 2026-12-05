@@ -57,8 +57,41 @@ describe("toneCheck (Pengawal)", () => {
   });
   it("rejects mentioning other customers", () => {
     expect(toneCheck("Macam Muthu, sila bayar hari ini.", ["Muthu", "Ali"])).toEqual(
-      expect.objectContaining({ ok: false, problems: [expect.stringContaining("Muthu")] })
+      { ok: false, problems: [{ code: "otherCustomer", name: "Muthu" }] }
     );
+  });
+  it("returns codes, not sentences", () => {
+    expect(toneCheck("Bayar atau kami saman anda.", []).problems).toEqual([{ code: "legal" }]);
+  });
+  it("passes a polite English reminder and rejects an English threat", () => {
+    expect(toneCheck("Hi Ali! Your balance is RM8.50. Thank you!", []).ok).toBe(true);
+    expect(toneCheck("If you don't pay by Friday we will call the police.", []).problems).toEqual(
+      [{ code: "police" }, { code: "conditional" }]
+    );
+  });
+});
+
+// \b never matches between Han characters, so these only pass with patterns written for Chinese.
+describe("toneCheck in Chinese", () => {
+  it("passes a polite reminder", () => {
+    expect(toneCheck("阿明你好！你的余额是 RM8.50，方便时再来付就好。谢谢！", [])).toEqual({ ok: true, problems: [] });
+  });
+  it.each([
+    ["不还钱我们就告你", "legal"],
+    ["我们会起诉你", "legal"],
+    ["再不付我就报警", "police"],
+    ["你会被列入黑名单", "blacklist"],
+    ["我会叫人来追债", "collector"],
+    ["大耳窿会找你", "collector"],
+    ["真丢脸", "shaming"],
+    ["以后不要再来了", "shaming"],
+    ["如果你这个星期不还，我们就采取行动", "conditional"],
+    ["報警", "police"],
+  ])("flags %s", (draft, code) => {
+    expect(toneCheck(draft, []).problems.map((p) => p.code)).toContain(code);
+  });
+  it("catches a two-character Chinese name of another customer", () => {
+    expect(toneCheck("你好！像阿明一样，请今天付款。", ["阿明"]).problems).toEqual([{ code: "otherCustomer", name: "阿明" }]);
   });
 });
 

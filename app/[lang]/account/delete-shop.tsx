@@ -3,9 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { sameShopName } from "@/lib/roles";
+import { fmt } from "@/lib/i18n";
+import { useT } from "@/app/i18n-provider";
 
 // Owner only, and only for an empty shop. Typing the name confirms it, since it can't be undone.
 export default function DeleteShop({ name }: { name: string }) {
+  const { t } = useT();
+  const a = t.account;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -28,23 +32,23 @@ export default function DeleteShop({ name }: { name: string }) {
     }
     const json = await res.json().catch(() => ({}));
     setBusy(false);
-    setError(json.error ?? "Gagal padam kedai.");
+    setError(json.error ?? a.deleteFailed);
   }
 
   return (
     <div className="mt-6 pt-4 border-t border-[var(--border)]">
       {!open ? (
         <button onClick={() => setOpen(true)} className="mod-error-text text-sm underline">
-          Padam kedai ini
+          {a.deleteShop}
         </button>
       ) : (
         <div className="mod-error rounded-xl border p-3">
-          <p className="text-sm font-semibold mod-error-text">Padam &ldquo;{name}&rdquo;?</p>
+          <p className="text-sm font-semibold mod-error-text">{fmt(a.deleteTitle, { name })}</p>
           <p className="text-sm text-muted mt-1">
-            Kedai ini kosong. Ia akan dipadam bersama senarai pembantunya, dan tidak boleh dikembalikan.
+            {a.deleteBody}
           </p>
           <label htmlFor="confirm-shop-name" className="text-sm text-[var(--text)] block mt-3">
-            Taip nama kedai untuk sahkan
+            {a.deleteType}
           </label>
           <input
             id="confirm-shop-name"
@@ -61,14 +65,14 @@ export default function DeleteShop({ name }: { name: string }) {
               disabled={!matches || busy}
               className="flex-1 rounded-xl mod-danger-button py-2 font-medium disabled:opacity-40"
             >
-              {busy ? "Memadam…" : "Padam kedai"}
+              {busy ? a.deleting : a.deleteConfirm}
             </button>
             <button
               onClick={() => { setOpen(false); setTyped(""); setError(""); }}
               disabled={busy}
               className="flex-1 rounded-xl mod-outline py-2 font-medium"
             >
-              Batal
+              {t.common.cancel}
             </button>
           </div>
         </div>
