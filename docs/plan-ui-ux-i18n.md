@@ -295,7 +295,7 @@ Draft for native review.
   - The tone guard learned Chinese first (simplified and traditional, no `\b`). It now returns problem codes, and it checks two-character Chinese names of other customers.
   - Then `zh` reminders went on: a 中文 button, the ILMU prompt and a Chinese fallback template. The reminder language follows the message language until the owner picks one.
   - `parseLocally` accepts any script (`\p{L}`), so "阿明 2 面包 1 美禄 8.50" works.
-  - The privacy scrub mark is now `[•••]`. Nothing in the app calls `scrubForPrivacy` yet.
+  - The privacy scrub mark was `[•••]`. Nothing in the app called `scrubForPrivacy`, so the cleanup removed it.
   - Still open: ILMU's Chinese quality (§4.3.6), native review of `en`/`zh`, and the developer-only English validation errors.
 - M6, plugin audit part done on 6 Dec 2026. The audit is in `docs/audit-m6.md`; native review and the usability test are still to do, by people.
   - Fixed, must fix:
@@ -342,6 +342,13 @@ Draft for native review.
       - A space goes only between Chinese and Latin text. `fmt()` adds it around a name, so it shows "阿明你好" but "Ali 你好".
       - Lists use 、 and ×, and labels use a full-width colon.
       - 我们不保证的事.
+  - Cleanup, 6 Dec 2026:
+    - Removed things nothing used: `scrubForPrivacy`, the `customer.create` action, four schema types and five starter images in `public/`.
+    - Exports that only their own file used are now private.
+    - Akaun uses the shared `.btn` styles, so the older `mod-button` set is gone.
+    - Dictionary keys that repeated another key in all three languages were merged, e.g. `nav.tabHome` into `nav.home`.
+    - Akaun no longer repeats the sign-in page's "customers don't need an account" line.
+    - `correction.create` stays: it has no button yet, but it is the only way to fix an entry in the append-only record.
   - Still to do, by people: native review of every row marked Native, and the usability test.
 
 | # | Milestone | Done when | Effort |

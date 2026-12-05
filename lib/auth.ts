@@ -38,7 +38,7 @@ export function supabaseServer() {
   );
 }
 
-export interface SessionUser {
+interface SessionUser {
   id: string;
   email: string;
 }
@@ -83,7 +83,7 @@ export function safeNextPath(next: unknown, origin: string): string {
   }
 }
 
-export interface ShopContext {
+interface ShopContext {
   shop: Shop;
   role: ShopRole;
   email: string;

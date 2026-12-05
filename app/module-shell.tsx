@@ -23,10 +23,10 @@ const links = [
 
 // Phone bottom bar (plan F2): the daily jobs one tap away; the rest sit under "Lagi".
 const tabs = [
-  ["/", "tabHome", "book"],
+  ["/", "home", "book"],
   ["/add-debt", "tabDebt", "pen"],
   ["/snap-bill", "tabBill", "camera"],
-  ["/customers", "tabCustomers", "people"],
+  ["/customers", "customers", "people"],
 ] as const;
 const moreLinks = links.filter(([href]) => !tabs.some(([tab]) => tab === href));
 

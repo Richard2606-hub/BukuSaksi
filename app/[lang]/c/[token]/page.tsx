@@ -189,7 +189,7 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
               <>
                 <p className="font-semibold">{fmt(t.customer.chainBad, { count: issues.length })}</p>
                 <details className="mt-2">
-                  <summary className="cursor-pointer">{t.customer.technical}</summary>
+                  <summary className="cursor-pointer">{t.common.technical}</summary>
                   <p className="mt-1 font-mono text-xs">{issues.map((i) => `#${i.seq} ${i.problem}`).join(", ")}</p>
                 </details>
               </>

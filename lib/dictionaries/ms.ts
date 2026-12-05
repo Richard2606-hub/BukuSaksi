@@ -30,6 +30,8 @@ const ms = {
     needCustomer: "Tulis nama pelanggan dahulu.",
     bankCheck: "Tekan Dah bayar hanya selepas semak aplikasi bank atau e-wallet anda.",
     sendReceipt: "Hantar resit di WhatsApp",
+    sendWa: "Hantar di WhatsApp",
+    technical: "Butiran teknikal",
     noPhoneReceipt: "Tiada nombor WhatsApp pelanggan — resit direkodkan dalam rantaian sahaja.",
   },
   nav: {
@@ -46,10 +48,8 @@ const ms = {
     shopMenu: "Menu kedai",
     login: "Log masuk",
     // Phone bottom bar: short labels.
-    tabHome: "Utama",
     tabDebt: "Catat",
     tabBill: "Bil",
-    tabCustomers: "Pelanggan",
     more: "Lagi",
   },
   home: {
@@ -115,7 +115,6 @@ const ms = {
     checking: "Menyemak…",
     chainOk: "Rekod ini tidak diubah: setiap catatan dan kod resit sepadan. Semakan dibuat dalam telefon anda sendiri.",
     chainBad: "{count} catatan tidak sepadan. Rekod ini mungkin telah diubah. Hubungi pemilik kedai.",
-    technical: "Butiran teknikal",
     empty: "Tiada rekod lagi.",
     disclaimer: "Rekod ini dikongsi oleh anda dan pemilik kedai. Ia bukan dokumen undang-undang.",
     types: {
@@ -170,7 +169,6 @@ const ms = {
     saveFailed: "Gagal simpan. Cuba lagi.",
     recorded: "Hutang dicatat",
     toast: "Hutang {name} {amount} dicatat",
-    sendWa: "Hantar di WhatsApp",
     copyLink: "Salin pautan pengesahan",
     copied: "Pautan disalin",
     noPhone: "Tiada nombor WhatsApp — hantar sendiri melalui SMS atau aplikasi lain.",
@@ -212,7 +210,6 @@ const ms = {
     noPhone: "Tiada nombor WhatsApp — hantar pautan ini kepada pelanggan: {link}",
     sealed: "Resit disimpan kekal",
     code: "Kod:",
-    sendReceipt: "Hantar di WhatsApp",
     paid: "Dah bayar, keluarkan resit",
     payLater: "Jadikan hutang",
     helperNote: "Hanya pemilik boleh tekan Dah bayar.",
@@ -238,7 +235,6 @@ const ms = {
     emptyTitle: "Belum ada sesiapa lagi.",
     emptyBody: "Nama muncul di sini selepas hutang atau bil pertama dicatat. Boleh juga import halaman buku 555 lama.",
     firstDebt: "Catat hutang pertama",
-    importBook: "Import Buku",
     disputed: "Tak betul",
     unconfirmed: "{count} belum sah",
     importantCount: "{count} penting",
@@ -266,7 +262,6 @@ const ms = {
     paidToast: "Bayaran {amount} daripada {name} direkod",
   },
   reminders: {
-    loadFailed: "Gagal memuat pelanggan.",
     emptyTitle: "Tiada pelanggan yang berhutang sekarang.",
     emptyBody: "Peringatan hanya untuk pelanggan yang masih ada baki. Nama mereka akan muncul di sini.",
     recipient: "Pelanggan yang ada baki",
@@ -324,7 +319,6 @@ const ms = {
   },
   ukur: {
     loadFailed: "Gagal memuat. Muat semula halaman.",
-    customers: "Pelanggan",
     confirmed: "Disahkan pelanggan",
     disputes: "Pertikaian",
     disputeRate: "Kadar pertikaian",
@@ -362,12 +356,10 @@ const ms = {
     shop: "Kedai",
     role: "Peranan: {role}",
     noDelete: "Kedai yang sudah ada rekod tidak boleh dipadam.",
-    setupShop: "Sediakan kedai anda",
     signedInAs: "Log masuk sebagai",
     sessionEnded: "(sesi tamat)",
     localLoginOff: "Log masuk dimatikan secara lokal — set SUPABASE_URL untuk aktifkan akaun pemilik.",
     ownData: "🔐 Setiap kedai hanya nampak data sendiri. Satu emel boleh memiliki beberapa kedai dan membantu di kedai lain.",
-    noAccount: "👥 Pelanggan tak perlu akaun — pautan WhatsApp mereka ialah kunci.",
     dataPlace: "🔒 Pangkalan data di Singapura. Tiada IC atau nombor bank disimpan.",
     signOut: "Log keluar",
     rename: "Tukar nama kedai",
@@ -401,7 +393,6 @@ const ms = {
   },
   about: {
     intro: "Hutang dicatat, pelanggan jadi saksi. Buku Saksi ialah buku bil dan hutang untuk kedai runcit, warung dan penjual bebas. Foto pesanan jadi bil; buku 555 jadi rekod dalam talian; setiap hutang disahkan oleh pelanggan dan dimeterai dalam rantaian cincang (hash chain) yang tak boleh diubah diam-diam.",
-    techTitle: "Butiran teknikal",
     integrityTitle: "Lapisan integriti",
     integrity: [
       "Tiap peristiwa ialah catatan baharu — tiada sunting atau padam, peringkat pangkalan data pun.",

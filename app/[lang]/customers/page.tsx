@@ -159,7 +159,7 @@ export default function CustomersPage() {
           <p className="font-semibold">{c.emptyTitle}</p>
           <p className="text-sm text-muted mt-1">{c.emptyBody}</p>
           <Link href="/add-debt" className="btn btn-primary mt-4">{c.firstDebt}</Link>
-          <Link href="/import" className="btn btn-secondary mt-2">{c.importBook}</Link>
+          <Link href="/import" className="btn btn-secondary mt-2">{t.nav.import}</Link>
         </div>
       )}
 

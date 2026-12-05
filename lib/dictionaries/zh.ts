@@ -28,6 +28,8 @@ const zh: Dict = {
     needCustomer: "请先填写顾客名字。",
     bankCheck: "请先在银行或电子钱包应用核对，再按「已付款」。",
     sendReceipt: "用 WhatsApp 发送收据",
+    sendWa: "用 WhatsApp 发送",
+    technical: "技术细节",
     noPhoneReceipt: "这位顾客没有 WhatsApp 号码，收据只保存在记录里。",
   },
   nav: {
@@ -43,10 +45,8 @@ const zh: Dict = {
     menu: "菜单",
     shopMenu: "店铺菜单",
     login: "登录",
-    tabHome: "首页",
     tabDebt: "记账",
     tabBill: "开单",
-    tabCustomers: "顾客",
     more: "更多",
   },
   home: {
@@ -111,7 +111,6 @@ const zh: Dict = {
     checking: "核对中…",
     chainOk: "这份账没有被改动：每一笔和收据编号都吻合。核对是在你自己的手机上完成的。",
     chainBad: "有 {count} 笔不吻合，可能被改动过。请联系店主。",
-    technical: "技术细节",
     empty: "还没有记录。",
     disclaimer: "这份记录由你和店主共享，不是法律文件。",
     types: {
@@ -164,7 +163,6 @@ const zh: Dict = {
     saveFailed: "保存失败，请再试一次。",
     recorded: "赊账已记下",
     toast: "已记下{name}的赊账{amount}",
-    sendWa: "用 WhatsApp 发送",
     copyLink: "复制确认链接",
     copied: "链接已复制",
     noPhone: "没有 WhatsApp 号码，请用短信或其他应用自己发送。",
@@ -206,7 +204,6 @@ const zh: Dict = {
     noPhone: "没有 WhatsApp 号码，请把这个链接发给顾客：{link}",
     sealed: "收据已封存",
     code: "编号：",
-    sendReceipt: "用 WhatsApp 发送",
     paid: "已付款，开收据",
     payLater: "转为赊账",
     helperNote: "只有店主可以按「已付款」。",
@@ -232,7 +229,6 @@ const zh: Dict = {
     emptyTitle: "这里还是空的。",
     emptyBody: "第一笔赊账或账单记下后，名字就会出现在这里。也可以导入旧账本的页面。",
     firstDebt: "记下第一笔赊账",
-    importBook: "导入账本",
     disputed: "有争议",
     unconfirmed: "{count} 笔未确认",
     importantCount: "{count} 笔标为重要",
@@ -260,7 +256,6 @@ const zh: Dict = {
     paidToast: "已记录{name}付款{amount}",
   },
   reminders: {
-    loadFailed: "无法加载顾客。",
     emptyTitle: "目前没有顾客欠账。",
     emptyBody: "提醒只适用于还有余额的顾客，他们的名字会出现在这里。",
     recipient: "有余额的顾客",
@@ -317,7 +312,6 @@ const zh: Dict = {
   },
   ukur: {
     loadFailed: "无法加载。请重新加载页面。",
-    customers: "顾客",
     confirmed: "顾客已确认",
     disputes: "争议",
     disputeRate: "争议率",
@@ -354,12 +348,10 @@ const zh: Dict = {
     shop: "店铺",
     role: "身份：{role}",
     noDelete: "已有记录的店铺不能删除。",
-    setupShop: "设置你的店铺",
     signedInAs: "登录账号",
     sessionEnded: "（登录已过期）",
     localLoginOff: "本地模式下登录已关闭 —— 设置 SUPABASE_URL 以启用店主账户。",
     ownData: "🔐 每间店铺只看得到自己的资料。一个电邮可以拥有几间店铺，也可以在别的店铺当帮手。",
-    noAccount: "👥 顾客不需要账户 —— 他们的 WhatsApp 链接就是钥匙。",
     dataPlace: "🔒 数据库在新加坡。不保存身份证或银行号码。",
     signOut: "登出",
     rename: "更改店名",
@@ -393,7 +385,6 @@ const zh: Dict = {
   },
   about: {
     intro: "赊账记下来，顾客来作证。Buku Saksi 是给杂货店、档口和个体卖家用的账单与赊账本。订单照片变成账单；555 账本变成网上记录；每笔赊账都由顾客确认，并封存在无法暗中修改的哈希链（hash chain）里。",
-    techTitle: "技术细节",
     integrityTitle: "防篡改机制",
     integrity: [
       "每件事都是一条新记录 —— 不能修改或删除，连数据库层面也不行。",

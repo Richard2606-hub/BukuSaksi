@@ -57,13 +57,13 @@ export default function RenameShop({ current }: { current: string }) {
         <button
           onClick={save}
           disabled={busy}
-          className="flex-1 rounded-xl mod-button py-2 font-medium disabled:opacity-40"
+          className="btn btn-primary flex-1"
         >
           {busy ? t.common.saving : t.common.save}
         </button>
         <button
           onClick={() => { setOpen(false); setName(current); setError(""); }}
-          className="flex-1 rounded-xl mod-outline py-2 font-medium"
+          className="btn btn-secondary flex-1"
         >
           {t.common.cancel}
         </button>

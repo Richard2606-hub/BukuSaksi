@@ -49,7 +49,7 @@ async function AccountCard() {
         </>
       ) : owner ? (
         <p className="text-lg">
-          <Link href="/setup" className="mod-link underline">{a.setupShop}</Link>
+          <Link href="/setup" className="mod-link underline">{t.setup.title}</Link>
         </p>
       ) : (
         <p className="text-lg text-muted">—</p>
@@ -74,7 +74,6 @@ async function AccountCard() {
 
       <div className="mt-6 pt-4 border-t border-[var(--border)] text-sm text-muted space-y-1">
         <p>{a.ownData}</p>
-        <p>{a.noAccount}</p>
         <p>{a.dataPlace}</p>
       </div>
     </div>

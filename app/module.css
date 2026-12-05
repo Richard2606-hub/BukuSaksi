@@ -30,12 +30,9 @@
 .module-content :is(button,select,input:not([type=hidden]),textarea) {min-width:0;}
 .module-content :is(input:not([type=file]),textarea,select) {background-color:var(--card);color:var(--text);border:1px solid var(--border);border-radius:6px;min-height:44px;}
 .module-content input::placeholder,.module-content textarea::placeholder {color:var(--muted);}
-.module-content button,.module-content a.mod-button {min-height:44px;cursor:pointer;border-radius:6px;}
+.module-content button {min-height:44px;cursor:pointer;border-radius:6px;}
 .module-content button:disabled {cursor:default;}
 .module-page :is(a,button,input,textarea,select,summary):focus-visible,.photo-picker:focus-within {outline:3px solid var(--accent);outline-offset:3px;}
-.mod-button {background:var(--button);color:var(--button-text);}
-.mod-outline {border:1px solid var(--accent);color:var(--accent);background:var(--card);}
-.mod-danger-button {border:1px solid var(--red);color:var(--red);background:var(--card);}
 .module-page .surface {border-radius:8px;}
 .mod-link,.mod-success-text {color:var(--accent);}
 .mod-success {background:var(--hover);border-color:var(--accent);}
@@ -84,10 +81,8 @@
   .module-content {padding:24px 16px 48px;}
   .photo-review:has(.review-fields) {grid-template-columns:1fr;}
   .module-content :is(input,textarea,select) {font-size:16px;}
-  .module-menu summary span:last-child {display:none;}
   .receipt {padding:18px;}
 }
-
 
 /* Buttons (plan F12): one place for size, pressed, busy and disabled states.
    Prefixed with .module-page so they beat the generic ".module-content button" rule. */

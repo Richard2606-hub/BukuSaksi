@@ -226,7 +226,7 @@ export default function SnapBillPage() {
               <p className="mod-success-text font-semibold flex items-center gap-2"><Tick />{t.bill.sealed}</p>
               <p className="mt-1">{t.bill.code} <span className="font-mono font-bold">{receipt.code}</span></p>
               {receipt.wa_link ? (
-                <a href={receipt.wa_link} target="_blank" rel="noreferrer" className="btn btn-primary mt-2">{t.bill.sendReceipt}</a>
+                <a href={receipt.wa_link} target="_blank" rel="noreferrer" className="btn btn-primary mt-2">{t.common.sendWa}</a>
               ) : (
                 <p className="text-muted mt-2 text-xs">{t.common.noPhoneReceipt}</p>
               )}

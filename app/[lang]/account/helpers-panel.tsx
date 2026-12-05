@@ -81,11 +81,11 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
                 <button
                   onClick={() => { setRemoving(null); send("DELETE", m.email); }}
                   disabled={busy}
-                  className="rounded-xl mod-danger-button px-3 py-1.5 text-sm font-medium disabled:opacity-40"
+                  className="btn btn-danger btn-inline text-sm"
                 >
                   {a.removeConfirm}
                 </button>
-                <button onClick={() => setRemoving(null)} className="rounded-xl surface border px-3 py-1.5 text-sm font-medium">
+                <button onClick={() => setRemoving(null)} className="btn btn-quiet btn-inline text-sm">
                   {t.common.cancel}
                 </button>
               </span>
@@ -93,7 +93,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
               <button
                 onClick={() => setRemoving(m.email)}
                 disabled={busy}
-                className="shrink-0 rounded-xl mod-danger-button px-3 py-1.5 text-sm font-medium disabled:opacity-40"
+                className="btn btn-danger btn-inline shrink-0 text-sm"
               >
                 {a.remove}
               </button>
@@ -117,7 +117,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
             <button
               onClick={() => send("POST", email)}
               disabled={busy}
-              className="shrink-0 rounded-xl mod-button px-4 font-medium disabled:opacity-40"
+              className="btn btn-primary btn-inline shrink-0"
             >
               {a.add}
             </button>

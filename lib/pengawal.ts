@@ -1,7 +1,7 @@
 // Pengawal (M8): guardrails and privacy. Sits between every ILMU call and the modules that use it.
 
 // A problem code, not a sentence, so the screen can show it in any language.
-export type ToneProblemCode =
+type ToneProblemCode =
   | "legal" | "police" | "blacklist" | "collector" | "escalation" | "shaming" | "conditional" | "otherCustomer";
 export interface ToneProblem { code: ToneProblemCode; name?: string }
 
@@ -40,12 +40,4 @@ export function toneCheck(
     }
   }
   return { ok: problems.length === 0, problems };
-}
-
-// Data minimisation: strip IC numbers and bank account digits from anything going out.
-// The mark is language-neutral because it lands in text the customer reads.
-export function scrubForPrivacy(text: string): string {
-  return text
-    .replace(/\b\d{6}-\d{2}-\d{4}\b/g, "[•••]")
-    .replace(/\b\d{10,16}\b/g, "[•••]");
 }

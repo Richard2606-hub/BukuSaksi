@@ -5,7 +5,7 @@
 
 export const LOCALES = ["ms", "en", "zh"] as const;
 export type Locale = (typeof LOCALES)[number];
-export const DEFAULT_LOCALE: Locale = "en";
+const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_COOKIE = "bs-lang";
 
 export const isLocale = (value: unknown): value is Locale =>

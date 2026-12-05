@@ -46,13 +46,13 @@ export function canonicalJSON(obj: unknown): string {
 // Postgres returns timestamps like "2026-12-04 14:00:00.123456+00" which differ
 // from the ISO string the hash was computed with. Normalise to millisecond ISO
 // on both server and browser so the recomputed hash always matches.
-export function normaliseCreatedAt(created_at: string): string {
+function normaliseCreatedAt(created_at: string): string {
   const d = new Date(created_at);
   if (Number.isNaN(d.getTime())) return created_at;
   return d.toISOString();
 }
 
-export function entryPayload(entry: Omit<ChainEntry, "hash">): string {
+function entryPayload(entry: Omit<ChainEntry, "hash">): string {
   return canonicalJSON({
     shop_id: entry.shop_id,
     customer_id: entry.customer_id,
@@ -65,7 +65,7 @@ export function entryPayload(entry: Omit<ChainEntry, "hash">): string {
   });
 }
 
-export async function sha256Hex(text: string): Promise<string> {
+async function sha256Hex(text: string): Promise<string> {
   if (typeof crypto !== "undefined" && crypto.subtle) {
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
     return Array.from(new Uint8Array(buf))

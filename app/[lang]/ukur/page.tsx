@@ -41,7 +41,7 @@ export default function UkurPage() {
   }, [u.loadFailed]);
 
   const tiles: [string, number | string, string?][] = data ? [
-    [u.customers, data.customer_count],
+    [t.nav.customers, data.customer_count],
     [u.confirmed, data.counts["entry_confirm"] ?? 0, "mod-success-text"],
     [u.disputes, data.counts["entry_dispute"] ?? 0, "mod-error-text"],
     [u.disputeRate, data.dispute_rate == null ? "—" : `${(data.dispute_rate * 100).toFixed(0)}%`],

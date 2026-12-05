@@ -63,14 +63,14 @@ export default function DeleteShop({ name }: { name: string }) {
             <button
               onClick={remove}
               disabled={!matches || busy}
-              className="flex-1 rounded-xl mod-danger-button py-2 font-medium disabled:opacity-40"
+              className="btn btn-danger flex-1"
             >
               {busy ? a.deleting : a.deleteConfirm}
             </button>
             <button
               onClick={() => { setOpen(false); setTyped(""); setError(""); }}
               disabled={busy}
-              className="flex-1 rounded-xl mod-outline py-2 font-medium"
+              className="btn btn-secondary flex-1"
             >
               {t.common.cancel}
             </button>

@@ -113,7 +113,7 @@ export default function RemindersPage() {
     <ModuleShell title={t.nav.reminders} path="/reminders">
       <QuotaNote quota={quota} />
 
-      {loadFailed && <LoadError message={r.loadFailed} onRetry={load} />}
+      {loadFailed && <LoadError message={t.customers.loadFailed} onRetry={load} />}
       {!customers && !loadFailed && (
         <div aria-busy="true" aria-label={t.common.loading} className="space-y-3">
           <div className="skeleton h-12" />

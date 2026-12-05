@@ -34,7 +34,7 @@ export interface Bill {
   status: "sent" | "paid" | "on_credit";
   created_at: string;
 }
-export interface UsageEvent {
+interface UsageEvent {
   id: string;
   shop_id: string;
   kind: string;
@@ -42,12 +42,12 @@ export interface UsageEvent {
   created_at: string;
 }
 
-export interface EntryFlags {
+interface EntryFlags {
   important: boolean;
   finished: boolean;
 }
 
-export interface DB {
+interface DB {
   shops: Shop[];
   customers: Customer[];
   bills: Bill[];
@@ -158,7 +158,7 @@ export async function shopIsEmpty(shopId: string): Promise<boolean> {
     && !db.entries.some((e) => e.shop_id === shopId);
 }
 
-export type DeleteShopResult = "deleted" | "not_empty" | "not_found";
+type DeleteShopResult = "deleted" | "not_empty" | "not_found";
 
 // Deletes an empty shop with its members and usage log, in one transaction (migration 0005).
 export async function deleteEmptyShop(shopId: string): Promise<DeleteShopResult> {
@@ -180,7 +180,7 @@ export async function deleteEmptyShop(shopId: string): Promise<DeleteShopResult>
 // ---------- shop members (owner / helper) ----------
 // One person (email) can own several shops and help in others: one row per (email, shop).
 
-export interface ShopMember {
+interface ShopMember {
   email: string;
   shop_id: string;
   role: ShopRole;
@@ -511,7 +511,7 @@ export async function getEntryFlagsMap(entryIds: string[]): Promise<Record<strin
   return out;
 }
 
-export async function getEntryFlags(entryId: string): Promise<EntryFlags> {
+async function getEntryFlags(entryId: string): Promise<EntryFlags> {
   const map = await getEntryFlagsMap([entryId]);
   return map[entryId] ?? { ...DEFAULT_FLAGS };
 }

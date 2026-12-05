@@ -21,7 +21,7 @@ export default async function AboutPage() {
 
       {/* Hashes, Web Crypto and model names are for the curious, not the main text (audit N20). */}
       <details className="disclosure mt-8">
-        <summary><h2 className="text-base font-bold">{a.techTitle}</h2></summary>
+        <summary><h2 className="text-base font-bold">{t.common.technical}</h2></summary>
         <h3 className="font-semibold mt-4 mb-2">{a.integrityTitle}</h3>
         <ul className="list-disc pl-5 text-[var(--text)] space-y-1">
           {a.integrity.map((line) => <li key={line}>{line}</li>)}

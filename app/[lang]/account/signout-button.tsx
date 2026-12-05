@@ -20,7 +20,7 @@ export default function SignOutButton() {
     <button
       onClick={signOut}
       disabled={busy}
-      className="mt-3 w-full rounded-xl mod-outline py-2.5 font-medium  transition disabled:opacity-40"
+      className="btn btn-secondary mt-3"
     >
       {t.account.signOut}
     </button>

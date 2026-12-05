@@ -27,6 +27,8 @@ const en: Dict = {
     needCustomer: "Write the customer's name first.",
     bankCheck: "Tap Mark paid only after checking your bank or e-wallet app.",
     sendReceipt: "Send receipt on WhatsApp",
+    sendWa: "Send on WhatsApp",
+    technical: "Technical details",
     noPhoneReceipt: "No WhatsApp number for this customer — the receipt is kept in the record only.",
   },
   nav: {
@@ -42,10 +44,8 @@ const en: Dict = {
     menu: "Menu",
     shopMenu: "Shop menu",
     login: "Sign in",
-    tabHome: "Home",
     tabDebt: "Debt",
     tabBill: "Bill",
-    tabCustomers: "Customers",
     more: "More",
   },
   home: {
@@ -110,7 +110,6 @@ const en: Dict = {
     checking: "Checking…",
     chainOk: "This record has not been changed: every entry and receipt code matches. The check ran on your own phone.",
     chainBad: "{count} entries don't match. This record may have been changed. Contact the shop owner.",
-    technical: "Technical details",
     empty: "No records yet.",
     disclaimer: "This record is shared by you and the shop owner. It is not a legal document.",
     types: {
@@ -163,7 +162,6 @@ const en: Dict = {
     saveFailed: "Couldn't save. Try again.",
     recorded: "Debt recorded",
     toast: "{name}'s debt of {amount} recorded",
-    sendWa: "Send on WhatsApp",
     copyLink: "Copy confirmation link",
     copied: "Link copied",
     noPhone: "No WhatsApp number — send it yourself by SMS or another app.",
@@ -205,7 +203,6 @@ const en: Dict = {
     noPhone: "No WhatsApp number — send this link to the customer: {link}",
     sealed: "Receipt sealed",
     code: "Code:",
-    sendReceipt: "Send on WhatsApp",
     paid: "Mark paid & issue receipt",
     payLater: "Make it a debt",
     helperNote: "Only the owner can tap Mark paid.",
@@ -231,7 +228,6 @@ const en: Dict = {
     emptyTitle: "Nobody here yet.",
     emptyBody: "Names appear after their first debt or bill. You can also import pages from an old 555 book.",
     firstDebt: "Record the first debt",
-    importBook: "Import book",
     disputed: "Not correct",
     unconfirmed: "{count} not confirmed",
     importantCount: "{count} important",
@@ -259,7 +255,6 @@ const en: Dict = {
     paidToast: "{amount} from {name} recorded",
   },
   reminders: {
-    loadFailed: "Couldn't load customers.",
     emptyTitle: "Nobody owes you money right now.",
     emptyBody: "Reminders are only for customers with a balance. Their names will appear here.",
     recipient: "Customers with a balance",
@@ -316,7 +311,6 @@ const en: Dict = {
   },
   ukur: {
     loadFailed: "Couldn't load. Reload the page.",
-    customers: "Customers",
     confirmed: "Confirmed by customer",
     disputes: "Disputes",
     disputeRate: "Dispute rate",
@@ -353,12 +347,10 @@ const en: Dict = {
     shop: "Shop",
     role: "Role: {role}",
     noDelete: "A shop that already has records can't be deleted.",
-    setupShop: "Set up your shop",
     signedInAs: "Signed in as",
     sessionEnded: "(session ended)",
     localLoginOff: "Sign-in is off in local mode — set SUPABASE_URL to turn on owner accounts.",
     ownData: "🔐 Each shop sees only its own data. One email can own several shops and help in others.",
-    noAccount: "👥 Customers don't need an account — their WhatsApp link is the key.",
     dataPlace: "🔒 The database is in Singapore. No IC or bank numbers are stored.",
     signOut: "Sign out",
     rename: "Rename shop",
@@ -392,7 +384,6 @@ const en: Dict = {
   },
   about: {
     intro: "Every debt written, every customer a witness. Buku Saksi is a bill and debt book for sundry shops, stalls and independent sellers. A photo of an order becomes a bill; the 555 book becomes an online record; every debt is confirmed by the customer and sealed in a hash chain that can't be changed quietly.",
-    techTitle: "Technical details",
     integrityTitle: "The integrity layer",
     integrity: [
       "Every event is a new entry — no edits or deletes, not even at database level.",

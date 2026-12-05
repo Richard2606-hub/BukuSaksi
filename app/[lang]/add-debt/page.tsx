@@ -239,7 +239,7 @@ export default function AddDebtPage() {
             {t.common.total} {senToDisplay(done.amount)} · {t.common.receiptCode} <span className="font-mono font-bold">{done.code}</span>
           </p>
           {done.wa_link ? (
-            <a href={done.wa_link} target="_blank" rel="noreferrer" className="btn btn-primary mt-3">{t.debt.sendWa}</a>
+            <a href={done.wa_link} target="_blank" rel="noreferrer" className="btn btn-primary mt-3">{t.common.sendWa}</a>
           ) : (
             <div className="mt-3">
               <button onClick={copyLink} className="btn btn-primary">{copied ? t.debt.copied : t.debt.copyLink}</button>

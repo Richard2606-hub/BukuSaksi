@@ -14,7 +14,6 @@ import { belongsToShop } from "@/lib/roles";
 import { routeT } from "@/lib/i18n-route";
 import { fmt, formatDate, isLocale, itemsLine } from "@/lib/i18n";
 
-
 interface ItemInput {
   name: string;
   qty: number;
@@ -64,18 +63,6 @@ export async function POST(req: NextRequest) {
   const customerLink = (token: string | null | undefined) => `${base}/${lang}/c/${token ?? ""}`;
 
   switch (action) {
-    case "customer.create": {
-      const nickname = String(body.nickname ?? "").trim();
-      const phone = String(body.phone ?? "").trim();
-      if (!nickname || !phone) {
-        return NextResponse.json({ error: "nickname and phone required" }, { status: 400 });
-      }
-      const existing = await findCustomerByNickname(shop.id, nickname);
-      if (existing) return NextResponse.json({ customer: existing, existing: true });
-      const customer = await createCustomer(shop.id, nickname, phone);
-      return NextResponse.json({ customer });
-    }
-
     case "customer.update": {
       // Fix a wrong contact: only the owner, only within this shop, and the
       // nickname must stay unique if it is being changed.
@@ -120,21 +107,18 @@ export async function POST(req: NextRequest) {
       const token = await issueConfirmToken(customer.id, entry.id);
       const link = customerLink(token);
       const viewToken = await customerViewToken(customer.id);
-      // wa_link is null when there is no recipient: the UI shows a copy-link fallback.
-      const wa = customer.phone_e164
-        ? waLink(
-            customer.phone_e164,
-            confirmMessage({
-              shopName: shop.name,
-              customerNickname: customer.nickname,
-              amountDisplay: senToDisplay(total),
-              date: formatDate(new Date(), lang),
-              itemsLine: itemsLine(items, lang),
-              url: link,
-              code: receiptCode(entry.hash),
-            }, lang)
-          )
-        : null;
+      const wa = waLinkOrNull(
+        customer.phone_e164,
+        confirmMessage({
+          shopName: shop.name,
+          customerNickname: customer.nickname,
+          amountDisplay: senToDisplay(total),
+          date: formatDate(new Date(), lang),
+          itemsLine: itemsLine(items, lang),
+          url: link,
+          code: receiptCode(entry.hash),
+        }, lang)
+      );
       return NextResponse.json({
         entry,
         customer,
