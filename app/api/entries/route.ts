@@ -3,7 +3,7 @@ import {
   getShop, getCustomer, findCustomerByNickname, createCustomer,
   appendEntry, createBill, markBillPaid, entriesForCustomer,
   issueConfirmToken, getEntry, getBill, latestLinkForCustomer,
-  listCustomers,
+  listCustomers, getEntryFlagsMap, setEntryFlags, entriesForShop,
 } from "@/lib/store";
 import { receiptCode, balanceSen } from "@/lib/chain";
 import { billTotalSen, senToDisplay } from "@/lib/totals";
@@ -58,6 +58,10 @@ export async function POST(req: NextRequest) {
         items,
         note: body.note ?? null,
       });
+      const flags = await setEntryFlags(entry.id, {
+        important: Boolean(body.important),
+        finished: Boolean(body.finished),
+      });
       const token = await issueConfirmToken(customer.id, entry.id);
       const base = new URL(req.url).origin;
       const link = `${base}/c/${token}`;
@@ -73,7 +77,7 @@ export async function POST(req: NextRequest) {
           code: receiptCode(entry.hash),
         })
       );
-      return NextResponse.json({ entry, customer, confirm_url: link, wa_link: wa, code: receiptCode(entry.hash) });
+      return NextResponse.json({ entry, customer, flags, confirm_url: link, wa_link: wa, code: receiptCode(entry.hash) });
     }
 
     case "payment.record": {
@@ -105,6 +109,12 @@ export async function POST(req: NextRequest) {
         );
       }
       if (body.bill_id) await markBillPaid(body.bill_id);
+      const updatedEntries = await entriesForCustomer(body.customer_id);
+      if (balanceSen(updatedEntries) <= 0) {
+        for (const e of updatedEntries) {
+          if (e.type === "debt") await setEntryFlags(e.id, { finished: true });
+        }
+      }
       return NextResponse.json({ entry, wa_link: wa, code: receiptCode(entry.hash) });
     }
 
@@ -238,12 +248,57 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ saved });
     }
 
+    case "debt.list": {
+      const [debts, allCustomers] = await Promise.all([
+        entriesForShop(shop.id, "debt"),
+        listCustomers(shop.id),
+      ]);
+      const customerNames = new Map(allCustomers.map((c) => [c.id, c.nickname]));
+      const flagsMap = await getEntryFlagsMap(debts.map((d) => d.id));
+      return NextResponse.json({
+        debts: debts.map((d) => {
+          const flags = flagsMap[d.id] ?? { important: false, finished: false };
+          return {
+            id: d.id,
+            customer_id: d.customer_id,
+            customer_nickname: customerNames.get(d.customer_id) ?? "Pelanggan",
+            amount_sen: d.amount_sen,
+            items: d.items,
+            created_at: d.created_at,
+            code: receiptCode(d.hash),
+            important: flags.important,
+            finished: flags.finished,
+          };
+        }),
+      });
+    }
+
+    case "entry.set_flags": {
+      const entryId = String(body.entry_id ?? "").trim();
+      if (!entryId) {
+        return NextResponse.json({ error: "entry_id required" }, { status: 400 });
+      }
+      const entry = await getEntry(entryId);
+      if (!entry || entry.shop_id !== shop.id) {
+        return NextResponse.json({ error: "entry not found" }, { status: 404 });
+      }
+      const patch: { important?: boolean; finished?: boolean } = {};
+      if (typeof body.important === "boolean") patch.important = body.important;
+      if (typeof body.finished === "boolean") patch.finished = body.finished;
+      const flags = await setEntryFlags(entryId, patch);
+      return NextResponse.json({ entry_id: entryId, flags });
+    }
+
     case "summary": {
       // M5 data: customers with balances computed from entries, never stored.
       const allCustomers = await listCustomers(shop.id);
       const customers = [];
       for (const c of allCustomers) {
         const entries = await entriesForCustomer(c.id);
+        const debtIds = entries.filter((e) => e.type === "debt").map((e) => e.id);
+        const flagsMap = await getEntryFlagsMap(debtIds);
+        const important_count = debtIds.filter((id) => flagsMap[id]?.important && !flagsMap[id]?.finished).length;
+        const unfinished_count = debtIds.filter((id) => !flagsMap[id]?.finished).length;
         customers.push({
           ...c,
           balance_sen: balanceSen(entries),
@@ -253,6 +308,8 @@ export async function POST(req: NextRequest) {
               !entries.some((x) => x.ref_entry_id === e.id && x.type === "confirm")
           ).length,
           disputed: entries.some((e) => e.type === "dispute"),
+          important_count,
+          unfinished_count,
         });
       }
       const now = Date.now();
