@@ -1,7 +1,12 @@
 // wa.me click-to-chat links. No WhatsApp Business API, no approval. The owner presses send.
 
 export function waLink(phoneE164: string, message: string): string {
-  const digits = phoneE164.replace(/[^\d]/g, "").replace(/^0/, "6"); // normalise MY numbers
+  // Normalise MY numbers: strip everything but digits, drop a leading
+  // international prefix if present, then prepend 60 (MY country code).
+  // 019-5671796 -> 60195671796; 6019-5671796 stays 60195671796.
+  let digits = phoneE164.replace(/[^\d]/g, "");
+  if (digits.startsWith("60") && digits.length >= 10) digits = digits.slice(2);
+  digits = "60" + digits.replace(/^0+/, "");
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
