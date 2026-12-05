@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getMyShops, getOwner, getShopContext } from "@/lib/auth";
 import { MAX_OWNED_SHOPS } from "@/lib/roles";
-import { shopIsEmpty, useSupabase as supabaseEnabled } from "@/lib/store"; // a plain function, not a React hook
+import { shopIsEmpty, isSupabaseEnabled as supabaseEnabled } from "@/lib/store";
 import SignOutButton from "./signout-button";
 import RenameShop from "./rename-shop";
 import ShopSwitcher from "./shop-switcher";

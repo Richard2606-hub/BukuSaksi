@@ -58,8 +58,8 @@ export interface DB {
   members: Record<string, ShopMember>;
 }
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DATA_FILE = path.join(DATA_DIR, "db.json");
+const dataDir = () => process.env.BUKUSAKSI_DATA_DIR || path.join(process.cwd(), "data");
+const dataFile = () => path.join(dataDir(), "db.json");
 
 function emptyDB(): DB {
   return { shops: [], customers: [], bills: [], entries: [], confirm_tokens: {}, usage: [], entry_flags: {}, members: {} };
@@ -67,20 +67,21 @@ function emptyDB(): DB {
 
 function loadLocal(): DB {
   try {
-    return { ...emptyDB(), ...JSON.parse(fs.readFileSync(DATA_FILE, "utf8")) };
+    return { ...emptyDB(), ...JSON.parse(fs.readFileSync(dataFile(), "utf8")) };
   } catch {
     return emptyDB();
   }
 }
 
 function saveLocal(db: DB) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
+  fs.mkdirSync(dataDir(), { recursive: true });
+  fs.writeFileSync(dataFile(), JSON.stringify(db, null, 2));
 }
 
 let memory: DB | null = null;
+let memoryDir: string | null = null;
 
-export function useSupabase(): boolean {
+export function isSupabaseEnabled(): boolean {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
@@ -95,7 +96,11 @@ function sb(): SupabaseClient {
 }
 
 function getLocal(): DB {
-  if (!memory) memory = loadLocal();
+  const dir = dataDir();
+  if (!memory || memoryDir !== dir) {
+    memory = loadLocal();
+    memoryDir = dir;
+  }
   return memory;
 }
 
@@ -104,7 +109,7 @@ function getLocal(): DB {
 // (lib/auth.ts requireShop); the customer page gets it from the customer behind its link.
 
 export async function getShopById(id: string): Promise<Shop | undefined> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data } = await sb().from("shops").select("*").eq("id", id).maybeSingle();
     return (data ?? undefined) as Shop | undefined;
   }
@@ -127,7 +132,7 @@ export async function localDevShop(): Promise<Shop> {
 }
 
 export async function renameShop(shopId: string, name: string): Promise<Shop | undefined> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data, error } = await sb().from("shops").update({ name }).eq("id", shopId).select().single();
     if (error) throw new Error(`shop rename failed: ${error.message}`);
     return data as Shop;
@@ -143,7 +148,7 @@ export async function renameShop(shopId: string, name: string): Promise<Shop | u
 
 // A shop can be deleted only while it has no records (entries are append-only).
 export async function shopIsEmpty(shopId: string): Promise<boolean> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     for (const table of ["customers", "bills", "entries", "book_imports"]) {
       const { count, error } = await sb()
         .from(table).select("id", { count: "exact", head: true }).eq("shop_id", shopId);
@@ -162,7 +167,7 @@ export type DeleteShopResult = "deleted" | "not_empty" | "not_found";
 
 // Deletes an empty shop with its members and usage log, in one transaction (migration 0005).
 export async function deleteEmptyShop(shopId: string): Promise<DeleteShopResult> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data, error } = await sb().rpc("delete_empty_shop", { p_shop_id: shopId });
     if (error) throw new Error(`shop delete failed: ${error.message}`);
     return data as DeleteShopResult;
@@ -193,7 +198,7 @@ const memberKey = (email: string, shopId: string) => `${normaliseEmail(email)}|$
 // Every shop this person belongs to, oldest first.
 export async function listMemberships(email: string): Promise<ShopMember[]> {
   const key = normaliseEmail(email);
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data, error } = await sb()
       .from("shop_members").select("*").eq("email", key).order("created_at", { ascending: true });
     if (error) throw new Error(`membership lookup failed: ${error.message}`);
@@ -207,7 +212,7 @@ export async function listMemberships(email: string): Promise<ShopMember[]> {
 // Everyone in one shop: the owner first, then helpers.
 export async function listShopMembers(shopId: string): Promise<ShopMember[]> {
   let rows: ShopMember[];
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data, error } = await sb().from("shop_members").select("*").eq("shop_id", shopId);
     if (error) throw new Error(`member list failed: ${error.message}`);
     rows = (data ?? []) as ShopMember[];
@@ -222,7 +227,7 @@ export async function listShopMembers(shopId: string): Promise<ShopMember[]> {
 // Fill in the auth user id the first time a member signs in (for every shop they're in).
 export async function linkMemberUser(email: string, userId: string): Promise<void> {
   const key = normaliseEmail(email);
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     await sb().from("shop_members").update({ user_id: userId }).eq("email", key).is("user_id", null);
     return;
   }
@@ -237,7 +242,7 @@ export async function linkMemberUser(email: string, userId: string): Promise<voi
 // Create a shop and make this person its owner (first shop or another one).
 export async function createShopWithOwner(name: string, email: string, userId: string | null): Promise<Shop> {
   const key = normaliseEmail(email);
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data: shop, error } = await sb()
       .from("shops")
       .insert({ name, owner_user_id: userId })
@@ -262,7 +267,7 @@ export async function createShopWithOwner(name: string, email: string, userId: s
 // The owner invites a helper by email. They get access when they sign in with that email.
 export async function addHelper(shopId: string, email: string): Promise<ShopMember> {
   const key = normaliseEmail(email);
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data, error } = await sb()
       .from("shop_members")
       .insert({ email: key, shop_id: shopId, role: "helper" })
@@ -282,7 +287,7 @@ export async function addHelper(shopId: string, email: string): Promise<ShopMemb
 // Removes a helper only; the owner row can never be removed this way.
 export async function removeHelper(shopId: string, email: string): Promise<boolean> {
   const key = normaliseEmail(email);
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data, error } = await sb()
       .from("shop_members")
       .delete()
@@ -303,7 +308,7 @@ export async function removeHelper(shopId: string, email: string): Promise<boole
 // ---------- customers ----------
 
 export async function listCustomers(shopId: string): Promise<Customer[]> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data } = await sb().from("customers").select("*").eq("shop_id", shopId);
     return (data ?? []) as Customer[];
   }
@@ -311,7 +316,7 @@ export async function listCustomers(shopId: string): Promise<Customer[]> {
 }
 
 export async function getCustomer(id: string): Promise<Customer | undefined> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data } = await sb().from("customers").select("*").eq("id", id).maybeSingle();
     return (data ?? undefined) as Customer | undefined;
   }
@@ -319,7 +324,7 @@ export async function getCustomer(id: string): Promise<Customer | undefined> {
 }
 
 export async function findCustomerByNickname(shopId: string, nickname: string): Promise<Customer | undefined> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data } = await sb()
       .from("customers")
       .select("*")
@@ -339,7 +344,7 @@ function newViewToken(): string {
 // Save a phone number on an existing customer (customers is not append-only;
 // entries is). Used when an owner adds a number after the fact (BUG 6).
 export async function saveCustomerPhone(customerId: string, phoneE164: string): Promise<Customer | undefined> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data, error } = await sb()
       .from("customers")
       .update({ phone_e164: phoneE164.trim() })
@@ -368,7 +373,7 @@ export async function updateCustomerContact(
   if (fields.nickname != null) patch.nickname = fields.nickname.trim();
   if (fields.phone_e164 != null) patch.phone_e164 = fields.phone_e164.trim();
   if (!Object.keys(patch).length) return getCustomer(customerId);
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data, error } = await sb()
       .from("customers")
       .update(patch)
@@ -380,13 +385,15 @@ export async function updateCustomerContact(
   }
   const db = getLocal();
   const c = db.customers.find((x) => x.id === customerId);
-  if (c) Object.assign(c, patch);
-  saveLocal(db);
+  if (c) {
+    Object.assign(c, patch);
+    saveLocal(db);
+  }
   return c;
 }
 
 export async function createCustomer(shopId: string, nickname: string, phoneE164: string): Promise<Customer> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data, error } = await sb()
       .from("customers")
       .insert({ shop_id: shopId, nickname: nickname.trim(), phone_e164: phoneE164.trim(), view_token: newViewToken() })
@@ -414,7 +421,7 @@ export async function createCustomer(shopId: string, nickname: string, phoneE164
 // ---------- entries (the chain) ----------
 
 export async function entriesForCustomer(customerId: string): Promise<ChainEntry[]> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data } = await sb()
       .from("entries")
       .select("*")
@@ -428,7 +435,7 @@ export async function entriesForCustomer(customerId: string): Promise<ChainEntry
 }
 
 export async function getEntry(id: string): Promise<ChainEntry | undefined> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data } = await sb().from("entries").select("*").eq("id", id).maybeSingle();
     return (data ?? undefined) as ChainEntry | undefined;
   }
@@ -446,56 +453,63 @@ export async function appendEntry(input: {
   bill_id?: string | null;
   note?: string | null;
 }): Promise<ChainEntry> {
-  const prior = await entriesForCustomer(input.customer_id);
-  const entry: Omit<ChainEntry, "hash"> & { hash: string } = {
-    id: randomUUID(),
-    shop_id: input.shop_id,
-    customer_id: input.customer_id,
-    seq: nextSeq(prior),
-    type: input.type,
-    amount_sen: input.amount_sen,
-    items: input.items ?? [],
-    ref_entry_id: input.ref_entry_id ?? null,
-    bill_id: input.bill_id ?? null,
-    note: input.note ?? null,
-    created_at: new Date().toISOString(),
-    prev_hash: nextPrevHash(prior),
-    hash: "",
-  };
-  entry.hash = await hashEntry(entry);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const prior = await entriesForCustomer(input.customer_id);
+    const entry: Omit<ChainEntry, "hash"> & { hash: string } = {
+      id: randomUUID(),
+      shop_id: input.shop_id,
+      customer_id: input.customer_id,
+      seq: nextSeq(prior),
+      type: input.type,
+      amount_sen: input.amount_sen,
+      items: input.items ?? [],
+      ref_entry_id: input.ref_entry_id ?? null,
+      bill_id: input.bill_id ?? null,
+      note: input.note ?? null,
+      created_at: new Date().toISOString(),
+      prev_hash: nextPrevHash(prior),
+      hash: "",
+    };
+    entry.hash = await hashEntry(entry);
 
-  if (useSupabase()) {
-    const { data, error } = await sb()
-      .from("entries")
-      .insert({
-        id: entry.id,
-        shop_id: entry.shop_id,
-        customer_id: entry.customer_id,
-        seq: entry.seq,
-        type: entry.type,
-        amount_sen: entry.amount_sen,
-        items: entry.items,
-        ref_entry_id: entry.ref_entry_id,
-        bill_id: entry.bill_id,
-        note: entry.note,
-        // Explicit: Postgres now() would otherwise differ from the hashed timestamp
-        // (different precision/format), breaking Semak for every stored entry.
-        created_at: entry.created_at,
-        prev_hash: entry.prev_hash,
-        hash: entry.hash,
-      })
-      .select()
-      .single();
-    if (error) throw new Error(`entry append failed: ${error.message}`);
-    await logUsage(input.shop_id, `entry_${input.type}`);
-    return data as ChainEntry;
+    if (isSupabaseEnabled()) {
+      const { data, error } = await sb()
+        .from("entries")
+        .insert({
+          id: entry.id,
+          shop_id: entry.shop_id,
+          customer_id: entry.customer_id,
+          seq: entry.seq,
+          type: entry.type,
+          amount_sen: entry.amount_sen,
+          items: entry.items,
+          ref_entry_id: entry.ref_entry_id,
+          bill_id: entry.bill_id,
+          note: entry.note,
+          // Explicit: Postgres now() would otherwise differ from the hashed timestamp
+          // (different precision/format), breaking Semak for every stored entry.
+          created_at: entry.created_at,
+          prev_hash: entry.prev_hash,
+          hash: entry.hash,
+        })
+        .select()
+        .single();
+      if (error) {
+        // Retry if a concurrent write took the same (customer_id, seq) slot.
+        if (error.code === "23505" && attempt < 2) continue;
+        throw new Error(`entry append failed: ${error.message}`);
+      }
+      await logUsage(input.shop_id, `entry_${input.type}`);
+      return data as ChainEntry;
+    }
+
+    const db = getLocal();
+    db.entries.push(entry);
+    saveLocal(db);
+    void logUsage(input.shop_id, `entry_${input.type}`);
+    return entry;
   }
-
-  const db = getLocal();
-  db.entries.push(entry);
-  saveLocal(db);
-  void logUsage(input.shop_id, `entry_${input.type}`);
-  return entry;
+  throw new Error("entry append failed after retries");
 }
 
 // ---------- entry flags (important / finished status for catat) ----------
@@ -504,7 +518,7 @@ const DEFAULT_FLAGS: EntryFlags = { important: false, finished: false };
 
 export async function getEntryFlagsMap(entryIds: string[]): Promise<Record<string, EntryFlags>> {
   if (entryIds.length === 0) return {};
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     try {
       const { data, error } = await sb()
         .from("entry_flags")
@@ -542,12 +556,11 @@ export async function setEntryFlags(
     important: patch.important !== undefined ? Boolean(patch.important) : current.important,
     finished: patch.finished !== undefined ? Boolean(patch.finished) : current.finished,
   };
-  if (useSupabase()) {
-    try {
-      await sb()
-        .from("entry_flags")
-        .upsert({ entry_id: entryId, important: next.important, finished: next.finished }, { onConflict: "entry_id" });
-    } catch {
+  if (isSupabaseEnabled()) {
+    const { error } = await sb()
+      .from("entry_flags")
+      .upsert({ entry_id: entryId, important: next.important, finished: next.finished }, { onConflict: "entry_id" });
+    if (error) {
       // Ignore if migration 0002_entry_flags has not been applied yet.
     }
     return next;
@@ -559,16 +572,17 @@ export async function setEntryFlags(
   return next;
 }
 
-export async function entriesForShop(shopId: string, type?: EntryType): Promise<ChainEntry[]> {
-  if (useSupabase()) {
+export async function entriesForShop(shopId: string, type?: EntryType, limit = 500): Promise<ChainEntry[]> {
+  if (isSupabaseEnabled()) {
     let q = sb().from("entries").select("*").eq("shop_id", shopId);
     if (type) q = q.eq("type", type);
-    const { data } = await q.order("created_at", { ascending: false }).limit(200);
+    const { data } = await q.order("created_at", { ascending: false }).limit(limit);
     return (data ?? []) as ChainEntry[];
   }
   return getLocal()
     .entries.filter((e) => e.shop_id === shopId && (!type || e.type === type))
-    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .slice(0, limit);
 }
 
 // ---------- bills ----------
@@ -580,7 +594,7 @@ export async function createBill(input: {
   total_sen: number;
   photo_path?: string | null;
 }): Promise<Bill> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data, error } = await sb()
       .from("bills")
       .insert({
@@ -613,7 +627,7 @@ export async function createBill(input: {
 }
 
 export async function getBill(id: string): Promise<Bill | undefined> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data } = await sb().from("bills").select("*").eq("id", id).maybeSingle();
     return (data ?? undefined) as Bill | undefined;
   }
@@ -621,21 +635,23 @@ export async function getBill(id: string): Promise<Bill | undefined> {
 }
 
 export async function markBillPaid(id: string) {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     await sb().from("bills").update({ status: "paid" }).eq("id", id);
     return;
   }
   const db = getLocal();
   const b = db.bills.find((x) => x.id === id);
-  if (b) b.status = "paid";
-  saveLocal(db);
+  if (b) {
+    b.status = "paid";
+    saveLocal(db);
+  }
 }
 
 // ---------- confirm tokens (server-side only; unguessable, one-time) ----------
 
 export async function issueConfirmToken(customerId: string, entryId: string): Promise<string> {
   const token = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "").slice(0, 16);
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { error } = await sb().from("confirm_tokens").insert({
       token,
       customer_id: customerId,
@@ -655,7 +671,7 @@ export async function issueConfirmToken(customerId: string, entryId: string): Pr
 // customer for balance/history/Semak. Confirmations still require a one-time
 // confirm token.
 export async function getCustomerByViewToken(viewToken: string): Promise<Customer | undefined> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data } = await sb().from("customers").select("*").eq("view_token", viewToken).maybeSingle();
     return (data ?? undefined) as Customer | undefined;
   }
@@ -678,7 +694,7 @@ export async function customerViewToken(customerId: string): Promise<string | nu
 }
 
 export async function getCustomerByToken(token: string): Promise<Customer | undefined> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data: t } = await sb().from("confirm_tokens").select("customer_id").eq("token", token).maybeSingle();
     if (!t) return undefined;
     const { data: c } = await sb().from("customers").select("*").eq("id", t.customer_id).maybeSingle();
@@ -691,7 +707,7 @@ export async function getCustomerByToken(token: string): Promise<Customer | unde
 }
 
 export async function pendingConfirmEntry(token: string): Promise<ChainEntry | undefined> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data: t } = await sb()
       .from("confirm_tokens")
       .select("entry_id, used")
@@ -708,7 +724,7 @@ export async function pendingConfirmEntry(token: string): Promise<ChainEntry | u
 }
 
 export async function consumeToken(token: string): Promise<boolean> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data, error } = await sb()
       .from("confirm_tokens")
       .update({ used: true })
@@ -727,7 +743,7 @@ export async function consumeToken(token: string): Promise<boolean> {
 }
 
 export async function latestLinkForCustomer(customerId: string): Promise<string | null> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data } = await sb()
       .from("confirm_tokens")
       .select("token")
@@ -746,7 +762,7 @@ export async function latestLinkForCustomer(customerId: string): Promise<string 
 // ---------- usage log (M9 Ukur) ----------
 
 export async function logUsage(shopId: string, kind: string, detail = "") {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     await sb().from("usage_events").insert({ shop_id: shopId, kind, detail });
     return;
   }
@@ -757,7 +773,7 @@ export async function logUsage(shopId: string, kind: string, detail = "") {
 
 // How many events of one kind a shop logged since a moment (for daily ILMU limits).
 export async function countUsageSince(shopId: string, kind: string, since: Date): Promise<number> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { count, error } = await sb()
       .from("usage_events")
       .select("id", { count: "exact", head: true })
@@ -774,7 +790,7 @@ export async function countUsageSince(shopId: string, kind: string, since: Date)
 }
 
 export async function usageLog(shopId: string): Promise<UsageEvent[]> {
-  if (useSupabase()) {
+  if (isSupabaseEnabled()) {
     const { data } = await sb()
       .from("usage_events")
       .select("*")
