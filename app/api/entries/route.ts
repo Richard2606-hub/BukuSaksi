@@ -8,7 +8,8 @@ import {
 } from "@/lib/store";
 import { receiptCode, balanceSen } from "@/lib/chain";
 import { billTotalSen, senToDisplay } from "@/lib/totals";
-import { billMessage, confirmMessage, receiptMessage, waLink } from "@/lib/wa";
+import { billMessage, confirmMessage, receiptMessage, waLinkOrNull } from "@/lib/wa";
+import { scrubForPrivacy } from "@/lib/pengawal";
 import { requireShop } from "@/lib/auth";
 import { belongsToShop } from "@/lib/roles";
 
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
         qty: Math.max(1, Math.round(Number(i.qty) || 1)),
         price_sen: Math.max(0, Math.round(Number(i.price_sen) || 0)),
       }));
-      const total = body.total_sen != null ? Math.round(Number(body.total_sen)) : billTotalSen(items);
+      const total = billTotalSen(items);
       if (!body.customer_nickname || items.length === 0 || !Number.isFinite(total) || total <= 0) {
         return NextResponse.json({ error: "customer_nickname and items required" }, { status: 400 });
       }
@@ -83,13 +84,14 @@ export async function POST(req: NextRequest) {
         // (customers is not append-only; entries is).
         customer = (await saveCustomerPhone(customer.id, body.customer_phone)) ?? customer;
       }
+      const cleanNote = typeof body.note === "string" && body.note.trim() ? scrubForPrivacy(body.note.trim()) : null;
       const entry = await appendEntry({
         shop_id: shop.id,
         customer_id: customer.id,
         type: "debt",
         amount_sen: total,
         items,
-        note: body.note ?? null,
+        note: cleanNote,
       });
       const flags = await setEntryFlags(entry.id, {
         important: Boolean(body.important),
@@ -100,20 +102,18 @@ export async function POST(req: NextRequest) {
       const link = `${base}/c/${token}`;
       const viewToken = await customerViewToken(customer.id);
       // wa_link is null when there is no recipient: the UI shows a copy-link fallback.
-      const wa = customer.phone_e164
-        ? waLink(
-            customer.phone_e164,
-            confirmMessage({
-              shopName: shop.name,
-              customerNickname: customer.nickname,
-              amountDisplay: senToDisplay(total),
-              date: new Date().toLocaleDateString("en-MY"),
-              itemsLine: items.map((i) => `${i.name} x${i.qty}`).join(", "),
-              url: link,
-              code: receiptCode(entry.hash),
-            })
-          )
-        : null;
+      const wa = waLinkOrNull(
+        customer.phone_e164,
+        confirmMessage({
+          shopName: shop.name,
+          customerNickname: customer.nickname,
+          amountDisplay: senToDisplay(total),
+          date: new Date().toLocaleDateString("en-MY"),
+          itemsLine: items.map((i) => `${i.name} x${i.qty}`).join(", "),
+          url: link,
+          code: receiptCode(entry.hash),
+        })
+      );
       return NextResponse.json({
         entry,
         customer,
@@ -145,20 +145,19 @@ export async function POST(req: NextRequest) {
       });
       const customer = await getCustomer(body.customer_id);
       const base = new URL(req.url).origin;
-      let wa: string | null = null;
-      if (customer && customer.phone_e164) {
-        const viewToken = await customerViewToken(customer.id);
-        wa = waLink(
-          customer.phone_e164,
-          receiptMessage({
-            shopName: shop.name,
-            customerNickname: customer.nickname,
-            amountDisplay: senToDisplay(amount),
-            code: receiptCode(entry.hash),
-            url: `${base}/c/${viewToken ?? ""}`,
-          })
-        );
-      }
+      const viewToken = customer?.phone_e164 ? await customerViewToken(customer.id) : null;
+      const wa = customer
+        ? waLinkOrNull(
+            customer.phone_e164,
+            receiptMessage({
+              shopName: shop.name,
+              customerNickname: customer.nickname,
+              amountDisplay: senToDisplay(amount),
+              code: receiptCode(entry.hash),
+              url: `${base}/c/${viewToken ?? ""}`,
+            })
+          )
+        : null;
       if (body.bill_id) await markBillPaid(body.bill_id);
       const updatedEntries = await entriesForCustomer(body.customer_id);
       if (balanceSen(updatedEntries) <= 0) {
@@ -187,22 +186,43 @@ export async function POST(req: NextRequest) {
       });
       let corrected = null;
       if (amount > 0 && amount !== ref.amount_sen) {
+        const replacementType = ref.type === "payment" || ref.type === "receipt" ? ref.type : "debt";
         corrected = await appendEntry({
           shop_id: shop.id,
           customer_id: ref.customer_id,
-          type: "debt",
+          type: replacementType,
           amount_sen: amount,
           items: ref.items,
           ref_entry_id: ref.id,
           note: "jumlah betul",
         });
       }
-      const token = await issueConfirmToken(ref.customer_id, corrected?.id ?? reversal.id);
+      const target = corrected ?? reversal;
+      const token = await issueConfirmToken(ref.customer_id, target.id);
       const base = new URL(req.url).origin;
+      const link = `${base}/c/${token}`;
+      const customer = await getCustomer(ref.customer_id);
+      const wa = customer
+        ? waLinkOrNull(
+            customer.phone_e164,
+            confirmMessage({
+              shopName: shop.name,
+              customerNickname: customer.nickname,
+              amountDisplay: senToDisplay(Math.abs(target.amount_sen)),
+              date: new Date(target.created_at).toLocaleDateString("en-MY"),
+              itemsLine: target.items.length
+                ? target.items.map((i) => `${i.name} x${i.qty}`).join(", ")
+                : target.note ?? "Pembetulan",
+              url: link,
+              code: receiptCode(target.hash),
+            })
+          )
+        : null;
       return NextResponse.json({
         reversal,
         corrected,
-        confirm_url: `${base}/c/${token}`,
+        confirm_url: link,
+        wa_link: wa,
       });
     }
 
@@ -235,7 +255,7 @@ export async function POST(req: NextRequest) {
         // The viewer's role: helpers don't see the Dah bayar button.
         my_role: guard.ctx.role,
         bill_url: `${base}/c/${viewToken ?? ""}`,
-        wa_link: waLink(
+        wa_link: waLinkOrNull(
           customer.phone_e164,
           billMessage({ shopName: shop.name, items, totalDisplay: senToDisplay(total), url: `${base}/c/${viewToken ?? ""}` })
         ),
@@ -258,29 +278,36 @@ export async function POST(req: NextRequest) {
       const token = await issueConfirmToken(bill.customer_id, entry.id);
       const base = new URL(req.url).origin;
       const link = `${base}/c/${token}`;
-      let wa: string | null = null;
-      if (customer) {
-        wa = waLink(
-          customer.phone_e164,
-          confirmMessage({
-            shopName: shop.name,
-            customerNickname: customer.nickname,
-            amountDisplay: senToDisplay(bill.total_sen),
-            date: new Date(bill.created_at).toLocaleDateString("en-MY"),
-            itemsLine: bill.items_json.map((i) => `${i.name} x${i.qty}`).join(", "),
-            url: link,
-            code: receiptCode(entry.hash),
-          })
-        );
-      }
+      const wa = customer
+        ? waLinkOrNull(
+            customer.phone_e164,
+            confirmMessage({
+              shopName: shop.name,
+              customerNickname: customer.nickname,
+              amountDisplay: senToDisplay(bill.total_sen),
+              date: new Date(bill.created_at).toLocaleDateString("en-MY"),
+              itemsLine: bill.items_json.map((i) => `${i.name} x${i.qty}`).join(", "),
+              url: link,
+              code: receiptCode(entry.hash),
+            })
+          )
+        : null;
       return NextResponse.json({ entry, confirm_url: link, wa_link: wa });
     }
 
     case "opening.import": {
       // M1: approved rows become opening balances, labelled "from book, not yet confirmed".
-      const rows = body.rows as { customer: string; amount_sen: number; item?: string }[];
-      if (!Array.isArray(rows) || rows.length === 0) {
+      const rawRows = body.rows as { customer?: unknown; amount_sen?: unknown; item?: unknown }[];
+      if (!Array.isArray(rawRows) || rawRows.length === 0) {
         return NextResponse.json({ error: "rows required" }, { status: 400 });
+      }
+      const rows = rawRows.map((r) => ({
+        customer: typeof r?.customer === "string" ? r.customer.trim() : "",
+        amount_sen: Math.round(Number(r?.amount_sen)),
+        item: typeof r?.item === "string" ? scrubForPrivacy(r.item.trim()) : "",
+      }));
+      if (rows.some((r) => !r.customer || !Number.isFinite(r.amount_sen) || r.amount_sen <= 0)) {
+        return NextResponse.json({ error: "Setiap baris perlu nama pelanggan dan jumlah sah (> 0)." }, { status: 400 });
       }
       const saved = [];
       for (const row of rows) {
@@ -292,8 +319,8 @@ export async function POST(req: NextRequest) {
           shop_id: shop.id,
           customer_id: customer.id,
           type: "opening",
-          amount_sen: Math.round(Number(row.amount_sen)),
-          items: row.item ? [{ name: row.item, qty: 1, price_sen: Math.round(Number(row.amount_sen)) }] : [],
+          amount_sen: row.amount_sen,
+          items: row.item ? [{ name: row.item, qty: 1, price_sen: row.amount_sen }] : [],
           note: "from book, not yet confirmed",
         });
         saved.push({ customer_id: customer.id, entry_id: entry.id, code: receiptCode(entry.hash) });
@@ -345,16 +372,34 @@ export async function POST(req: NextRequest) {
     case "summary": {
       // M5 data: customers with balances computed from entries, never stored.
       const allCustomers = await listCustomers(shop.id);
-      const customers = [];
-      for (const c of allCustomers) {
-        const entries = await entriesForCustomer(c.id);
+      const customerEntries = await Promise.all(allCustomers.map((c) => entriesForCustomer(c.id)));
+      const allDebtIds = customerEntries.flatMap((entries) =>
+        entries.filter((e) => e.type === "debt").map((e) => e.id)
+      );
+      const flagsMap = await getEntryFlagsMap(allDebtIds);
+      const now = Date.now();
+      const dayMs = 86400000;
+      const totals = { today: 0, week: 0, month: 0, outstanding: 0 };
+
+      const customers = allCustomers.map((c, idx) => {
+        const entries = customerEntries[idx];
         const debtIds = entries.filter((e) => e.type === "debt").map((e) => e.id);
-        const flagsMap = await getEntryFlagsMap(debtIds);
         const important_count = debtIds.filter((id) => flagsMap[id]?.important && !flagsMap[id]?.finished).length;
         const unfinished_count = debtIds.filter((id) => !flagsMap[id]?.finished).length;
-        customers.push({
+        const balance_sen = balanceSen(entries);
+
+        totals.outstanding += Math.max(0, balance_sen);
+        for (const e of entries) {
+          if (e.type !== "debt") continue;
+          const age = now - new Date(e.created_at).getTime();
+          if (age < dayMs) totals.today += e.amount_sen;
+          if (age < 7 * dayMs) totals.week += e.amount_sen;
+          if (age < 30 * dayMs) totals.month += e.amount_sen;
+        }
+
+        return {
           ...c,
-          balance_sen: balanceSen(entries),
+          balance_sen,
           entry_count: entries.length,
           unconfirmed: entries.filter(
             (e) => (e.type === "debt" || e.type === "opening") &&
@@ -363,24 +408,8 @@ export async function POST(req: NextRequest) {
           disputed: entries.some((e) => e.type === "dispute"),
           important_count,
           unfinished_count,
-        });
-      }
-      const now = Date.now();
-      const dayMs = 86400000;
-      const totals = {
-        today: 0, week: 0, month: 0, outstanding: 0,
-      };
-      for (const c of customers) {
-        totals.outstanding += Math.max(0, c.balance_sen);
-        const entries = await entriesForCustomer(c.id);
-        for (const e of entries) {
-          const age = now - new Date(e.created_at).getTime();
-          if (e.type !== "debt") continue;
-          if (age < dayMs) totals.today += e.amount_sen;
-          if (age < 7 * dayMs) totals.week += e.amount_sen;
-          if (age < 30 * dayMs) totals.month += e.amount_sen;
-        }
-      }
+        };
+      });
       return NextResponse.json({
         shop,
         // The viewer's role so pages can hide owner-only actions up front

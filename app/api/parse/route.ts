@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ilmuAvailable, ilmuJson, MODEL_MINI } from "@/lib/ilmu";
 import { parseResultSchema, billItemsSchema } from "@/lib/schemas";
-import { parseLocally } from "@/lib/parse-local";
+import { parseBillLocally, parseLocally } from "@/lib/parse-local";
 import { requireShop } from "@/lib/auth";
 import { getQuota, spendQuota, QUOTA_MESSAGES } from "@/lib/quota";
 
@@ -14,6 +14,13 @@ price_sen is the UNIT price in sen. If the line gives one total instead of unit 
 put the whole amount on the last item's unit price so items sum correctly when quantity is 1.
 Never invent items or customers.`;
 
+const BILL_PARSE_SYSTEM = `You parse casual Malaysian shop order lines (BM, English or Manglish) into strict JSON.
+Input is a short order like "2 roti 1 milo 8.50".
+Return JSON: {"items":[{"name":string,"qty":integer,"price_sen":integer}]}.
+price_sen is the UNIT price in sen. If the line gives one total instead of unit prices,
+put the whole amount on the last item's unit price so items sum correctly when quantity is 1.
+Never invent items.`;
+
 export async function POST(req: NextRequest) {
   const guard = await requireShop("parse.line");
   if (!guard.ok) return guard.res;
@@ -23,8 +30,8 @@ export async function POST(req: NextRequest) {
 
   if (!line) return NextResponse.json({ error: "line required" }, { status: 400 });
 
-  // Deterministic fallback: "Name 2 roti 1 milo 8.50" style.
-  const fallback = parseLocally(line);
+  // Deterministic fallback: "Name 2 roti 1 milo 8.50" (or "2 roti 1 milo 8.50" in bill mode).
+  const fallback = mode === "bill" ? parseBillLocally(line) : parseLocally(line);
   if (!ilmuAvailable()) {
     if (!fallback) {
       return NextResponse.json(
@@ -46,7 +53,7 @@ export async function POST(req: NextRequest) {
   try {
     const result = await ilmuJson({
       model: MODEL_MINI,
-      system: PARSE_SYSTEM,
+      system: mode === "bill" ? BILL_PARSE_SYSTEM : PARSE_SYSTEM,
       user: line,
       validate: (raw) => {
         const parsed = JSON.parse(raw);
