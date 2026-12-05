@@ -1,12 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 interface Parsed {
   customer: string;
   items: { name: string; qty: number; price_sen: number }[];
 }
+
+interface CatatItem {
+  id: string;
+  customer_nickname: string;
+  amount_sen: number;
+  items: { name: string; qty: number; price_sen: number }[];
+  created_at: string;
+  code: string;
+  important: boolean;
+  finished: boolean;
+}
+
+type FilterMode = "all" | "important" | "unfinished" | "finished";
 
 function rm(sen: number): string {
   return (sen / 100).toFixed(2);
@@ -15,15 +28,43 @@ function rm(sen: number): string {
 export default function AddDebtPage() {
   const [line, setLine] = useState("");
   const [parsed, setParsed] = useState<Parsed | null>(null);
+  const [important, setImportant] = useState(false);
+  const [finished, setFinished] = useState(false);
   const [source, setSource] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [phone, setPhone] = useState("");
   const [copied, setCopied] = useState(false);
-  const [done, setDone] = useState<{ wa_link: string | null; confirm_url: string; view_url: string; code: string; amount: number } | null>(null);
+  const [done, setDone] = useState<{ wa_link: string | null; confirm_url: string; view_url: string; code: string; amount: number; important: boolean; finished: boolean } | null>(null);
+  const [debts, setDebts] = useState<CatatItem[]>([]);
+  const [filter, setFilter] = useState<FilterMode>("all");
+
+  useEffect(() => {
+    fetch("/api/entries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "debt.list" }),
+    })
+      .then((r) => r.json())
+      .then((d) => setDebts(d.debts ?? []))
+      .catch(() => {});
+  }, []);
+
+  async function refreshDebts() {
+    const res = await fetch("/api/entries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "debt.list" }),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      setDebts(json.debts ?? []);
+    }
+  }
 
   async function parse() {
     setBusy(true); setError(""); setParsed(null); setDone(null);
+    setImportant(false); setFinished(false);
     try {
       const res = await fetch("/api/parse", {
         method: "POST",
@@ -48,13 +89,31 @@ export default function AddDebtPage() {
     const res = await fetch("/api/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "debt.create", customer_nickname: parsed.customer, customer_phone: phone, items: parsed.items, total_sen: total }),
+      body: JSON.stringify({
+        action: "debt.create",
+        customer_nickname: parsed.customer,
+        customer_phone: phone,
+        items: parsed.items,
+        total_sen: total,
+        important,
+        finished,
+      }),
     });
     const json = await res.json();
     setBusy(false);
     if (res.ok) {
-      setDone({ wa_link: json.wa_link ?? null, confirm_url: json.confirm_url, view_url: json.view_url ?? "", code: json.code, amount: total });
+      setDone({
+        wa_link: json.wa_link ?? null,
+        confirm_url: json.confirm_url,
+        view_url: json.view_url ?? "",
+        code: json.code,
+        amount: total,
+        important: Boolean(json.flags?.important),
+        finished: Boolean(json.flags?.finished),
+      });
       setParsed(null); setLine(""); setPhone(""); setCopied(false);
+      setImportant(false); setFinished(false);
+      void refreshDebts();
     } else {
       setError(json.error ?? "gagal simpan");
     }
@@ -70,6 +129,18 @@ export default function AddDebtPage() {
     }
   }
 
+  async function toggleFlag(id: string, field: "important" | "finished", value: boolean) {
+    setDebts((prev) => prev.map((d) => (d.id === id ? { ...d, [field]: value } : d)));
+    const res = await fetch("/api/entries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "entry.set_flags", entry_id: id, [field]: value }),
+    });
+    if (!res.ok) {
+      void refreshDebts();
+    }
+  }
+
   function editItem(idx: number, field: "name" | "qty" | "price_sen", value: string) {
     if (!parsed) return;
     const items = [...parsed.items];
@@ -81,8 +152,15 @@ export default function AddDebtPage() {
 
   const total = parsed?.items.reduce((t, i) => t + i.qty * i.price_sen, 0) ?? 0;
 
+  const filteredDebts = debts.filter((d) => {
+    if (filter === "important") return d.important;
+    if (filter === "unfinished") return !d.finished;
+    if (filter === "finished") return d.finished;
+    return true;
+  });
+
   return (
-    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-lg mx-auto">
+    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-lg mx-auto pb-16">
       <div className="flex items-center gap-2 mb-4">
         <Link href="/" className="text-blue-400">← Utama</Link>
         <h1 className="text-xl font-bold">Catat Cepat</h1>
@@ -135,7 +213,49 @@ export default function AddDebtPage() {
               </li>
             ))}
           </ul>
-          <div className="mt-3 flex justify-between font-bold">
+
+          <div className="mt-4 space-y-2">
+            <div>
+              <p className="text-xs text-muted mb-1">Keutamaan:</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setImportant(false)}
+                  className={`rounded-xl py-2 text-sm font-medium ${!important ? "bg-slate-600 text-white" : "surface border"}`}
+                >
+                  Tidak penting
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImportant(true)}
+                  className={`rounded-xl py-2 text-sm font-medium ${important ? "bg-amber-500 text-white" : "surface border"}`}
+                >
+                  ⭐ Penting
+                </button>
+              </div>
+            </div>
+            <div>
+              <p className="text-xs text-muted mb-1">Status:</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFinished(false)}
+                  className={`rounded-xl py-2 text-sm font-medium ${!finished ? "bg-blue-600 text-white" : "surface border"}`}
+                >
+                  Belum selesai
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFinished(true)}
+                  className={`rounded-xl py-2 text-sm font-medium ${finished ? "bg-emerald-600 text-white" : "surface border"}`}
+                >
+                  ✅ Selesai
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 flex justify-between font-bold">
             <span>Jumlah (dikira oleh kod)</span>
             <span>RM{rm(total)}</span>
           </div>
@@ -147,7 +267,13 @@ export default function AddDebtPage() {
 
       {done && (
         <div className="mt-6 rounded-xl bg-emerald-900/30 border border-emerald-600 p-4">
-          <p className="font-semibold text-emerald-300">Hutang dicatat ✅</p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className="font-semibold text-emerald-300">Hutang dicatat ✅</p>
+            {done.important && <span className="text-xs bg-amber-500/20 text-amber-300 rounded px-1.5 py-0.5">⭐ Penting</span>}
+            <span className={`text-xs rounded px-1.5 py-0.5 ${done.finished ? "bg-emerald-500/20 text-emerald-300" : "bg-blue-500/20 text-blue-300"}`}>
+              {done.finished ? "✅ Selesai" : "Belum selesai"}
+            </span>
+          </div>
           <p className="text-sm text-emerald-300 mt-1">Jumlah: RM{rm(done.amount)} · Kod resit: <span className="font-mono font-bold">{done.code}</span></p>
           {done.wa_link ? (
             <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl bg-green-600 text-white py-3 font-semibold">
@@ -166,6 +292,85 @@ export default function AddDebtPage() {
             <p className="text-xs text-muted mt-1 break-all">Pautan kekal pelanggan: {done.view_url}</p>
           )}
         </div>
+      )}
+
+      {debts.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-base font-bold mb-2">Senarai Catat Hutang</h2>
+          <div className="grid grid-cols-4 gap-1.5 mb-3 text-xs">
+            {(
+              [
+                ["all", `Semua (${debts.length})`],
+                ["important", `⭐ Penting (${debts.filter((d) => d.important).length})`],
+                ["unfinished", `Belum (${debts.filter((d) => !d.finished).length})`],
+                ["finished", `Selesai (${debts.filter((d) => d.finished).length})`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilter(key)}
+                className={`rounded-lg py-1.5 px-1 font-medium ${filter === key ? "bg-blue-600 text-white" : "surface border"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <ul className="space-y-3">
+            {filteredDebts.map((d) => (
+              <li key={d.id} className="rounded-xl surface border p-4">
+                <div className="flex justify-between items-start gap-2">
+                  <div>
+                    <div className="font-semibold flex items-center gap-1.5 flex-wrap">
+                      <span>{d.customer_nickname}</span>
+                      {d.important && (
+                        <span className="text-xs bg-amber-500/20 text-amber-400 rounded px-1.5 py-0.5">
+                          ⭐ Penting
+                        </span>
+                      )}
+                      <span
+                        className={`text-xs rounded px-1.5 py-0.5 ${
+                          d.finished ? "bg-emerald-500/20 text-emerald-400" : "bg-blue-500/20 text-blue-400"
+                        }`}
+                      >
+                        {d.finished ? "✅ Selesai" : "Belum selesai"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted mt-0.5">
+                      {d.items.map((i) => `${i.name} x${i.qty}`).join(", ")} · <span className="font-mono">{d.code}</span>
+                    </p>
+                  </div>
+                  <div className="font-bold whitespace-nowrap">RM{rm(d.amount_sen)}</div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => toggleFlag(d.id, "important", !d.important)}
+                    className={`rounded-lg py-1.5 font-medium ${
+                      d.important ? "bg-amber-500 text-white" : "surface border"
+                    }`}
+                  >
+                    {d.important ? "⭐ Penting (tukar)" : "Tandakan penting"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleFlag(d.id, "finished", !d.finished)}
+                    className={`rounded-lg py-1.5 font-medium ${
+                      d.finished ? "bg-emerald-600 text-white" : "surface border"
+                    }`}
+                  >
+                    {d.finished ? "✅ Selesai (tukar)" : "Tandakan selesai"}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {filteredDebts.length === 0 && (
+            <p className="text-sm text-muted text-center py-4">Tiada catat dalam tapisan ini.</p>
+          )}
+        </section>
       )}
     </main>
   );

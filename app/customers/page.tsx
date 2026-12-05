@@ -12,6 +12,8 @@ interface Summary {
     entry_count: number;
     unconfirmed: number;
     disputed: boolean;
+    important_count?: number;
+    unfinished_count?: number;
   }[];
   totals: { today: number; week: number; month: number; outstanding: number };
 }
@@ -98,10 +100,16 @@ export default function CustomersPage() {
           <li key={c.id} className="rounded-xl surface border p-4 sm:p-5">
             <div className="flex justify-between items-start">
               <div>
-                <div className="font-semibold flex items-center gap-2">
+                <div className="font-semibold flex items-center gap-2 flex-wrap">
                   {c.nickname}
                   {c.disputed && <span className="text-xs bg-red-100 text-red-400 rounded px-1.5 py-0.5">Tak betul</span>}
                   {c.unconfirmed > 0 && <span className="text-xs bg-amber-100 text-amber-300 rounded px-1.5 py-0.5">{c.unconfirmed} belum sah</span>}
+                  {(c.important_count ?? 0) > 0 && (
+                    <span className="text-xs bg-amber-500/20 text-amber-400 rounded px-1.5 py-0.5">⭐ {c.important_count} penting</span>
+                  )}
+                  {(c.unfinished_count ?? 0) > 0 && (
+                    <span className="text-xs bg-blue-500/20 text-blue-400 rounded px-1.5 py-0.5">{c.unfinished_count} belum selesai</span>
+                  )}
                 </div>
                 <div className="text-xs text-muted">{c.entry_count} catatan</div>
               </div>

@@ -41,6 +41,11 @@ export interface UsageEvent {
   created_at: string;
 }
 
+export interface EntryFlags {
+  important: boolean;
+  finished: boolean;
+}
+
 export interface DB {
   shops: Shop[];
   customers: Customer[];
@@ -48,13 +53,14 @@ export interface DB {
   entries: ChainEntry[];
   confirm_tokens: Record<string, { customer_id: string; entry_id: string; used: boolean }>;
   usage: UsageEvent[];
+  entry_flags: Record<string, EntryFlags>;
 }
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "db.json");
 
 function emptyDB(): DB {
-  return { shops: [], customers: [], bills: [], entries: [], confirm_tokens: {}, usage: [] };
+  return { shops: [], customers: [], bills: [], entries: [], confirm_tokens: {}, usage: [], entry_flags: {} };
 }
 
 function loadLocal(): DB {
@@ -293,6 +299,79 @@ export async function appendEntry(input: {
   saveLocal(db);
   void logUsage(input.shop_id, `entry_${input.type}`);
   return entry;
+}
+
+// ---------- entry flags (important / finished status for catat) ----------
+
+const DEFAULT_FLAGS: EntryFlags = { important: false, finished: false };
+
+export async function getEntryFlagsMap(entryIds: string[]): Promise<Record<string, EntryFlags>> {
+  if (entryIds.length === 0) return {};
+  if (useSupabase()) {
+    try {
+      const { data, error } = await sb()
+        .from("entry_flags")
+        .select("entry_id, important, finished")
+        .in("entry_id", entryIds);
+      if (error || !data) return {};
+      const out: Record<string, EntryFlags> = {};
+      for (const row of data as { entry_id: string; important: boolean; finished: boolean }[]) {
+        out[row.entry_id] = { important: Boolean(row.important), finished: Boolean(row.finished) };
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+  const db = getLocal();
+  const out: Record<string, EntryFlags> = {};
+  for (const id of entryIds) {
+    if (db.entry_flags?.[id]) out[id] = db.entry_flags[id];
+  }
+  return out;
+}
+
+export async function getEntryFlags(entryId: string): Promise<EntryFlags> {
+  const map = await getEntryFlagsMap([entryId]);
+  return map[entryId] ?? { ...DEFAULT_FLAGS };
+}
+
+export async function setEntryFlags(
+  entryId: string,
+  patch: Partial<EntryFlags>
+): Promise<EntryFlags> {
+  const current = await getEntryFlags(entryId);
+  const next: EntryFlags = {
+    important: patch.important !== undefined ? Boolean(patch.important) : current.important,
+    finished: patch.finished !== undefined ? Boolean(patch.finished) : current.finished,
+  };
+  if (useSupabase()) {
+    try {
+      await sb()
+        .from("entry_flags")
+        .upsert({ entry_id: entryId, important: next.important, finished: next.finished }, { onConflict: "entry_id" });
+    } catch {
+      // Ignore if migration 0002_entry_flags has not been applied yet.
+    }
+    return next;
+  }
+  const db = getLocal();
+  if (!db.entry_flags) db.entry_flags = {};
+  db.entry_flags[entryId] = next;
+  saveLocal(db);
+  return next;
+}
+
+export async function entriesForShop(shopId: string, type?: EntryType): Promise<ChainEntry[]> {
+  if (useSupabase()) {
+    let q = sb().from("entries").select("*").eq("shop_id", shopId);
+    if (type) q = q.eq("type", type);
+    const { data } = await q.order("created_at", { ascending: false }).limit(200);
+    return (data ?? []) as ChainEntry[];
+  }
+  return getLocal()
+    .entries.filter((e) => e.shop_id === shopId && (!type || e.type === type))
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 }
 
 // ---------- bills ----------
