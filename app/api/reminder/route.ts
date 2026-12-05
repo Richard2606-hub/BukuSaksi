@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCustomer, entriesForCustomer, listCustomers, logUsage } from "@/lib/store";
 import { balanceSen } from "@/lib/chain";
-import { toneCheck } from "@/lib/pengawal";
+import { scrubForPrivacy, toneCheck } from "@/lib/pengawal";
 import { ilmuAvailable, ilmuJson, MODEL_FLAGSHIP } from "@/lib/ilmu";
 import { senToDisplay } from "@/lib/totals";
-import { waLink } from "@/lib/wa";
+import { waLinkOrNull } from "@/lib/wa";
 import { requireShop } from "@/lib/auth";
 import { belongsToShop } from "@/lib/roles";
 import { getQuota, spendQuota, QUOTA_MESSAGES } from "@/lib/quota";
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const local = async (extra: Record<string, unknown> = {}) => NextResponse.json({
     draft: fallback,
     tone_check: toneCheck(fallback, await otherNames(shop.id, customer_id)),
-    wa_link: waLink(customer.phone_e164, fallback),
+    wa_link: waLinkOrNull(customer.phone_e164, fallback),
     source: "local",
     ...extra,
   });
@@ -55,18 +55,18 @@ export async function POST(req: NextRequest) {
       model: MODEL_FLAGSHIP,
       system: `You write short WhatsApp payment reminders for Malaysian small shops. Return strict JSON only: {"message": string}.
 Rules: max 4 short lines. Mention the amount and say thank you. Never threaten, never shame, never mention other customers, never give deadlines with consequences.`,
-      user: `Shop: ${shop.name}. Customer nickname: ${customer.nickname}. Amount owed: RM${senToDisplay(balance)}.
+      user: `Shop: ${shop.name}. Customer nickname: ${customer.nickname}. Amount owed: ${senToDisplay(balance)}.
 Tone: ${toneDesc}. Language: ${langDesc}. Write the reminder.`,
       validate: (raw) => JSON.parse(raw) as { message: string },
     });
 
-    const message = String(draft.message ?? "").slice(0, 600);
+    const message = scrubForPrivacy(String(draft.message ?? "").slice(0, 600));
     const check = toneCheck(message, await otherNames(shop.id, customer_id));
     await logUsage(shop.id, "reminder_drafted", `${tone}/${language}/ok=${check.ok}`);
     return NextResponse.json({
       draft: message,
       tone_check: check,
-      wa_link: waLink(customer.phone_e164, message),
+      wa_link: waLinkOrNull(customer.phone_e164, message),
       source: "ilmu",
       quota,
     });
@@ -88,6 +88,11 @@ function fallbackReminder(nickname: string, amount: string, tone: string, langua
     return tone === "lembut"
       ? `Hi ${nickname}! Just a small note from us — your balance is ${amount}. No rush, whenever you're ready. Thank you!`
       : `Hi ${nickname}! Your current balance is ${amount}. Do drop by when you're free. Thank you!`;
+  }
+  if (language === "manglish") {
+    return tone === "lembut"
+      ? `Hi ${nickname}! Just a gentle reminder, your balance is ${amount}. Takpe, settle bila free ya. Thank you!`
+      : `Hi ${nickname}! Your current balance is ${amount}. Boleh settle bila senang nanti ya. Thanks!`;
   }
   return tone === "lembut"
     ? `Hai ${nickname}! Ingat je, baki anda ${amount}. Tak mengapa, bila ada masa je. Terima kasih banyak!`
