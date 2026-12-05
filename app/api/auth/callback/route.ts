@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { isAllowedOwner } from "@/lib/auth";
-import { getMembership, linkMemberUser } from "@/lib/store";
+import { linkMemberUser, listMemberships } from "@/lib/store";
 
 // Sign-in callback (email link or Google): exchanges the code for a session cookie,
-// then sends a new owner to set up their shop, and everyone else where they were going.
+// then sends someone with no shop to set one up, and everyone else where they were going.
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
@@ -36,13 +36,13 @@ export async function GET(req: NextRequest) {
   if (error || !data.user?.email) return go("/login?error=link");
   if (!isAllowedOwner(data.user.email)) return go("/login?error=not_allowed");
 
-  const member = await getMembership(data.user.email);
-  if (!member) {
-    // New owner: keep the session cookies, but go to shop setup first.
+  const members = await listMemberships(data.user.email);
+  if (members.length === 0) {
+    // In no shop yet (not even as a helper): keep the session cookies, set up a shop first.
     response.headers.set("Location", new URL("/setup", url.origin).toString());
     return response;
   }
-  if (!member.user_id) await linkMemberUser(data.user.email, data.user.id);
+  if (members.some((m) => !m.user_id)) await linkMemberUser(data.user.email, data.user.id);
   return response;
 }
 

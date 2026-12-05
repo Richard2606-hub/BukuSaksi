@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canDo, normaliseEmail, belongsToShop, cleanShopName, SHOP_NAME_MAX } from "@/lib/roles";
+import { canDo, normaliseEmail, belongsToShop, cleanShopName, SHOP_NAME_MAX, pickCurrentShop, MAX_HELPERS, MAX_OWNED_SHOPS } from "@/lib/roles";
 
 describe("canDo (who may do what in a shop)", () => {
   it("lets the owner do everything", () => {
@@ -52,5 +52,36 @@ describe("cleanShopName", () => {
   it("accepts the limits", () => {
     expect(cleanShopName("Ah")).toBe("Ah");
     expect(cleanShopName("x".repeat(SHOP_NAME_MAX))).toHaveLength(SHOP_NAME_MAX);
+  });
+});
+
+describe("pickCurrentShop (several shops per person)", () => {
+  const owned = { shop_id: "own", role: "owner" as const };
+  const owned2 = { shop_id: "own2", role: "owner" as const };
+  const helping = { shop_id: "help", role: "helper" as const };
+
+  it("uses the shop the person picked, owned or helping", () => {
+    expect(pickCurrentShop([owned, helping], "help")).toBe(helping);
+    expect(pickCurrentShop([owned, owned2], "own2")).toBe(owned2);
+  });
+
+  it("ignores a pick for a shop they no longer belong to", () => {
+    expect(pickCurrentShop([helping, owned], "removed-shop")).toBe(owned);
+  });
+
+  it("defaults to their first owned shop, then a shop they help in", () => {
+    expect(pickCurrentShop([helping, owned], undefined)).toBe(owned);
+    expect(pickCurrentShop([helping], undefined)).toBe(helping);
+  });
+
+  it("returns nothing for someone in no shop", () => {
+    expect(pickCurrentShop([], "x")).toBeUndefined();
+  });
+});
+
+describe("shop limits", () => {
+  it("allows 2 helpers per shop and 5 owned shops per person", () => {
+    expect(MAX_HELPERS).toBe(2);
+    expect(MAX_OWNED_SHOPS).toBe(5);
   });
 });

@@ -20,8 +20,7 @@ export default function SetupPage() {
     });
     const json = await res.json().catch(() => ({}));
     setBusy(false);
-    // 409 "already has a shop" also means there is nothing left to set up.
-    if (res.ok || res.status === 409) {
+    if (res.ok) {
       router.push("/");
       router.refresh();
     } else {
@@ -33,7 +32,7 @@ export default function SetupPage() {
     <ModuleShell title="Sediakan kedai anda" path="/setup">
       <div className="rounded-2xl surface border p-6">
         <p className="text-sm text-muted mb-4">
-          Langkah terakhir. Kedai anda bermula kosong, dan hanya anda yang boleh melihatnya.
+          Kedai baharu bermula kosong. Anda pemiliknya, dan hanya anda serta pembantu yang anda tambah boleh melihatnya.
         </p>
         <label htmlFor="shop-name" className="text-sm text-[var(--text)]">Nama kedai</label>
         <input
@@ -54,7 +53,9 @@ export default function SetupPage() {
         >
           {busy ? "Menyediakan…" : "Mula guna Buku Saksi"}
         </button>
-        <p className="text-xs text-muted mt-3">Anda boleh tukar nama kedai kemudian di Akaun.</p>
+        <p className="text-xs text-muted mt-3">
+          Anda boleh tukar nama kedai, tambah pembantu dan tukar antara kedai di Akaun.
+        </p>
       </div>
     </ModuleShell>
   );

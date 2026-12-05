@@ -2,8 +2,18 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getMembership, getShopById, linkMemberUser, localDevShop, type Shop } from "./store";
-import { canDo, type ShopRole } from "./roles";
+import { getShopById, linkMemberUser, listMemberships, localDevShop, type Shop } from "./store";
+import { canDo, pickCurrentShop, type ShopRole } from "./roles";
+
+// Remembers which shop a person who belongs to several is working in.
+export const CURRENT_SHOP_COOKIE = "bs_shop";
+export const SHOP_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge: 60 * 60 * 24 * 365,
+};
 
 export function supabaseServer() {
   return createServerClient(
@@ -65,17 +75,34 @@ export interface ShopContext {
   email: string;
 }
 
-// The signed-in person's shop and role, or null when they have no shop yet.
-// Local dev without Supabase: no sign-in, one shop, owner role.
+export interface MyShop {
+  shop: Shop;
+  role: ShopRole;
+}
+
+// Every shop the signed-in person belongs to (owned and helping), for the shop switcher.
+export async function getMyShops(): Promise<MyShop[]> {
+  if (!process.env.SUPABASE_URL) return [{ shop: await localDevShop(), role: "owner" }];
+  const user = await getSessionUser();
+  if (!user) return [];
+  const members = await listMemberships(user.email);
+  const shops = await Promise.all(members.map((m) => getShopById(m.shop_id)));
+  return members.flatMap((m, i) => (shops[i] ? [{ shop: shops[i]!, role: m.role }] : []));
+}
+
+// The shop the signed-in person is working in, and their role there; null when they
+// belong to no shop yet. Local dev without Supabase: no sign-in, one shop, owner role.
 export async function getShopContext(): Promise<ShopContext | null> {
   if (!process.env.SUPABASE_URL) {
     return { shop: await localDevShop(), role: "owner", email: "dev@local" };
   }
   const user = await getSessionUser();
   if (!user) return null;
-  const member = await getMembership(user.email);
+  const members = await listMemberships(user.email);
+  if (members.some((m) => !m.user_id)) await linkMemberUser(user.email, user.id);
+  const chosen = (await cookies()).get(CURRENT_SHOP_COOKIE)?.value;
+  const member = pickCurrentShop(members, chosen);
   if (!member) return null;
-  if (!member.user_id) await linkMemberUser(user.email, user.id);
   const shop = await getShopById(member.shop_id);
   if (!shop) return null;
   return { shop, role: member.role, email: user.email };

@@ -99,10 +99,9 @@ function getLocal(): DB {
   return memory;
 }
 
-// ---------- shops (option B: one shop per owner) ----------
-// There is no global "current shop". Owner routes get their shop from the
-// signed-in member (lib/auth.ts requireShop); the customer page gets it from
-// the customer behind its link.
+// ---------- shops ----------
+// There is no global shop. Owner routes get the signed-in person's chosen shop
+// (lib/auth.ts requireShop); the customer page gets it from the customer behind its link.
 
 export async function getShopById(id: string): Promise<Shop | undefined> {
   if (useSupabase()) {
@@ -143,6 +142,7 @@ export async function renameShop(shopId: string, name: string): Promise<Shop | u
 }
 
 // ---------- shop members (owner / helper) ----------
+// One person (email) can own several shops and help in others: one row per (email, shop).
 
 export interface ShopMember {
   email: string;
@@ -152,31 +152,53 @@ export interface ShopMember {
   created_at: string;
 }
 
-export async function getMembership(email: string): Promise<ShopMember | undefined> {
+const memberKey = (email: string, shopId: string) => `${normaliseEmail(email)}|${shopId}`;
+
+// Every shop this person belongs to, oldest first.
+export async function listMemberships(email: string): Promise<ShopMember[]> {
   const key = normaliseEmail(email);
   if (useSupabase()) {
-    const { data, error } = await sb().from("shop_members").select("*").eq("email", key).maybeSingle();
+    const { data, error } = await sb()
+      .from("shop_members").select("*").eq("email", key).order("created_at", { ascending: true });
     if (error) throw new Error(`membership lookup failed: ${error.message}`);
-    return (data ?? undefined) as ShopMember | undefined;
+    return (data ?? []) as ShopMember[];
   }
-  return getLocal().members[key];
+  return Object.values(getLocal().members)
+    .filter((m) => m.email === key)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
 
-// Fill in the auth user id the first time a member signs in.
+// Everyone in one shop: the owner first, then helpers.
+export async function listShopMembers(shopId: string): Promise<ShopMember[]> {
+  let rows: ShopMember[];
+  if (useSupabase()) {
+    const { data, error } = await sb().from("shop_members").select("*").eq("shop_id", shopId);
+    if (error) throw new Error(`member list failed: ${error.message}`);
+    rows = (data ?? []) as ShopMember[];
+  } else {
+    rows = Object.values(getLocal().members).filter((m) => m.shop_id === shopId);
+  }
+  return rows.sort((a, b) =>
+    a.role === b.role ? a.created_at.localeCompare(b.created_at) : a.role === "owner" ? -1 : 1
+  );
+}
+
+// Fill in the auth user id the first time a member signs in (for every shop they're in).
 export async function linkMemberUser(email: string, userId: string): Promise<void> {
   const key = normaliseEmail(email);
   if (useSupabase()) {
     await sb().from("shop_members").update({ user_id: userId }).eq("email", key).is("user_id", null);
     return;
   }
-  const m = getLocal().members[key];
-  if (m && !m.user_id) {
-    m.user_id = userId;
-    saveLocal(getLocal());
+  const db = getLocal();
+  let changed = false;
+  for (const m of Object.values(db.members)) {
+    if (m.email === key && !m.user_id) { m.user_id = userId; changed = true; }
   }
+  if (changed) saveLocal(db);
 }
 
-// First sign-in of a new owner: create their shop and make them its owner.
+// Create a shop and make this person its owner (first shop or another one).
 export async function createShopWithOwner(name: string, email: string, userId: string | null): Promise<Shop> {
   const key = normaliseEmail(email);
   if (useSupabase()) {
@@ -196,9 +218,50 @@ export async function createShopWithOwner(name: string, email: string, userId: s
   const db = getLocal();
   const shop: Shop = { id: randomUUID(), name, duitnow_qr_path: null, created_at: new Date().toISOString() };
   db.shops.push(shop);
-  db.members[key] = { email: key, shop_id: shop.id, role: "owner", user_id: userId, created_at: shop.created_at };
+  db.members[memberKey(key, shop.id)] = { email: key, shop_id: shop.id, role: "owner", user_id: userId, created_at: shop.created_at };
   saveLocal(db);
   return shop;
+}
+
+// The owner invites a helper by email. They get access when they sign in with that email.
+export async function addHelper(shopId: string, email: string): Promise<ShopMember> {
+  const key = normaliseEmail(email);
+  if (useSupabase()) {
+    const { data, error } = await sb()
+      .from("shop_members")
+      .insert({ email: key, shop_id: shopId, role: "helper" })
+      .select()
+      .single();
+    if (error) throw new Error(`helper add failed: ${error.message}`);
+    await logUsage(shopId, "helper_added");
+    return data as ShopMember;
+  }
+  const db = getLocal();
+  const m: ShopMember = { email: key, shop_id: shopId, role: "helper", user_id: null, created_at: new Date().toISOString() };
+  db.members[memberKey(key, shopId)] = m;
+  saveLocal(db);
+  return m;
+}
+
+// Removes a helper only; the owner row can never be removed this way.
+export async function removeHelper(shopId: string, email: string): Promise<boolean> {
+  const key = normaliseEmail(email);
+  if (useSupabase()) {
+    const { data, error } = await sb()
+      .from("shop_members")
+      .delete()
+      .eq("shop_id", shopId).eq("email", key).eq("role", "helper")
+      .select();
+    if (error) throw new Error(`helper remove failed: ${error.message}`);
+    if (data?.length) await logUsage(shopId, "helper_removed");
+    return Boolean(data?.length);
+  }
+  const db = getLocal();
+  const k = memberKey(key, shopId);
+  if (db.members[k]?.role !== "helper") return false;
+  delete db.members[k];
+  saveLocal(db);
+  return true;
 }
 
 // ---------- customers ----------

@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser, requireShop } from "@/lib/auth";
-import { createShopWithOwner, getMembership, renameShop } from "@/lib/store";
-import { cleanShopName, SHOP_NAME_MAX } from "@/lib/roles";
+import { CURRENT_SHOP_COOKIE, SHOP_COOKIE_OPTIONS, getSessionUser, requireShop } from "@/lib/auth";
+import { createShopWithOwner, listMemberships, renameShop } from "@/lib/store";
+import { cleanShopName, MAX_OWNED_SHOPS, SHOP_NAME_MAX } from "@/lib/roles";
 
 const BAD_NAME = () =>
   NextResponse.json({ error: `Nama kedai mesti 2 hingga ${SHOP_NAME_MAX} aksara.` }, { status: 400 });
 
-// POST: first sign-in of a new owner creates their own empty shop (option B).
+// POST: any signed-in person creates a shop they own (their first, or another one).
 export async function POST(req: NextRequest) {
   if (!process.env.SUPABASE_URL) {
     return NextResponse.json({ error: "Log masuk dimatikan secara lokal." }, { status: 400 });
@@ -18,15 +18,21 @@ export async function POST(req: NextRequest) {
   const name = cleanShopName(body?.name);
   if (!name) return BAD_NAME();
 
-  // One shop per person: an owner or helper who already belongs to a shop can't make another.
-  if (await getMembership(user.email)) {
-    return NextResponse.json({ error: "Anda sudah mempunyai kedai." }, { status: 409 });
+  const owned = (await listMemberships(user.email)).filter((m) => m.role === "owner").length;
+  if (owned >= MAX_OWNED_SHOPS) {
+    return NextResponse.json(
+      { error: `Anda sudah memiliki ${MAX_OWNED_SHOPS} kedai, iaitu had maksimum.` },
+      { status: 409 }
+    );
   }
   const shop = await createShopWithOwner(name, user.email, user.id);
-  return NextResponse.json({ shop: { id: shop.id, name: shop.name } });
+  // Start working in the new shop straight away.
+  const res = NextResponse.json({ shop: { id: shop.id, name: shop.name } });
+  res.cookies.set(CURRENT_SHOP_COOKIE, shop.id, SHOP_COOKIE_OPTIONS);
+  return res;
 }
 
-// PATCH: the owner renames their shop.
+// PATCH: the owner renames the shop they're working in.
 export async function PATCH(req: NextRequest) {
   const guard = await requireShop("shop.rename");
   if (!guard.ok) return guard.res;

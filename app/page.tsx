@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getOwner, getShopContext } from "@/lib/auth";
+import { getMyShops, getOwner, getShopContext } from "@/lib/auth";
 import AccountLink from "./account-link";
 import ThemeToggle from "./theme-toggle";
 import { HomeIcon } from "./home-icons";
@@ -21,7 +21,9 @@ const shortcuts = [
   { href: "/account", label: "Akaun", icon: "person" },
 ] as const;
 
-function LedgerHome({ email }: { email?: string }) {
+interface CurrentShop { name: string; role: "owner" | "helper"; count: number }
+
+function LedgerHome({ email, shop }: { email?: string; shop?: CurrentShop }) {
   return (
     <div className={email ? "ledger owner" : "ledger"}>
       <header className="ledger-header">
@@ -37,9 +39,16 @@ function LedgerHome({ email }: { email?: string }) {
       <main className="ledger-wrap ledger-main">
         <section className="ledger-hero">
           <div>
-            <div className="ledger-kicker">Buku 555 digital</div>
+            <div className="ledger-kicker">{shop ? shop.name : "Buku 555 digital"}</div>
             <h1>Hutang dicatat,<br />pelanggan jadi saksi.</h1>
-            <p>Bil, hutang dan peringatan untuk kedai anda.</p>
+            {shop ? (
+              <p>
+                {shop.role === "owner" ? "Anda pemilik kedai ini" : "Anda pembantu di kedai ini"}
+                {shop.count > 1 && <> · <Link href="/account" className="underline">Tukar kedai</Link></>}
+              </p>
+            ) : (
+              <p>Bil, hutang dan peringatan untuk kedai anda.</p>
+            )}
           </div>
           <Image className="ledger-art" src="/ledger-555.webp" alt="" width={1000} height={667} sizes="(max-width: 720px) 86px, 43vw" loading="eager" />
         </section>
@@ -64,9 +73,12 @@ function LedgerHome({ email }: { email?: string }) {
 
 async function OwnerHome() {
   const owner = await getOwner();
-  // Signed in but no shop yet (closed the setup page early): finish setup first.
-  if (owner && !(await getShopContext())) redirect("/setup");
-  return <LedgerHome email={owner?.email} />;
+  if (!owner) return <LedgerHome />;
+  const ctx = await getShopContext();
+  // Signed in but in no shop yet (closed the setup page early): finish setup first.
+  if (!ctx) redirect("/setup");
+  const count = (await getMyShops()).length;
+  return <LedgerHome email={owner.email} shop={{ name: ctx.shop.name, role: ctx.role, count }} />;
 }
 
 export default function Home() {

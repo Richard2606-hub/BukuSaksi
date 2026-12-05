@@ -45,11 +45,13 @@ export default function CustomersPage() {
     if (!input) return;
     const sen = Math.round(parseFloat(input) * 100);
     if (!Number.isFinite(sen) || sen <= 0) return;
-    await fetch("/api/entries", {
+    const res = await fetch("/api/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "payment.record", customer_id: customerId, amount_sen: sen }),
     });
+    // e.g. a helper: only the owner may record money received
+    if (!res.ok) window.alert((await res.json().catch(() => ({}))).error ?? "Gagal rekod bayaran.");
     load();
   }
 
