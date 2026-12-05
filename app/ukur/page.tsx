@@ -81,14 +81,18 @@ export default function UkurPage() {
             </>
           )}
           <h2 className="mt-6 font-semibold">Acara terkini</h2>
-          <ul className="mt-2 text-xs text-[var(--text)] space-y-1">
-            {data.recent.map((ev, i) => (
-              <li key={i} className="flex justify-between border-b border-[var(--border)] py-1">
-                <span>{ev.kind}{ev.detail ? ` · ${ev.detail}` : ""}</span>
-                <span className="text-muted">{new Date(ev.created_at).toLocaleTimeString()}</span>
-              </li>
-            ))}
-          </ul>
+          {data.recent.length === 0 ? (
+            <p className="mt-2 text-xs text-muted">Belum ada acara lagi.</p>
+          ) : (
+            <ul className="mt-2 text-xs text-[var(--text)] space-y-1">
+              {data.recent.map((ev, i) => (
+                <li key={i} className="flex justify-between border-b border-[var(--border)] py-1">
+                  <span>{ev.kind}{ev.detail ? ` · ${ev.detail}` : ""}</span>
+                  <span className="text-muted">{new Date(ev.created_at).toLocaleTimeString()}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
     </ModuleShell>

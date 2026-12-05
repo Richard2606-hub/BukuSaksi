@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 interface Parsed {
   customer: string;
   items: { name: string; qty: number; price_sen: number }[];
+  note?: string;
 }
 
 interface CatatItem {
@@ -98,7 +99,7 @@ export default function AddDebtPage() {
         customer_nickname: parsed.customer,
         customer_phone: phone,
         items: parsed.items,
-        total_sen: total,
+        note: parsed.note ?? "",
         important,
         finished,
       }),
@@ -152,6 +153,16 @@ export default function AddDebtPage() {
     if (field === "qty") items[idx].qty = Math.max(1, parseInt(value, 10) || 1);
     if (field === "price_sen") items[idx].price_sen = Math.max(0, Math.round(parseFloat(value) * 100) || 0);
     setParsed({ ...parsed, items });
+  }
+
+  function addItem() {
+    if (!parsed) return;
+    setParsed({ ...parsed, items: [...parsed.items, { name: "", qty: 1, price_sen: 0 }] });
+  }
+
+  function removeItem(idx: number) {
+    if (!parsed || parsed.items.length <= 1) return;
+    setParsed({ ...parsed, items: parsed.items.filter((_, i) => i !== idx) });
   }
 
   const total = parsed?.items.reduce((t, i) => t + i.qty * i.price_sen, 0) ?? 0;
@@ -208,13 +219,19 @@ export default function AddDebtPage() {
           <div className="item-grid item-labels" aria-hidden="true"><span>Item</span><span>Kuantiti</span><span>Harga seunit</span></div>
           <ul className="mt-3 space-y-2">
             {parsed.items.map((item, idx) => (
-              <li key={idx} className="item-grid">
-                <input aria-label="Nama item" value={item.name} onChange={(e) => editItem(idx, "name", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
-                <input aria-label="Kuantiti" type="number" min={1} value={item.qty} onChange={(e) => editItem(idx, "qty", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
-                <PriceInput value={item.price_sen} onChange={(sen) => editItem(idx, "price_sen", String(sen / 100))} />
+              <li key={idx} className="flex items-center gap-1.5">
+                <div className="item-grid flex-1">
+                  <input aria-label="Nama item" value={item.name} onChange={(e) => editItem(idx, "name", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" placeholder="Nama item" />
+                  <input aria-label="Kuantiti" type="number" min={1} value={item.qty} onChange={(e) => editItem(idx, "qty", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
+                  <PriceInput value={item.price_sen} onChange={(sen) => editItem(idx, "price_sen", String(sen / 100))} />
+                </div>
+                {parsed.items.length > 1 && (
+                  <button type="button" onClick={() => removeItem(idx)} aria-label="Buang item" className="px-2 text-sm text-muted hover:text-[var(--red)]">×</button>
+                )}
               </li>
             ))}
           </ul>
+          <button type="button" onClick={addItem} className="mt-2 text-sm mod-link">+ Tambah item</button>
 
           <div className="mt-4 space-y-2">
             <div>

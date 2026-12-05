@@ -12,6 +12,7 @@ interface Row {
   date_text: string;
   paid: boolean;
   confidence: number;
+  include?: boolean;
 }
 
 export default function ImportPage() {
@@ -50,25 +51,40 @@ export default function ImportPage() {
       setError("Foto terlalu besar untuk dihantar — cuba ambil gambar dengan jarak lebih dekat.");
       return;
     }
-    if (res.ok && json.rows?.length) setRows(json.rows);
+    if (res.ok && json.rows?.length) {
+      setRows((json.rows as Row[]).map((r) => ({ ...r, include: !r.paid })));
+    }
     else setError(json.error ?? "Tiada baris dikesan.");
   }
 
   async function saveAll() {
     if (!rows) return;
-    setBusy(true);
+    const toSave = rows.filter((r) => r.include !== false);
+    if (toSave.length === 0) {
+      setError("Tiada baris dipilih untuk disimpan.");
+      return;
+    }
+    setBusy(true); setError("");
     const res = await fetch("/api/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "opening.import", rows }),
+      body: JSON.stringify({ action: "opening.import", rows: toSave }),
     });
+    const json = await res.json().catch(() => ({}));
     setBusy(false);
     if (res.ok) {
       setSaved(true);
       setRows(null);
     } else {
-      setError("Gagal simpan.");
+      setError(json.error ?? "Gagal simpan.");
     }
+  }
+
+  function toggleInclude(idx: number) {
+    if (!rows) return;
+    const next = [...rows];
+    next[idx] = { ...next[idx], include: next[idx].include === false };
+    setRows(next);
   }
 
   function editRow(idx: number, field: "customer" | "item" | "amount", value: string) {
@@ -92,6 +108,7 @@ export default function ImportPage() {
       <div className="photo-review">
         <div className="photo-source">
           <PhotoPicker label={preview ? "Tukar foto" : "Ambil foto halaman buku"} onChange={onFile} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           {preview && <img src={preview} alt="buku 555" className="mt-3 rounded-xl max-h-64 object-cover" />}
           <QuotaNote quota={quota} always />
           {preview && !rows && !saved && (
@@ -107,8 +124,20 @@ export default function ImportPage() {
             <p className="text-sm text-[var(--text)] mb-2">Semak dan betulkan — baris kurang yakin diserlahkan:</p>
             <ul className="space-y-3">
               {rows.map((row, idx) => (
-                <li key={idx} className={`rounded-xl surface border p-3 ${row.confidence < 0.7 ? "border-amber-400 mod-warning" : "border-[var(--border)]"}`}>
-                  {row.confidence < 0.7 && <p className="mod-warning-text text-sm mb-2">Semak bacaan baris ini</p>}
+                <li key={idx} className={`rounded-xl surface border p-3 ${row.include === false ? "opacity-55" : ""} ${row.confidence < 0.7 ? "border-amber-400 mod-warning" : "border-[var(--border)]"}`}>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {row.confidence < 0.7 && <span className="mod-warning-text text-xs font-medium">Semak bacaan baris ini</span>}
+                      {row.paid && <span className="mod-success mod-success-text text-xs rounded px-1.5 py-0.5">Ditanda sudah bayar</span>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleInclude(idx)}
+                      className="text-xs underline mod-link"
+                    >
+                      {row.include === false ? "Sertakan" : "Langkau"}
+                    </button>
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <input value={row.customer} onChange={(e) => editRow(idx, "customer", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm font-semibold" placeholder="nama" />
                     <input type="number" step="0.01" value={(row.amount_sen / 100).toFixed(2)} onChange={(e) => editRow(idx, "amount", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" placeholder="RM" />
@@ -118,8 +147,8 @@ export default function ImportPage() {
                 </li>
               ))}
             </ul>
-            <button onClick={saveAll} disabled={busy} className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
-              Simpan sebagai baki awal
+            <button onClick={saveAll} disabled={busy || !rows.some((r) => r.include !== false)} className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
+              Simpan sebagai baki awal ({rows.filter((r) => r.include !== false).length})
             </button>
           </div>
         )}

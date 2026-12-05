@@ -2,6 +2,7 @@
 
 import { ModuleShell } from "@/app/module-shell";
 import { QuotaNote, useQuota } from "@/app/quota-note";
+import { toneCheck as checkTone } from "@/lib/pengawal";
 import { useEffect, useState } from "react";
 
 interface Customer { id: string; nickname: string; balance_sen: number }
@@ -14,6 +15,7 @@ export default function RemindersPage() {
   const [draft, setDraft] = useState<string | null>(null);
   const [toneCheck, setToneCheck] = useState<{ ok: boolean; problems: string[] } | null>(null);
   const [waLink, setWaLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [quota, setQuota] = useQuota("reminder");
@@ -30,7 +32,7 @@ export default function RemindersPage() {
 
   async function draftReminder() {
     if (!selected) return;
-    setBusy(true); setError(""); setDraft(null); setToneCheck(null);
+    setBusy(true); setError(""); setDraft(null); setToneCheck(null); setCopied(false);
     const res = await fetch("/api/reminder", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -48,6 +50,23 @@ export default function RemindersPage() {
     }
   }
 
+  function onDraftChange(next: string) {
+    setDraft(next);
+    setCopied(false);
+    const others = customers.filter((c) => c.id !== selected).map((c) => c.nickname);
+    setToneCheck(checkTone(next, others));
+  }
+
+  async function copyDraft() {
+    if (!draft) return;
+    try {
+      await navigator.clipboard.writeText(draft);
+      setCopied(true);
+    } catch {
+      // Clipboard unavailable: textarea remains selectable.
+    }
+  }
+
   return (
     <ModuleShell title="Peringatan" path="/reminders">
       <QuotaNote quota={quota} />
@@ -62,19 +81,19 @@ export default function RemindersPage() {
 
       <p className="field-heading">Nada</p>
       <div className="mt-3 grid grid-cols-3 gap-2">
-        {(["lembut", "biasa", "tegas"] as const).map((t) => (
+        {([["lembut", "Lembut"], ["biasa", "Biasa"], ["tegas", "Tegas"]] as const).map(([t, label]) => (
           <button key={t} aria-pressed={tone === t} onClick={() => setTone(t)}
             className={`rounded-xl py-2 text-sm font-medium ${tone === t ? "mod-button" : "surface border"}`}>
-            {t}
+            {label}
           </button>
         ))}
       </div>
       <p className="field-heading">Bahasa</p>
       <div className="mt-2 grid grid-cols-3 gap-2">
-        {(["bm", "english", "manglish"] as const).map((l) => (
+        {([["bm", "BM"], ["english", "English"], ["manglish", "Manglish"]] as const).map(([l, label]) => (
           <button key={l} aria-pressed={language === l} onClick={() => setLanguage(l)}
             className={`rounded-xl py-2 text-sm font-medium ${language === l ? "mod-button" : "surface border"}`}>
-            {l}
+            {label}
           </button>
         ))}
       </div>
@@ -89,17 +108,30 @@ export default function RemindersPage() {
       {draft && (
         <div className="mt-6 rounded-xl surface border p-4">
           <p className="text-sm text-muted mb-2">Pratonton mesej</p>
-          <textarea aria-label="Pratonton mesej" value={draft} onChange={(e) => { setDraft(e.target.value); setToneCheck(null); }} rows={5} className="w-full rounded-lg border border-[var(--border)] p-3 text-sm" />
+          <textarea aria-label="Pratonton mesej" value={draft} onChange={(e) => onDraftChange(e.target.value)} rows={5} className="w-full rounded-lg border border-[var(--border)] p-3 text-sm" />
           {toneCheck && !toneCheck.ok && (
             <p className="mt-2 text-xs mod-error-text">
-              ⚠️ Semak nada: {toneCheck.problems.join(", ")}
+              ⚠️ Semak nada: {toneCheck.problems.join(", ")}. Sila ubah mesej sebelum hantar.
             </p>
           )}
           {toneCheck?.ok && <p className="mt-2 text-xs mod-success-text">Semak nada lulus — tiada ugutan, memalukan atau pelanggan lain.</p>}
-          {waLink && (
-            <a href={waLink.split("?")[0] + "?text=" + encodeURIComponent(draft)} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl mod-button py-3 font-semibold">
-              Buka WhatsApp
-            </a>
+          {waLink ? (
+            toneCheck && !toneCheck.ok ? (
+              <span className="mt-3 block text-center rounded-xl mod-button py-3 font-semibold opacity-40 cursor-not-allowed">
+                Buka WhatsApp
+              </span>
+            ) : (
+              <a href={waLink.split("?")[0] + "?text=" + encodeURIComponent(draft)} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl mod-button py-3 font-semibold">
+                Buka WhatsApp
+              </a>
+            )
+          ) : (
+            <div className="mt-3">
+              <button type="button" onClick={copyDraft} className="w-full rounded-xl mod-button py-3 font-semibold">
+                {copied ? "Mesej disalin" : "Salin mesej peringatan"}
+              </button>
+              <p className="text-xs text-muted mt-1 text-center">Tiada nombor WhatsApp pelanggan — salin dan hantar secara manual.</p>
+            </div>
           )}
         </div>
       )}

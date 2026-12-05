@@ -56,8 +56,25 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
   }, []);
 
   useEffect(() => {
-    if (token) load(token);
-  }, [token, load]);
+    if (!token) return;
+    let alive = true;
+    fetch(`/api/confirm?token=${token}`)
+      .then(async (res) => {
+        if (!alive) return;
+        if (!res.ok) {
+          setError("Pautan tidak sah.");
+          return;
+        }
+        const json: PageData = await res.json();
+        if (!alive) return;
+        setData(json);
+        setActiveToken(json.view_token ?? token);
+      })
+      .catch(() => {
+        if (alive) setError("Pautan tidak sah.");
+      });
+    return () => { alive = false; };
+  }, [token]);
 
   // Semak: the browser downloads every entry and recomputes every hash itself with Web Crypto.
   async function semak() {
