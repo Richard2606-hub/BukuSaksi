@@ -1,7 +1,12 @@
+import Link from "next/link";
+
 export default function AboutPage() {
   return (
     <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
-      <h1 className="text-xl font-bold mb-4">Tentang Buku Saksi</h1>
+      <div className="flex items-center gap-2 mb-4">
+        <Link href="/" className="text-blue-400">← Utama</Link>
+        <h1 className="text-xl font-bold">Tentang Buku Saksi</h1>
+      </div>
       <p className="text-[var(--text)]">
         Hutang dicatat, pelanggan jadi saksi. Buku Saksi ialah buku bil dan hutang untuk kedai runcit,
         warung dan penjual bebas. Foto pesanan jadi bil; buku 555 jadi rekod dalam talian; setiap hutang
