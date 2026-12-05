@@ -30,10 +30,12 @@ const tabs = [
 ] as const;
 const moreLinks = links.filter(([href]) => !tabs.some(([tab]) => tab === href));
 
-export function ModuleShell({ title, path, children, customer = false }: {
-  title: string; path?: string; children: ReactNode; customer?: boolean;
+// customer: the customer's own page. noNav: sign-in and setup, where shop links only loop back (audit F10).
+export function ModuleShell({ title, path, children, customer = false, noNav = false }: {
+  title: string; path?: string; children: ReactNode; customer?: boolean; noNav?: boolean;
 }) {
   const { t } = useT();
+  const nav = !customer && !noNav;
   const [moreOpen, setMoreOpen] = useState(false);
   const inMore = moreLinks.some(([href]) => href === path);
   return (
@@ -44,7 +46,7 @@ export function ModuleShell({ title, path, children, customer = false }: {
           <div className="module-tools">
             <LanguageSwitcher />
             <ThemeToggle inline />
-            {!customer && (
+            {nav && (
               <details className="module-menu">
                 <summary aria-label={t.nav.shopMenu}><span aria-hidden="true">☰</span><span>{t.nav.menu}</span></summary>
                 <nav aria-label={t.nav.shopMenu}>
@@ -64,7 +66,7 @@ export function ModuleShell({ title, path, children, customer = false }: {
         <h1>{title}</h1>
         {children}
       </main>
-      {!customer && (
+      {nav && (
         <>
           <nav className="bottom-bar" aria-label={t.nav.shopMenu}>
             {tabs.map(([href, key, icon]) => (

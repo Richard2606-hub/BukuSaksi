@@ -81,7 +81,7 @@ button, a {
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 
 /* Language switcher (BM · EN · 中文) in the page headers. */
-.lang-switch { min-height: 44px; padding: 0 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; }
+.lang-switch { min-height: 44px; padding: 0 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--accent); font-size: 16px; font-weight: 600; cursor: pointer; }
 /* Message language picker next to WhatsApp send buttons. */
 .msg-lang { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 14px; color: var(--muted); }
 

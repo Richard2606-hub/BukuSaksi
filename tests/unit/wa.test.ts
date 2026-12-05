@@ -30,6 +30,19 @@ describe("WhatsApp messages per language", () => {
   });
 });
 
+describe("billMessage", () => {
+  it("shows no RM0.00 for an item without a price (audit F3)", () => {
+    const text = billMessage({
+      shopName: "Kedai Ali",
+      items: [{ name: "roti", qty: 2, price_sen: 0 }, { name: "milo", qty: 1, price_sen: 850 }],
+      totalDisplay: "RM8.50", url: "u",
+    }, "ms");
+    expect(text).toContain("• roti x2\n");
+    expect(text).toContain("• milo x1 — RM8.50");
+    expect(text).not.toContain("RM0.00");
+  });
+});
+
 describe("waLink", () => {
   it("turns a local MY mobile number into 60xxxxxxxxxx", () => {
     expect(waLink("019-5671796", "hi")).toBe(

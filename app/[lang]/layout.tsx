@@ -6,7 +6,7 @@ import "@/app/globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
-  return { title: "Buku Saksi", description: t.meta.description };
+  return { title: { default: "Buku Saksi", template: "%s · Buku Saksi" }, description: t.meta.description };
 }
 
 export const viewport: Viewport = {

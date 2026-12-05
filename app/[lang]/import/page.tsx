@@ -5,6 +5,7 @@ import { useT } from "@/app/i18n-provider";
 import { ModuleShell, PhotoPicker } from "@/app/module-shell";
 import { PriceInput } from "@/app/price-input";
 import { useState } from "react";
+import Link from "next/link";
 import { downscaleImage } from "@/lib/image";
 import { QuotaNote, useQuota } from "@/app/quota-note";
 
@@ -118,6 +119,8 @@ export default function ImportPage() {
             </button>
           )}
           {error && <p role="alert" className="mt-3 mod-error-text text-sm">{error}</p>}
+          {/* No dead end when the photo can't be read: balances can be typed one by one (audit F18). */}
+          {error && !rows && !saved && <Link href="/add-debt" className="mod-link text-sm underline mt-2 inline-block">{m.manual}</Link>}
 
         </div>
         {rows && (

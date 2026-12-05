@@ -52,6 +52,10 @@ export function ItemRows({ items, onChange }: { items: Item[]; onChange: (items:
           </li>
         ))}
       </ul>
+      {/* A typed line with one total leaves the other items unpriced; the customer sees them (audit F3). */}
+      {items.some((i) => i.name.trim() && i.price_sen === 0) && (
+        <p className="text-xs mod-warning-text mt-2">{t.items.zeroPrice}</p>
+      )}
       <button type="button" className="mod-link text-sm font-semibold mt-1" onClick={() => onChange([...items, { name: "", qty: 1, price_sen: 0 }])}>
         {t.items.add}
       </button>

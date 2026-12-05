@@ -159,7 +159,7 @@ export default function AddDebtPage() {
       <textarea
         id="debt-line"
         value={line}
-        onChange={(e) => setLine(e.target.value)}
+        onChange={(e) => { setLine(e.target.value); if (!parsed) setError(""); }}
         rows={2}
         placeholder={t.debt.linePlaceholder}
         className="writing-field mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"

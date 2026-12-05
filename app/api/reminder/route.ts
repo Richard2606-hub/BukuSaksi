@@ -30,13 +30,17 @@ export async function POST(req: NextRequest) {
 
   const fallback = fallbackReminder(customer.nickname, senToDisplay(balance), tone, language);
 
-  const local = async (extra: Record<string, unknown> = {}) => NextResponse.json({
-    draft: fallback,
-    tone_check: toneCheck(fallback, await otherNames(shop.id, customer_id)),
-    wa_link: customer.phone_e164 ? waLink(customer.phone_e164, fallback) : null,
-    source: "local",
-    ...extra,
-  });
+  const local = async (extra: Record<string, unknown> = {}) => {
+    // Template drafts count on Ukur too (audit F6). This kind spends no ILMU quota.
+    await logUsage(shop.id, "reminder_drafted", `${tone}/${language}/local`);
+    return NextResponse.json({
+      draft: fallback,
+      tone_check: toneCheck(fallback, await otherNames(shop.id, customer_id)),
+      wa_link: customer.phone_e164 ? waLink(customer.phone_e164, fallback) : null,
+      source: "local",
+      ...extra,
+    });
+  };
 
   if (!ilmuAvailable()) return local();
 
@@ -96,10 +100,10 @@ function fallbackReminder(nickname: string, amount: string, tone: string, langua
   }
   if (language === "zh") {
     return tone === "lembut"
-      ? `${nickname}你好！小小提醒，你的余额是 ${amount}。不急，方便时再来就好。谢谢！`
+      ? `${nickname}你好！小小提醒，你的余额是 ${amount}。不急，方便时再还就好。谢谢！`
       : `${nickname}你好！你目前的余额是 ${amount}。有空时请过来结一下。谢谢！`;
   }
   return tone === "lembut"
     ? `Hai ${nickname}! Ingat je, baki anda ${amount}. Tak mengapa, bila ada masa je. Terima kasih banyak!`
-    : `Hai ${nickname}! Baki terkini anda ${amount}. Bila senggang boleh settle ye. Terima kasih!`;
+    : `Hai ${nickname}! Baki terkini anda ${amount}. Bila senang, boleh jelaskan ya. Terima kasih!`;
 }

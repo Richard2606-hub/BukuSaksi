@@ -36,11 +36,11 @@ function LoginForm() {
     const json = await res.json();
     setBusy(false);
     if (res.ok) setSent(true);
-    else setError(json.error ?? t.common.error);
+    else setError(json.error ?? t.common.errorRetry);
   }
 
   return (
-    <ModuleShell title={t.login.title} path="/login">
+    <ModuleShell title={t.login.title} path="/login" noNav>
       <header className="mb-4">
         <p className="text-muted text-sm mt-1">{t.login.intro}</p>
       </header>
@@ -58,17 +58,15 @@ function LoginForm() {
           <input
             id="owner-email" autoComplete="email" type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => { setEmail(e.target.value); setError(""); }}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "owner-email-error" : undefined}
             placeholder={t.login.emailPlaceholder}
             className="mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
             onKeyDown={(e) => e.key === "Enter" && !busy && send()}
           />
-          {error && <p className="mod-error-text text-sm mt-2">{error}</p>}
-          <button
-            onClick={send}
-            disabled={busy}
-            className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40"
-          >
+          {error && <p id="owner-email-error" role="alert" className="mod-error-text text-sm mt-2">{error}</p>}
+          <button onClick={send} disabled={busy} className="btn btn-primary mt-4">
             {busy ? t.login.sending : t.login.send}
           </button>
           <p className="text-xs text-muted mt-3">{t.login.noPassword}</p>

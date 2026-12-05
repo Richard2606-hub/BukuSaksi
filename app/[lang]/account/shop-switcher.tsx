@@ -55,7 +55,7 @@ export default function ShopSwitcher({ shops, currentId, canCreate }: {
           </li>
         ))}
       </ul>
-      {error && <p className="mod-error-text text-sm mt-2">{error}</p>}
+      {error && <p role="alert" className="mod-error-text text-sm mt-2">{error}</p>}
       {canCreate && (
         <Link href="/setup" className="mod-link text-sm underline mt-3 inline-block">{t.account.newShop}</Link>
       )}

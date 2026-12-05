@@ -110,7 +110,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
             <input
               id="helper-email" type="email" autoComplete="off"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { setEmail(e.target.value); setError(""); }}
               onKeyDown={(e) => e.key === "Enter" && !busy && send("POST", email)}
               placeholder={a.helperPlaceholder}
               className="min-w-0 flex-1 rounded-xl border border-[var(--border)] p-2.5"
@@ -135,7 +135,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
           )}
         </div>
       )}
-      {error && <p className="mod-error-text text-sm mt-2">{error}</p>}
+      {error && <p role="alert" className="mod-error-text text-sm mt-2">{error}</p>}
     </div>
   );
 }

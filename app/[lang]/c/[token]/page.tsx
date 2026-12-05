@@ -6,7 +6,7 @@ import { senToDisplay } from "@/lib/totals";
 import { ModuleShell } from "@/app/module-shell";
 import { useCallback, useEffect, useState } from "react";
 import { verifyChain, receiptCode, ChainIssue, ChainEntry } from "@/lib/chain";
-import { Tick } from "@/app/feedback";
+import { Tick, useReveal } from "@/app/feedback";
 
 interface PageData {
   shop_name: string;
@@ -30,6 +30,10 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
   const [checking, setChecking] = useState(false);
   const [decided, setDecided] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // "Tak betul" can't be taken back, so it asks once more (audit F7).
+  const [askDispute, setAskDispute] = useState(false);
+  // Focus the result after a decision, so it is seen and read out (audit F8).
+  const resultRef = useReveal<HTMLDivElement>(decided);
 
   const load = useCallback(async (tok: string) => {
     const res = await fetch(`/api/confirm?token=${encodeURIComponent(tok)}`);
@@ -89,14 +93,14 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
       }
       load(json.view_url ? json.view_url.split("/c/")[1] : token);
     } else {
-      setError(json.error ?? t.common.error);
+      setError(json.error ?? t.common.errorRetry);
     }
   }
 
   if (error && !data) {
     return (
       <ModuleShell title={t.customer.title} customer>
-        <p className="mod-error-text font-medium">{error}</p>
+        <p role="alert" className="mod-error-text font-medium">{error}</p>
       </ModuleShell>
     );
   }
@@ -127,27 +131,37 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
           {data.pending.items.length > 0 && (
             <ul className="text-sm mod-warning-text mt-2">
               {data.pending.items.map((i, idx) => (
-                <li key={idx}><span>{i.qty} × {i.name}</span><strong>{senToDisplay(i.qty * i.price_sen)}</strong></li>
+                <li key={idx}><span>{i.qty} × {i.name}</span><strong>{i.price_sen > 0 ? senToDisplay(i.qty * i.price_sen) : "—"}</strong></li>
               ))}
             </ul>
           )}
           <p className="text-xs mod-warning-text mt-2">{t.common.receiptCode} <span className="font-mono font-bold">{data.pending.code}</span></p>
           <p className="text-xs mod-warning-text mt-1">{t.customer.isCorrect}</p>
-          <div className="grid grid-cols-2 gap-3 mt-4">
-            <button onClick={() => decide("confirm")} disabled={busy} className="btn btn-primary">{t.customer.yes}</button>
-            <button onClick={() => decide("dispute")} disabled={busy} className="btn btn-danger">{t.customer.no}</button>
-          </div>
+          {askDispute ? (
+            <div className="mt-4">
+              <p className="text-sm font-medium">{t.customer.disputeAsk}</p>
+              <div className="grid grid-cols-2 gap-3 mt-3">
+                <button onClick={() => decide("dispute")} disabled={busy} className="btn btn-danger">{t.customer.disputeYes}</button>
+                <button onClick={() => setAskDispute(false)} disabled={busy} className="btn btn-secondary">{t.common.cancel}</button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 mt-4">
+              <button onClick={() => decide("confirm")} disabled={busy} className="btn btn-primary">{t.customer.yes}</button>
+              <button onClick={() => setAskDispute(true)} disabled={busy} className="btn btn-danger">{t.customer.no}</button>
+            </div>
+          )}
         </section>
       )}
 
       {error && <p role="alert" className="mod-error-text">{error}</p>}
       {decided === "confirm" && (
-        <div role="status" className="rounded-2xl mod-success border p-5 mb-6">
+        <div ref={resultRef} tabIndex={-1} role="status" className="rounded-2xl mod-success border p-5 mb-6">
           <p className="font-bold mod-success-text flex items-center justify-center gap-2"><Tick />{t.customer.confirmed}</p>
         </div>
       )}
       {decided === "dispute" && (
-        <div role="status" className="rounded-2xl mod-error border p-5 mb-6 text-center">
+        <div ref={resultRef} tabIndex={-1} role="status" className="rounded-2xl mod-error border p-5 mb-6 text-center">
           <p className="font-bold mod-error-text">{t.customer.disputed}</p>
         </div>
       )}

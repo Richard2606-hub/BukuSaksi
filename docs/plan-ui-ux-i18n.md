@@ -297,6 +297,26 @@ Draft for native review.
   - `parseLocally` accepts any script (`\p{L}`), so "阿明 2 面包 1 美禄 8.50" works.
   - The privacy scrub mark is now `[•••]`. Nothing in the app calls `scrubForPrivacy` yet.
   - Still open: ILMU's Chinese quality (§4.3.6), native review of `en`/`zh`, and the developer-only English validation errors.
+- M6, plugin audit part done on 6 Dec 2026. The audit is in `docs/audit-m6.md`; native review and the usability test are still to do, by people.
+  - Fixed, must fix:
+    - F1: paying more than the balance shows a warning and needs a second tap.
+    - F2: a customer with no number is marked in Peringatan, and the draft offers "Salin mesej" plus a link to Pelanggan. If the clipboard is refused, the text is selected instead.
+    - F3: items with no price are flagged on the review card. They show "—" on the customer page and no price in the bill message.
+  - Fixed, should fix: F4–F11, F13 and F16–F23.
+    - Every screen has its own `<title>`.
+    - Login and setup have no menu.
+    - Disputing on the customer page takes two steps.
+    - ILMU-off errors are translated, and the config hint goes to the server log only.
+    - Errors now say what to do next and clear when the field is edited.
+    - Tap targets are at least 44 px, and the remaining transition sits behind reduced motion.
+  - Fixed, copy: CC1–CC4, CB8, CB9, CE1–CE3, CZ1–CZ7, CZ13 and CZ14.
+    - zh glossary: 项目 → 商品, 账簿 → 账本.
+    - en: "Sign in".
+  - Left for later:
+    - F12, the first-visit language chooser.
+    - F14, visible labels on item rows and edit forms.
+    - F15, customer search, sort and history.
+    - All nice-to-haves (N1–N20) and the remaining copy rows.
 
 | # | Milestone | Done when | Effort |
 |---|---|---|---|

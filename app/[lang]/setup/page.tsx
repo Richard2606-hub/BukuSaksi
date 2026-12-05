@@ -69,7 +69,7 @@ export default function SetupPage() {
   // Already a member of a shop: no need to create one.
   if (myShops && myShops.length > 0) {
     return (
-      <ModuleShell title={t.setup.title} path="/setup">
+      <ModuleShell title={t.setup.title} path="/setup" noNav>
         <div className="rounded-2xl surface border p-6">
           <p className="text-sm text-muted mb-4">{t.setup.haveShop}</p>
           <ul className="space-y-2">
@@ -78,7 +78,7 @@ export default function SetupPage() {
                 <button
                   onClick={() => goToShop(s.id)}
                   disabled={busy}
-                  className="w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40"
+                  className="btn btn-primary"
                 >
                   {s.name} · {s.role === "owner" ? t.common.owner : t.common.helper}
                 </button>
@@ -94,26 +94,24 @@ export default function SetupPage() {
   }
 
   return (
-    <ModuleShell title={t.setup.title} path="/setup">
+    <ModuleShell title={t.setup.title} path="/setup" noNav>
       <div className="rounded-2xl surface border p-6">
         <p className="text-sm text-muted mb-4">{bold(t.setup.intro)}</p>
         <label htmlFor="shop-name" className="text-sm text-[var(--text)]">{t.setup.shopName}</label>
         <input
           id="shop-name"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => { setName(e.target.value); setError(""); }}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "shop-name-error" : undefined}
           onKeyDown={(e) => e.key === "Enter" && !busy && create()}
           placeholder={t.setup.shopNamePlaceholder}
           maxLength={60}
           autoComplete="organization"
           className="mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
         />
-        {error && <p className="mod-error-text text-sm mt-2">{error}</p>}
-        <button
-          onClick={create}
-          disabled={busy}
-          className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40"
-        >
+        {error && <p id="shop-name-error" role="alert" className="mod-error-text text-sm mt-2">{error}</p>}
+        <button onClick={create} disabled={busy} className="btn btn-primary mt-4">
           {busy ? t.setup.creating : t.setup.start}
         </button>
         <p className="text-xs text-muted mt-3">{t.setup.later}</p>

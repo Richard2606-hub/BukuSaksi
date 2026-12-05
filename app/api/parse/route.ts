@@ -28,10 +28,8 @@ export async function POST(req: NextRequest) {
   const fallback = parseLocally(line);
   if (!ilmuAvailable()) {
     if (!fallback) {
-      return NextResponse.json(
-        { error: "ILMU_API_KEY not set and line not parseable locally" },
-        { status: 503 }
-      );
+      console.warn("ILMU_API_KEY not set and line not parseable locally");
+      return NextResponse.json({ error: (await routeT()).t.errors.lineUnreadable }, { status: 503 });
     }
     return NextResponse.json({ ...fallback, source: "local" });
   }

@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { ModuleShell } from "@/app/module-shell";
-import { getT } from "@/lib/i18n-server";
+import { getT, pageTitle } from "@/lib/i18n-server";
+
+export const generateMetadata = pageTitle((t) => t.nav.about);
 
 export default async function AboutPage() {
   const { t } = await getT();

@@ -196,7 +196,8 @@ export default function SnapBillPage() {
       {done && (
         <div ref={doneRef} tabIndex={-1} className="mt-6 rounded-xl mod-success border p-4">
           <p className="font-semibold mod-success-text flex items-center gap-2"><Tick />{fmt(t.bill.ready, { amount: senToDisplay(done.total) })}</p>
-          {done.wa_link ? (
+          {/* Once paid, the receipt is the one thing to send (audit F17). */}
+          {receipt ? null : done.wa_link ? (
             <a href={done.wa_link} target="_blank" rel="noreferrer" className="btn btn-primary mt-3">
               {done.asDebt ? t.bill.sendConfirmWa : t.bill.sendWa}
             </a>

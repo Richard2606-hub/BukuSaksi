@@ -5,7 +5,7 @@ import { useT } from "@/app/i18n-provider";
 import { MessageLanguage, useMessageLang } from "@/app/message-language";
 import { PriceInput } from "@/app/price-input";
 import { Sheet } from "@/app/sheet";
-import { Tick, toast } from "@/app/feedback";
+import { Tick, toast, useReveal } from "@/app/feedback";
 import { waLink } from "@/lib/wa";
 import { WA } from "@/lib/dictionaries/wa";
 import { fmt } from "@/lib/i18n";
@@ -37,6 +37,8 @@ interface Paying {
   amount: number;
   busy: boolean;
   error: string;
+  // More than the balance needs a second tap: the receipt can't be undone (audit F1).
+  overOk?: boolean;
   done?: { code: string; wa_link: string | null };
 }
 
@@ -50,6 +52,7 @@ export default function CustomersPage() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<{ id: string; nickname: string; phone: string; error: string } | null>(null);
   const [paying, setPaying] = useState<Paying | null>(null);
+  const paidRef = useReveal<HTMLParagraphElement>(paying?.done?.code);
 
   const load = useCallback(() => {
     postEntries({ action: "summary" })
@@ -71,6 +74,7 @@ export default function CustomersPage() {
       document.getElementById("pay-amount")?.focus();
       return setPaying({ ...paying, error: t.customers.payInvalid });
     }
+    if (paying.amount > paying.balance && !paying.overOk) return setPaying({ ...paying, overOk: true });
     setPaying({ ...paying, busy: true, error: "" });
     const res = await postEntries({ action: "payment.record", customer_id: paying.id, amount_sen: paying.amount, msg_lang: msgLang.value });
     const json = await res.json().catch(() => ({}));
@@ -107,6 +111,7 @@ export default function CustomersPage() {
       {data && data.customers.length > 0 && (
         <>
           <div className="balance-summary"><span>{c.outstanding}</span><strong>{senToDisplay(data.totals.outstanding)}</strong></div>
+          <p className="text-sm text-muted mb-1">{c.newDebt}</p>
           <dl className="report-grid grid grid-cols-3 gap-2">
             {([[c.today, data.totals.today], [c.week, data.totals.week], [c.month, data.totals.month]] as const).map(([label, amount]) => (
               <div key={label}><dt className="text-sm text-muted">{label}</dt><dd className="font-bold">{senToDisplay(amount)}</dd></div>
@@ -213,7 +218,7 @@ export default function CustomersPage() {
       <Sheet open={paying !== null} onClose={() => setPaying(null)} title={paying ? fmt(c.payTitle, { name: paying.nickname }) : ""}>
         {paying?.done ? (
           <div>
-            <p className="font-semibold mod-success-text flex items-center gap-2"><Tick />{c.paidTitle}</p>
+            <p ref={paidRef} tabIndex={-1} className="font-semibold mod-success-text flex items-center gap-2"><Tick />{c.paidTitle}</p>
             <p className="text-sm mt-1">
               {senToDisplay(paying.amount)} · {t.common.receiptCode} <span className="font-mono font-bold">{paying.done.code}</span>
             </p>
@@ -232,18 +237,21 @@ export default function CustomersPage() {
               autoFocus
               label={c.payAmount}
               value={paying.amount}
-              onChange={(sen) => setPaying({ ...paying, amount: sen, error: "" })}
+              onChange={(sen) => setPaying({ ...paying, amount: sen, error: "", overOk: false })}
               className="w-full p-3 text-lg"
             />
-            <button type="button" className="chip mt-2" onClick={() => setPaying({ ...paying, amount: paying.balance, error: "" })}>
+            <button type="button" className="chip mt-2" onClick={() => setPaying({ ...paying, amount: paying.balance, error: "", overOk: false })}>
               {fmt(c.payFull, { amount: senToDisplay(paying.balance) })}
             </button>
             {paying.error && <p role="alert" className="mod-error-text text-sm mt-2">{paying.error}</p>}
+            {paying.amount > paying.balance && (
+              <p role="alert" className="mod-warning-text text-sm mt-2">{fmt(c.payOver, { balance: senToDisplay(paying.balance) })}</p>
+            )}
             <MessageLanguage {...msgLang} />
             <button onClick={recordPayment} disabled={paying.busy} className="btn btn-primary mt-4">
-              {paying.busy ? c.paying : c.payRecord}
+              {paying.busy ? c.paying : paying.overOk ? fmt(c.payOverConfirm, { amount: senToDisplay(paying.amount) }) : c.payRecord}
             </button>
-            <p className="text-xs text-muted mt-2">{t.common.bankCheck}</p>
+            <p className="text-xs text-muted mt-2">{c.payNote}</p>
           </div>
         )}
       </Sheet>

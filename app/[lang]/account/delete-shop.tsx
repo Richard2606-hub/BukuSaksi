@@ -58,7 +58,7 @@ export default function DeleteShop({ name }: { name: string }) {
             placeholder={name}
             className="mt-1 w-full rounded-xl border border-[var(--border)] p-2.5"
           />
-          {error && <p className="mod-error-text text-sm mt-2">{error}</p>}
+          {error && <p role="alert" className="mod-error-text text-sm mt-2">{error}</p>}
           <div className="flex gap-2 mt-3">
             <button
               onClick={remove}

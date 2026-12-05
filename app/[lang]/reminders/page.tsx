@@ -7,10 +7,11 @@ import { useT } from "@/app/i18n-provider";
 import { ModuleShell } from "@/app/module-shell";
 import { QuotaNote, useQuota } from "@/app/quota-note";
 import { useMessageLang } from "@/app/message-language";
-import { useEffect, useState } from "react";
+import { useReveal } from "@/app/feedback";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
-interface Customer { id: string; nickname: string; balance_sen: number }
+interface Customer { id: string; nickname: string; balance_sen: number; phone_e164: string }
 type Tone = "lembut" | "biasa" | "tegas";
 type Language = "bm" | "english" | "manglish" | "zh";
 
@@ -32,6 +33,25 @@ export default function RemindersPage() {
   const [draft, setDraft] = useState<string | null>(null);
   const [toneCheck, setToneCheck] = useState<{ ok: boolean; problems: ToneProblem[] } | null>(null);
   const [waLink, setWaLink] = useState<string | null>(null);
+  // Which text made the draft, and any quota notice: without ILMU the template ignores tone (audit F5).
+  const [source, setSource] = useState("");
+  const [notice, setNotice] = useState("");
+  const [copied, setCopied] = useState(false);
+  // Each new draft comes into view with focus (audit F4).
+  const [draftId, setDraftId] = useState(0);
+  const draftRef = useReveal<HTMLDivElement>(draftId);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+
+  async function copyDraft() {
+    try {
+      await navigator.clipboard.writeText(draft ?? "");
+      setCopied(true);
+    } catch {
+      // No clipboard (plain http, older WebView): select the text so a long-press copies it.
+      boxRef.current?.focus();
+      boxRef.current?.select();
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [quota, setQuota] = useQuota("reminder");
@@ -66,6 +86,10 @@ export default function RemindersPage() {
         setDraft(json.draft);
         setToneCheck(json.tone_check ?? null);
         setWaLink(json.wa_link ?? null);
+        setSource(json.source ?? "");
+        setNotice(json.notice ?? "");
+        setCopied(false);
+        setDraftId(Date.now());
       } else {
         setError(json.error ?? r.failed);
       }
@@ -103,7 +127,7 @@ export default function RemindersPage() {
           <select id="recipient" value={selected ?? ""} onChange={(e) => { setSelected(e.target.value); setError(""); }} className="mt-1 w-full rounded-xl border border-[var(--border)] p-3">
             <option value="">{r.choose}</option>
             {customers.map((c) => (
-              <option key={c.id} value={c.id}>{c.nickname}: {senToDisplay(c.balance_sen)}</option>
+              <option key={c.id} value={c.id}>{c.nickname}: {senToDisplay(c.balance_sen)}{c.phone_e164 ? "" : ` · ${t.customers.noPhone}`}</option>
             ))}
           </select>
 
@@ -135,19 +159,32 @@ export default function RemindersPage() {
       {error && <p role="alert" className="mt-3 mod-error-text text-sm">{error}</p>}
 
       {draft && (
-        <div className="mt-6 rounded-xl surface border p-4 unfold">
-          <p className="text-sm text-muted mb-2">{r.preview}</p>
-          <textarea aria-label={r.preview} value={draft} onChange={(e) => { setDraft(e.target.value); setToneCheck(null); }} rows={5} className="w-full rounded-lg border border-[var(--border)] p-3 text-sm" />
+        <div ref={draftRef} tabIndex={-1} className="mt-6 rounded-xl surface border p-4 unfold">
+          <div className="flex justify-between items-center gap-2 mb-2">
+            <span className="text-sm text-muted">{r.preview}</span>
+            {source === "local" && <span className="text-xs hoverable rounded px-1.5 py-0.5">{r.sourceLocal}</span>}
+            {source === "ilmu" && <span className="text-xs mod-success mod-link rounded px-1.5 py-0.5">{r.sourceIlmu}</span>}
+          </div>
+          {notice && <p className="text-xs mod-warning-text mb-2">{notice}</p>}
+          <textarea ref={boxRef} aria-label={r.preview} value={draft} onChange={(e) => { setDraft(e.target.value); setToneCheck(null); }} rows={5} className="w-full rounded-lg border border-[var(--border)] p-3 text-sm" />
           {toneCheck && !toneCheck.ok && (
             <p className="mt-2 text-xs mod-error-text">
               {fmt(r.checkFirst, { problems: toneCheck.problems.map(problemText).join(", ") })}
             </p>
           )}
           {toneCheck?.ok && <p className="mt-2 text-xs mod-success-text">{r.checkOk}</p>}
-          {waLink && (
+          {waLink ? (
             <a href={waLink.split("?")[0] + "?text=" + encodeURIComponent(draft)} target="_blank" rel="noreferrer" className="btn btn-primary mt-3">
               {r.openWa}
             </a>
+          ) : (
+            // No number: never a dead end (audit F2). Copy the text, or go add the number.
+            <div className="mt-3">
+              <button onClick={copyDraft} className="btn btn-primary">
+                {copied ? r.copied : r.copy}
+              </button>
+              <p className="text-xs text-muted mt-2">{r.noPhone} <Link href="/customers" className="mod-link underline">{r.addPhone}</Link></p>
+            </div>
           )}
         </div>
       )}

@@ -9,8 +9,10 @@ import RenameShop from "./rename-shop";
 import ShopSwitcher from "./shop-switcher";
 import HelpersPanel from "./helpers-panel";
 import DeleteShop from "./delete-shop";
-import { getT } from "@/lib/i18n-server";
+import { getT, pageTitle } from "@/lib/i18n-server";
 import { fmt } from "@/lib/i18n";
+
+export const generateMetadata = pageTitle((t) => t.nav.account);
 
 async function AccountCard() {
   const { t } = await getT();

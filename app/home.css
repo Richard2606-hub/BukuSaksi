@@ -22,7 +22,7 @@
 .ledger-brand { gap: 12px; font-size: clamp(24px, 3vw, 34px); font-weight: 700; letter-spacing: -.055em; color: var(--green); white-space: nowrap; }
 .ledger-brand svg { width: 40px; height: 36px; padding-right: 8px; border-right: 1px solid var(--green); }
 .ledger-tools { gap: 18px; }
-.about-link { font-weight: 600; padding: 12px 4px; }
+.about-link { display: inline-flex; justify-content: center; min-width: 44px; font-weight: 600; padding: 12px 4px; }
 .about-link:hover, .ledger-mobile-about:hover { text-decoration: underline; }
 .ledger-theme { cursor: pointer; justify-content: center; width: 44px; height: 44px; color: var(--green); border-radius: 8px; }
 .ledger-theme:hover { background: var(--wash); }

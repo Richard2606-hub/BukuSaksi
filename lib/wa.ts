@@ -42,7 +42,8 @@ export function billMessage(opts: {
   url: string;
 }, lang: Locale): string {
   const w = WA[lang];
-  const lines = opts.items.map((i) => `• ${i.name} x${i.qty} — RM${(i.price_sen * i.qty / 100).toFixed(2)}`);
+  // An unpriced item shows no amount rather than a misleading RM0.00.
+  const lines = opts.items.map((i) => `• ${i.name} x${i.qty}` + (i.price_sen > 0 ? ` — RM${(i.price_sen * i.qty / 100).toFixed(2)}` : ""));
   return [
     fmt(w.billFrom, { shop: opts.shopName }),
     ``,

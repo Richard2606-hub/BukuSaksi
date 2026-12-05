@@ -17,7 +17,7 @@ const ms = {
   receiptFrom: "Resit daripada {shop}",
   paymentReceived: "Bayaran diterima: {amount}",
   checkRecord: "Semak rekod anda: {url}",
-  balanceNudge: "Hai {name}! Baki anda masih {amount}. Boleh settled bila-bila masa. Terima kasih!",
+  balanceNudge: "Hai {name}! Baki anda masih {amount}. Boleh jelaskan bila-bila masa. Terima kasih!",
 };
 
 export const WA: Record<Locale, typeof ms> = {

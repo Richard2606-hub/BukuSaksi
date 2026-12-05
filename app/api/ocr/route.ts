@@ -19,8 +19,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "image_base64 required" }, { status: 400 });
   }
   if (!ilmuAvailable()) {
+    // The config hint is for the developer's log; the owner gets a translated way forward (audit F18).
+    console.warn("ILMU_API_KEY not set — add it to .env.local to enable photo reading");
     return NextResponse.json(
-      { error: "ILMU_API_KEY not set — add it to .env.local to enable photo reading", rows: [] },
+      { error: (await routeT()).t.errors.photoUnavailable, code: "ilmu_off", rows: [] },
       { status: 503 }
     );
   }

@@ -9,7 +9,7 @@
 /* Amounts stay in the sans face: Georgia's old-style digits make RM0.00 read as "RMo.oo". */
 .module-brand,.module-page h1,.module-page h2 {font-family:Georgia,"Times New Roman",serif;}
 .balance-summary strong,.receipt-amount,.report-grid {font-variant-numeric:tabular-nums;}
-.module-brand {display:flex; align-items:center; gap:12px; font-size:30px; font-weight:bold; letter-spacing:-.055em; color:var(--accent);}
+.module-brand {display:flex; align-items:center; min-height:44px; gap:12px; font-size:30px; font-weight:bold; letter-spacing:-.055em; color:var(--accent);}
 .module-brand svg {width:38px;height:32px;padding-right:9px;border-right:1px solid currentColor;}
 .module-tools,.module-menu summary,.module-tools button {display:flex;align-items:center;gap:8px;}
 .module-tools button {width:44px;height:44px;justify-content:center;cursor:pointer;}
@@ -88,7 +88,7 @@
 .module-page .icon-button:hover {background:var(--hover);}
 
 /* Penting: a star that fills in when pressed (plan F5). */
-.module-page .star {display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px 0 6px;border-radius:8px;color:var(--muted);font-weight:600;}
+.module-page .star {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 10px 0 6px;border-radius:8px;color:var(--muted);font-weight:600;}
 .star svg {width:24px;height:24px;}
 .star[aria-pressed="true"] {color:var(--gold);}
 .star[aria-pressed="true"] svg {fill:currentColor;}
@@ -107,7 +107,8 @@
 /* Collapsible "Hutang terkini (n)". */
 .module-content details.debt-list > summary {display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;}
 details.debt-list > summary::-webkit-details-marker {display:none;}
-details.debt-list > summary::after {content:"▾";color:var(--muted);transition:transform .15s;}
+details.debt-list > summary::after {content:"▾";color:var(--muted);}
+@media (prefers-reduced-motion: no-preference) { details.debt-list > summary::after {transition:transform .15s;} }
 details.debt-list[open] > summary::after {transform:rotate(180deg);}
 
 /* Loading placeholders (motion 5). */

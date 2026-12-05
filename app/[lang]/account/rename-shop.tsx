@@ -14,6 +14,8 @@ export default function RenameShop({ current }: { current: string }) {
   const [busy, setBusy] = useState(false);
 
   async function save() {
+    // Say what's needed instead of a silently disabled button (audit F23).
+    if (name.trim().length < 2) return setError(t.setup.nameTooShort);
     setBusy(true); setError("");
     const res = await fetch("/api/shop", {
       method: "PATCH",
@@ -41,16 +43,16 @@ export default function RenameShop({ current }: { current: string }) {
       <input
         id="rename-shop"
         value={name}
-        onChange={(e) => setName(e.target.value)}
+        onChange={(e) => { setName(e.target.value); setError(""); }}
         onKeyDown={(e) => e.key === "Enter" && !busy && save()}
         maxLength={60}
         className="w-full rounded-xl border border-[var(--border)] p-2.5"
       />
-      {error && <p className="mod-error-text text-sm mt-1">{error}</p>}
+      {error && <p role="alert" className="mod-error-text text-sm mt-1">{error}</p>}
       <div className="flex gap-2 mt-2">
         <button
           onClick={save}
-          disabled={name.trim().length < 2 || busy}
+          disabled={busy}
           className="flex-1 rounded-xl mod-button py-2 font-medium disabled:opacity-40"
         >
           {busy ? t.common.saving : t.common.save}
