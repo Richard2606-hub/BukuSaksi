@@ -31,22 +31,26 @@ export default function RenameShop({ current }: { current: string }) {
 
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} className="mod-link text-sm underline mt-1">
-        {t.account.rename}
-      </button>
+      <p className="flex flex-wrap items-baseline gap-x-3">
+        <span className="text-xl font-bold">{current}</span>
+        <button onClick={() => setOpen(true)} className="mod-link text-sm underline">
+          {t.account.rename}
+        </button>
+      </p>
     );
   }
 
   return (
-    <div className="mt-2">
+    <div>
       <label htmlFor="rename-shop" className="field-label mb-1">{t.account.newName}</label>
       <input
         id="rename-shop"
+        autoFocus
         value={name}
         onChange={(e) => { setName(e.target.value); setError(""); }}
         onKeyDown={(e) => e.key === "Enter" && !busy && save()}
         maxLength={60}
-        className="w-full rounded-xl border border-[var(--border)] p-2.5"
+        className="w-full rounded-xl border border-[var(--border)] px-2.5 py-1 text-xl font-bold"
       />
       {error && <p role="alert" className="mod-error-text text-sm mt-1">{error}</p>}
       <div className="flex gap-2 mt-2">

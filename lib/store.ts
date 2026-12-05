@@ -444,6 +444,8 @@ export async function appendEntry(input: {
     hash: "",
   };
   entry.hash = await hashEntry(entry);
+  // Ukur shows who and how much (audit N8): customer id and sen, resolved to a name there.
+  const usageDetail = `${input.customer_id}:${input.amount_sen}`;
 
   if (supabaseEnabled()) {
     const { data, error } = await sb()
@@ -468,14 +470,14 @@ export async function appendEntry(input: {
       .select()
       .single();
     if (error) throw new Error(`entry append failed: ${error.message}`);
-    await logUsage(input.shop_id, `entry_${input.type}`);
+    await logUsage(input.shop_id, `entry_${input.type}`, usageDetail);
     return data as ChainEntry;
   }
 
   const db = getLocal();
   db.entries.push(entry);
   saveLocal(db);
-  void logUsage(input.shop_id, `entry_${input.type}`);
+  void logUsage(input.shop_id, `entry_${input.type}`, usageDetail);
   return entry;
 }
 

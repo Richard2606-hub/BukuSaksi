@@ -42,7 +42,10 @@ export function ModuleShell({ title, path, children, customer = false, noNav = f
     <div className="module-page">
       <header className="module-mast">
         <div className="module-bar">
-          <Link className="module-brand" href="/"><HomeIcon name="book" />Buku Saksi</Link>
+          {/* A customer has nothing at the owner's home but "Log masuk": plain text for them (audit N11). */}
+          {customer
+            ? <span className="module-brand"><HomeIcon name="book" />Buku Saksi</span>
+            : <Link className="module-brand" href="/"><HomeIcon name="book" />Buku Saksi</Link>}
           <div className="module-tools">
             <LanguageSwitcher />
             <ThemeToggle inline />

@@ -1,14 +1,14 @@
 "use client";
 
 import { senToDisplay } from "@/lib/totals";
-import { fmt, type Locale } from "@/lib/i18n";
+import { LANGUAGE_NAME, fmt, type Locale } from "@/lib/i18n";
 import type { ToneProblem } from "@/lib/pengawal";
 import { useT } from "@/app/i18n-provider";
 import { ModuleShell } from "@/app/module-shell";
 import { QuotaNote, useQuota } from "@/app/quota-note";
 import { useMessageLang } from "@/app/message-language";
-import { useReveal } from "@/app/feedback";
-import { useEffect, useRef, useState } from "react";
+import { LoadError, useReveal } from "@/app/feedback";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 interface Customer { id: string; nickname: string; balance_sen: number; phone_e164: string }
@@ -16,8 +16,8 @@ type Tone = "lembut" | "biasa" | "tegas";
 type Language = "bm" | "english" | "manglish" | "zh";
 
 const TONES: Tone[] = ["lembut", "biasa", "tegas"];
-// Each language is named in itself, so the labels don't change with the screen language.
-const LANGUAGES: [Language, string][] = [["bm", "BM"], ["english", "English"], ["manglish", "Manglish"], ["zh", "中文"]];
+// The same names as the message-language picker elsewhere, plus Manglish for reminders only (audit N7).
+const LANGUAGES: [Language, string][] = [["bm", LANGUAGE_NAME.ms], ["english", LANGUAGE_NAME.en], ["zh", LANGUAGE_NAME.zh], ["manglish", "Manglish"]];
 // Until the owner picks one, follow the message language used on the other send screens.
 const FROM_MESSAGE_LANG: Record<Locale, Language> = { ms: "bm", en: "english", zh: "zh" };
 
@@ -55,17 +55,24 @@ export default function RemindersPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [quota, setQuota] = useQuota("reminder");
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  useEffect(() => {
+  // A failed load says so, with a retry, instead of looking like nobody owes (audit N17).
+  const load = useCallback(() => {
     fetch("/api/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "summary" }),
     })
-      .then((res) => res.json())
-      .then((d) => setCustomers((d.customers ?? []).filter((c: Customer) => c.balance_sen > 0)))
-      .catch(() => setError(r.loadFailed));
-  }, [r.loadFailed]);
+      .then(async (res) => {
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        setCustomers((d.customers ?? []).filter((c: Customer) => c.balance_sen > 0));
+        setLoadFailed(false);
+      })
+      .catch(() => setLoadFailed(true));
+  }, []);
+  useEffect(() => { load(); }, [load]);
 
   async function draftReminder() {
     if (!selected) {
@@ -106,7 +113,8 @@ export default function RemindersPage() {
     <ModuleShell title={t.nav.reminders} path="/reminders">
       <QuotaNote quota={quota} />
 
-      {!customers && !error && (
+      {loadFailed && <LoadError message={r.loadFailed} onRetry={load} />}
+      {!customers && !loadFailed && (
         <div aria-busy="true" aria-label={t.common.loading} className="space-y-3">
           <div className="skeleton h-12" />
           <div className="skeleton h-10" />
@@ -131,24 +139,25 @@ export default function RemindersPage() {
             ))}
           </select>
 
-          <p id="tone-label" className="field-heading">{r.tone}</p>
-          <div role="group" aria-labelledby="tone-label" className="mt-3 grid grid-cols-3 gap-2">
-            {TONES.map((key) => (
-              <button key={key} aria-pressed={tone === key} onClick={() => setTone(key)}
-                className={`rounded-xl py-2 text-sm font-medium ${tone === key ? "mod-button" : "surface border"}`}>
-                {r.tones[key]}
-              </button>
-            ))}
-          </div>
-          <p id="language-label" className="field-heading">{t.common.messageLanguage}</p>
-          <div role="group" aria-labelledby="language-label" className="mt-2 grid grid-cols-4 gap-2">
-            {LANGUAGES.map(([key, label]) => (
-              <button key={key} aria-pressed={language === key} onClick={() => setPicked(key)}
-                className={`rounded-xl py-2 text-sm font-medium ${language === key ? "mod-button" : "surface border"}`}>
-                {label}
-              </button>
-            ))}
-          </div>
+          {/* Pick one of three: a real radio group, so arrow keys move between them (audit N6). */}
+          {/* A legend's own top margin is ignored, so the fieldset carries the gap. */}
+          <fieldset className="mt-[18px]">
+            <legend className="field-heading">{r.tone}</legend>
+            <div className="mt-1 grid grid-cols-3 gap-2">
+              {TONES.map((key) => (
+                <label key={key} className="choice">
+                  <input type="radio" name="tone" value={key} className="sr-only" checked={tone === key} onChange={() => setTone(key)} />
+                  {r.tones[key]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="msg-lang">
+            {t.common.messageLanguage}
+            <select className="lang-switch" value={language} onChange={(e) => setPicked(e.target.value as Language)}>
+              {LANGUAGES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
 
           <button onClick={draftReminder} disabled={busy} className="btn btn-primary mt-4">
             {busy ? r.drafting : r.draft}

@@ -316,7 +316,23 @@ Draft for native review.
     - F14: item rows have a visible "Kuantiti · Harga seunit (RM) · Jumlah" header. Import rows, the Pelanggan edit form and Akaun rename have visible labels.
     - F15: Pelanggan has search (name, or the number however it's typed) and sort (highest balance, or name). Each row links to that customer's own record page (balance and history, no confirm buttons). Row actions sit in one row on wide screens.
   - Dropped: F12, the first-visit chooser. By the owner's decision, the app opens in English and the header switcher changes the language (§4.2, §7.1).
-  - Left for later: the nice-to-haves (N1–N20) and the remaining copy rows.
+  - Nice-to-haves, done on 6 Dec 2026: N1 and N3–N18 and N20.
+    - Motion uses 200 and 300 ms. Two longer effects stay on purpose: the 1.8 s new-row glow and the skeleton loop.
+    - Shadows are soft, with alpha below 0.08.
+    - Icon buttons show a tooltip on desktop hover and focus.
+    - Tone is a radio group. The reminder language is the same select as everywhere else, with Manglish added only there. The review star is a checkbox.
+    - Ukur names the customer and amount and dates older events. Bil Kilat and Import explain the steps on first use. An empty filter offers "Show all".
+    - The customer page header is plain text. Item buttons name the item.
+    - Akaun shows a skeleton while loading and renames in place.
+    - Pages use three widths (600, 780 and 1040 px). Tentang prose runs about 70 characters per line.
+    - Catat hutang and Bil Kilat keep their draft in `sessionStorage`.
+    - Failed loads show an error with "Try again".
+    - Pelanggan has one primary button per screen and counts money entries only.
+    - Tentang's technical details sit under a disclosure.
+  - Kept as they are:
+    - N2: weights and h1 line-height, because §1 keeps the bold Georgia identity.
+    - N19: the payment sheet stays a modal, a documented exception, because F3 chose it and a receipt can't be undone.
+  - Left for later: the remaining copy rows.
 
 | # | Milestone | Done when | Effort |
 |---|---|---|---|

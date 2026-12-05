@@ -39,20 +39,21 @@ export function ItemRows({ items, onChange }: { items: Item[]; onChange: (items:
               type="button"
               className="icon-button"
               onClick={() => onChange(items.filter((_, i) => i !== idx))}
-              aria-label={fmt(t.items.remove, { name: item.name || t.items.name })}
+              aria-label={item.name.trim() ? fmt(t.items.remove, { name: item.name }) : t.items.removeRow}
             >
               <HomeIcon name="x" />
             </button>
             <div className="item-row-numbers">
               <div className="stepper" role="group" aria-label={t.items.qty}>
-                <button type="button" onClick={() => update(idx, { qty: item.qty - 1 })} disabled={item.qty <= 1} aria-label={t.items.less}>−</button>
+                {/* Named with the item, so "Tambah satu roti" isn't one of many identical buttons (audit N12). */}
+                <button type="button" onClick={() => update(idx, { qty: item.qty - 1 })} disabled={item.qty <= 1} aria-label={fmt(t.items.less, { name: item.name }).trim()}>−</button>
                 <input
                   type="number" inputMode="numeric" min={1}
                   aria-label={t.items.qty}
                   value={item.qty}
                   onChange={(e) => update(idx, { qty: Math.max(1, parseInt(e.target.value, 10) || 1) })}
                 />
-                <button type="button" onClick={() => update(idx, { qty: item.qty + 1 })} aria-label={t.items.more}>+</button>
+                <button type="button" onClick={() => update(idx, { qty: item.qty + 1 })} aria-label={fmt(t.items.more, { name: item.name }).trim()}>+</button>
               </div>
               <span aria-hidden="true" className="text-muted">×</span>
               <PriceInput value={item.price_sen} onChange={(sen) => update(idx, { price_sen: sen })} className="item-price" />

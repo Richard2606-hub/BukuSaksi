@@ -5,7 +5,11 @@ Written 5 Dec 2026, for milestone M6 in `docs/plan-ui-ux-i18n.md`. This file onl
 > **Status, 6 Dec 2026:**
 > - Fixed: F1–F11, F13–F23, and copy rows CC1–CC4, CB8, CB9, CE1–CE3, CZ1–CZ7, CZ13 and CZ14.
 > - Dropped: F12. By the owner's decision the app opens in English, with no chooser.
-> - Still open: N1–N20 and the other copy rows.
+> - Fixed: N1, N3–N18 and N20.
+> - Kept by decision:
+>   - N2: plan §1 keeps the bold Georgia identity.
+>   - N19: the payment sheet stays a modal, as a documented exception.
+> - Still open: the other copy rows.
 > - See plan §5, M6.
 
 ## 0. How this was run

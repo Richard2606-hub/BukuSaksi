@@ -398,7 +398,8 @@ export async function POST(req: NextRequest) {
         customers.push({
           ...c,
           balance_sen,
-          entry_count: entries.length,
+          // Money entries only: a confirm or dispute isn't a new "catatan" (audit N18).
+          entry_count: entries.filter((e) => e.type !== "confirm" && e.type !== "dispute").length,
           unconfirmed: entries.filter(
             (e) => (e.type === "debt" || e.type === "opening") &&
               !entries.some((x) => x.ref_entry_id === e.id && x.type === "confirm")

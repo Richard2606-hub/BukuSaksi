@@ -9,6 +9,7 @@ const zh: Dict = {
     themeToggle: "切换浅色或深色主题",
     loading: "加载中…",
     error: "出错了",
+    retry: "重试",
     errorRetry: "出错了，请再试一次。",
     owner: "店主",
     helper: "帮手",
@@ -125,10 +126,11 @@ const zh: Dict = {
   items: {
     name: "商品名称",
     qty: "数量",
-    less: "减一",
-    more: "加一",
+    less: "{name} 减一",
+    more: "{name} 加一",
     price: "单价（RM）",
     remove: "移除 {name}",
+    removeRow: "移除这一行",
     add: "+ 添加商品",
     needOne: "请至少添加一个商品。",
     needPrice: "请至少为一个商品填写价格。",
@@ -175,9 +177,12 @@ const zh: Dict = {
     markDone: "标记为已结清",
     isDone: "✓ 已结清",
     emptyFilter: "这个筛选下没有赊账。",
+    showAll: "显示全部",
+    loadFailed: "无法加载最近的赊账。",
   },
   bill: {
     takePhoto: "拍下订单",
+    intro: "拍下订单照片。Buku Saksi 读出商品，你核对后，再用 WhatsApp 把账单发给顾客。",
     addPhoto: "再加一张照片",
     photoAlt: "订单 {n}",
     removePhoto: "移除照片 {n}",
@@ -208,7 +213,7 @@ const zh: Dict = {
     paidToast: "已记录付款 {amount}，收据已封存",
   },
   customers: {
-    loadFailed: "无法加载顾客。请重新加载页面。",
+    loadFailed: "无法加载顾客。",
     outstanding: "未付总额",
     newDebt: "新赊账",
     today: "今天",
@@ -252,7 +257,7 @@ const zh: Dict = {
     paidToast: "已记录 {name} 付款 {amount}",
   },
   reminders: {
-    loadFailed: "无法加载顾客。请重新加载页面。",
+    loadFailed: "无法加载顾客。",
     emptyTitle: "目前没有顾客欠账。",
     emptyBody: "提醒只适用于还有余额的顾客。有新的赊账时，他们会出现在这里。",
     recipient: "有余额的顾客",
@@ -287,6 +292,7 @@ const zh: Dict = {
   importBook: {
     saved: "期初余额已保存为“来自账本，尚未确认”。顾客可以通过 WhatsApp 链接确认。",
     takePhoto: "拍下账本的一页",
+    intro: "拍下 555 账本的一页。Buku Saksi 读出名字和余额，你核对后，存为期初余额。",
     changePhoto: "换照片",
     photoAlt: "555 账本的一页",
     read: "读取这一页",
@@ -321,6 +327,7 @@ const zh: Dict = {
     out: "已用完",
     left: "剩 {count} 次",
     recent: "最近动态",
+    noEvents: "还没有动态。",
     events: {
       shop_created: "开店",
       helper_added: "添加帮手",
@@ -367,6 +374,7 @@ const zh: Dict = {
     deleteFailed: "无法删除店铺。",
     helpers: "帮手（{count}/{max}）",
     noHelpers: "还没有帮手。",
+    helpersFailed: "无法加载帮手名单。",
     joined: "已登录过",
     notJoined: "还没登录",
     remove: "移除",
@@ -381,6 +389,7 @@ const zh: Dict = {
   },
   about: {
     intro: "赊账有记录，顾客做见证。Buku Saksi 是给杂货店、档口和个体卖家用的账单与赊账本。订单照片变成账单；555 账本变成网上记录；每笔赊账都由顾客确认，并封存在无法暗中修改的哈希链（hash chain）里。",
+    techTitle: "技术细节",
     integrityTitle: "防篡改机制",
     integrity: [
       "每件事都是一条新记录 —— 不能修改或删除，连数据库层面也不行。",

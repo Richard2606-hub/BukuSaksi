@@ -13,7 +13,7 @@ export default function ThemeToggle({ inline = false }: { inline?: boolean }) {
   }
 
   return (
-    <button type="button" onClick={toggle} aria-label={t.common.themeToggle}
+    <button type="button" onClick={toggle} aria-label={t.common.themeToggle} data-tip={t.common.themeToggle}
       className={inline ? "ledger-theme" : "fixed top-3 right-3 z-50 w-10 h-10 rounded-full surface border flex items-center justify-center shadow hoverable"}>
       <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
         <path className="theme-moon" d="M20.5 14A8.8 8.8 0 0 1 10 3a9 9 0 1 0 10.5 11z" />

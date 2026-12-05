@@ -8,6 +8,7 @@ const en: Dict = {
     themeToggle: "Switch light or dark theme",
     loading: "Loading…",
     error: "Error",
+    retry: "Try again",
     errorRetry: "Something went wrong. Try again.",
     owner: "Owner",
     helper: "Helper",
@@ -124,10 +125,11 @@ const en: Dict = {
   items: {
     name: "Item name",
     qty: "Quantity",
-    less: "One less",
-    more: "One more",
+    less: "One less {name}",
+    more: "One more {name}",
     price: "Unit price (RM)",
     remove: "Remove {name}",
+    removeRow: "Remove row",
     add: "+ Add item",
     needOne: "Add at least one item.",
     needPrice: "Enter a price for at least one item.",
@@ -174,9 +176,12 @@ const en: Dict = {
     markDone: "Mark settled",
     isDone: "✓ Settled",
     emptyFilter: "No debts in this filter.",
+    showAll: "Show all",
+    loadFailed: "Couldn't load recent debts.",
   },
   bill: {
     takePhoto: "Take a photo of the order",
+    intro: "Take a photo of the order. Buku Saksi reads the items, you check them, then send the bill to the customer on WhatsApp.",
     addPhoto: "Add another photo",
     photoAlt: "Order {n}",
     removePhoto: "Remove photo {n}",
@@ -207,7 +212,7 @@ const en: Dict = {
     paidToast: "Payment of {amount} recorded, receipt sealed",
   },
   customers: {
-    loadFailed: "Couldn't load customers. Reload the page.",
+    loadFailed: "Couldn't load customers.",
     outstanding: "Total unpaid",
     newDebt: "New debt",
     today: "Today",
@@ -251,7 +256,7 @@ const en: Dict = {
     paidToast: "{amount} from {name} recorded",
   },
   reminders: {
-    loadFailed: "Couldn't load customers. Reload the page.",
+    loadFailed: "Couldn't load customers.",
     emptyTitle: "Nobody owes you money right now.",
     emptyBody: "Reminders are only for customers with a balance. When a new debt is recorded, they appear here.",
     recipient: "Customers with a balance",
@@ -286,6 +291,7 @@ const en: Dict = {
   importBook: {
     saved: "Opening balances saved as \"from the book, not yet confirmed\". Customers can confirm them through their WhatsApp link.",
     takePhoto: "Take a photo of a book page",
+    intro: "Take a photo of a page from your 555 book. Buku Saksi reads the names and balances, you check them, then save them as opening balances.",
     changePhoto: "Change photo",
     photoAlt: "Page from the 555 book",
     read: "Read page",
@@ -320,6 +326,7 @@ const en: Dict = {
     out: "used up",
     left: "{count} left",
     recent: "Recent activity",
+    noEvents: "No activity yet.",
     events: {
       shop_created: "Shop opened",
       helper_added: "Helper added",
@@ -366,6 +373,7 @@ const en: Dict = {
     deleteFailed: "Couldn't delete the shop.",
     helpers: "Helpers ({count}/{max})",
     noHelpers: "No helpers yet.",
+    helpersFailed: "Couldn't load your helpers.",
     joined: "Has signed in",
     notJoined: "Hasn't signed in yet",
     remove: "Remove",
@@ -380,6 +388,7 @@ const en: Dict = {
   },
   about: {
     intro: "Debts recorded, customers as witnesses. Buku Saksi is a bill and debt book for sundry shops, stalls and independent sellers. A photo of an order becomes a bill; the 555 book becomes an online record; every debt is confirmed by the customer and sealed in a hash chain that can't be changed quietly.",
+    techTitle: "Technical details",
     integrityTitle: "The integrity layer",
     integrity: [
       "Every event is a new entry — no edits or deletes, not even at database level.",

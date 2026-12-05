@@ -42,7 +42,7 @@
 .ledger-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .ledger-actions a { display: flex; align-items: center; gap: 16px; padding: 22px; border: 1px solid var(--green); color: var(--green); border-radius: 11px; min-height: 98px; }
 .ledger-actions a:first-child { color: var(--paper); background: var(--green); }
-.ledger-actions a:hover { box-shadow: 0 3px 0 var(--line); transform: translateY(-2px); }
+.ledger-actions a:hover { box-shadow: 0 4px 12px #14281a12; transform: translateY(-2px); }
 .ledger-actions a > svg:first-child { width: 30px; height: 30px; flex-shrink: 0; }
 .ledger-actions a > svg:last-child { margin-left: auto; width: 20px; flex-shrink: 0; }
 .ledger-actions strong, .ledger-actions small { display: block; }

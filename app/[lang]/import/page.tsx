@@ -109,6 +109,8 @@ export default function ImportPage() {
 
       <div className="photo-review">
         <div className="photo-source">
+          {/* First visit: say what the photo turns into (audit N9). */}
+          {!preview && !saved && <p className="text-sm text-muted mb-3">{m.intro}</p>}
           <PhotoPicker label={preview ? m.changePhoto : m.takePhoto} onChange={onFile} />
           {/* eslint-disable-next-line @next/next/no-img-element -- local data-URL preview, nothing to optimise */}
           {preview && <img src={preview} alt={m.photoAlt} className="mt-3 rounded-xl max-h-64 object-cover" />}

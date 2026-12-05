@@ -7,9 +7,10 @@ import { useT } from "@/app/i18n-provider";
 import { HomeIcon } from "@/app/home-icons";
 import { ItemRows, itemsProblem, type Item } from "@/app/item-rows";
 import { MessageLanguage, useMessageLang } from "@/app/message-language";
-import { Tick, toast, useReveal } from "@/app/feedback";
+import { LoadError, Tick, toast, useReveal } from "@/app/feedback";
 import { QuotaNote, useQuota } from "@/app/quota-note";
-import { useEffect, useState } from "react";
+import { useSessionDraft } from "@/app/draft";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 interface Parsed {
   customer: string;
@@ -47,20 +48,34 @@ export default function AddDebtPage() {
   const [copied, setCopied] = useState(false);
   const [done, setDone] = useState<{ id: string; wa_link: string | null; confirm_url: string; view_url: string; code: string; amount: number; important: boolean } | null>(null);
   const [debts, setDebts] = useState<Debt[]>([]);
+  const [listFailed, setListFailed] = useState(false);
   const [filter, setFilter] = useState<FilterMode>("all");
   const doneRef = useReveal<HTMLDivElement>(done?.id);
 
-  useEffect(() => {
-    postEntries({ action: "debt.list" })
-      .then((r) => r.json())
-      .then((d) => setDebts(d.debts ?? []))
-      .catch(() => {});
-  }, []);
+  // An unsaved line or review card survives leaving the page (audit N15).
+  const draft = useMemo(
+    () => (line.trim() || parsed ? { line, parsed, phone, important, source } : null),
+    [line, parsed, phone, important, source]
+  );
+  useSessionDraft("bs-draft-debt", draft, (d) => {
+    setLine(d.line ?? "");
+    setParsed(Array.isArray(d.parsed?.items) ? d.parsed : null);
+    setPhone(d.phone ?? "");
+    setImportant(Boolean(d.important));
+    setSource(d.source ?? "");
+  });
 
-  async function refreshDebts() {
-    const res = await postEntries({ action: "debt.list" });
-    if (res.ok) setDebts((await res.json()).debts ?? []);
-  }
+  // A failed load says so, with a retry, instead of looking like no debts (audit N17).
+  const refreshDebts = useCallback(() => {
+    postEntries({ action: "debt.list" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error();
+        setDebts((await res.json()).debts ?? []);
+        setListFailed(false);
+      })
+      .catch(() => setListFailed(true));
+  }, []);
+  useEffect(() => { refreshDebts(); }, [refreshDebts]);
 
   async function parse() {
     if (!line.trim()) {
@@ -122,7 +137,7 @@ export default function AddDebtPage() {
     });
     toast(fmt(t.debt.toast, { name: parsed.customer, amount: senToDisplay(total) }));
     setParsed(null); setLine(""); setPhone(""); setCopied(false); setImportant(false);
-    void refreshDebts();
+    refreshDebts();
   }
 
   async function copyLink() {
@@ -138,7 +153,7 @@ export default function AddDebtPage() {
   async function toggleFlag(id: string, field: "important" | "finished", value: boolean) {
     setDebts((prev) => prev.map((d) => (d.id === id ? { ...d, [field]: value } : d)));
     const res = await postEntries({ action: "entry.set_flags", entry_id: id, [field]: value });
-    if (!res.ok) void refreshDebts();
+    if (!res.ok) refreshDebts();
   }
 
   const total = parsed?.items.reduce((sum, i) => sum + i.qty * i.price_sen, 0) ?? 0;
@@ -198,9 +213,11 @@ export default function AddDebtPage() {
           <ItemRows items={parsed.items} onChange={(items) => setParsed({ ...parsed, items })} />
 
           <div className="mt-3 flex justify-between items-center gap-3">
-            <button type="button" className="star" aria-pressed={important} onClick={() => setImportant(!important)}>
+            {/* A form value saved with the debt, so a checkbox, not a toggle button (audit N6). */}
+            <label className="star">
+              <input type="checkbox" className="sr-only" checked={important} onChange={(e) => setImportant(e.target.checked)} />
               <HomeIcon name="star" />{t.common.important}
-            </button>
+            </label>
             <p className="font-bold">{t.common.total} {senToDisplay(total)}</p>
           </div>
           <MessageLanguage {...msgLang} />
@@ -267,7 +284,7 @@ export default function AddDebtPage() {
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <button
-                    type="button" className="star" aria-pressed={d.important} aria-label={t.common.important}
+                    type="button" className="star" aria-pressed={d.important} aria-label={t.common.important} data-tip={t.common.important}
                     onClick={() => toggleFlag(d.id, "important", !d.important)}
                   >
                     <HomeIcon name="star" />
@@ -279,9 +296,15 @@ export default function AddDebtPage() {
               </li>
             ))}
           </ul>
-          {filteredDebts.length === 0 && <p className="text-sm text-muted text-center py-4">{t.debt.emptyFilter}</p>}
+          {filteredDebts.length === 0 && (
+            <div className="text-center py-4">
+              <p className="text-sm text-muted">{t.debt.emptyFilter}</p>
+              <button type="button" className="chip mt-2" onClick={() => setFilter("all")}>{t.debt.showAll}</button>
+            </div>
+          )}
         </details>
       )}
+      {listFailed && <div className="mt-8"><LoadError message={t.debt.loadFailed} onRetry={refreshDebts} /></div>}
     </ModuleShell>
   );
 }

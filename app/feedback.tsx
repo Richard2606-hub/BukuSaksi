@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useT } from "./i18n-provider";
 
 // Feedback after a tap (plan F4): a short toast, and result cards that come into view.
 
@@ -43,6 +44,17 @@ export function useReveal<T extends HTMLElement>(key: unknown) {
     el.focus({ preventScroll: true });
   }, [key]);
   return ref;
+}
+
+// A load that failed, said as a failure with a way to retry, never shown as empty data (audit N17).
+export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useT();
+  return (
+    <p role="alert" className="mod-error-text text-sm flex flex-wrap items-center gap-x-3">
+      {message}
+      <button type="button" onClick={onRetry} className="mod-link font-semibold underline">{t.common.retry}</button>
+    </p>
+  );
 }
 
 // The tick that draws itself on success cards (motion 3; still when motion is reduced).

@@ -35,7 +35,7 @@ export function Sheet({ open, onClose, title, children }: {
       <div className="sheet-body">
         <div className="sheet-head">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="sheet-close" onClick={onClose} aria-label={t.common.close}>×</button>
+          <button type="button" className="sheet-close" onClick={onClose} aria-label={t.common.close} data-tip={t.common.close}>×</button>
         </div>
         {children}
       </div>

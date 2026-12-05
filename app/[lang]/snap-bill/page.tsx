@@ -7,9 +7,10 @@ import { useT } from "@/app/i18n-provider";
 import { ItemRows, itemsProblem, type Item } from "@/app/item-rows";
 import { MessageLanguage, useMessageLang } from "@/app/message-language";
 import { Tick, toast, useReveal } from "@/app/feedback";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { downscaleImage } from "@/lib/image";
 import { QuotaNote, useQuota } from "@/app/quota-note";
+import { useSessionDraft } from "@/app/draft";
 
 const postEntries = (body: object) =>
   fetch("/api/entries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -31,6 +32,19 @@ export default function SnapBillPage() {
   const [receipt, setReceipt] = useState<{ code: string; wa_link: string | null } | null>(null);
   const doneRef = useReveal<HTMLDivElement>(done?.bill_id);
   const receiptRef = useReveal<HTMLDivElement>(receipt?.code);
+
+  // Photos and the review card survive leaving the page (audit N15). Once the bill exists
+  // the draft goes, so coming back can't make the same bill twice.
+  const draft = useMemo(
+    () => (!done && (previews.length || items) ? { previews, items, customer, phone } : null),
+    [done, previews, items, customer, phone]
+  );
+  useSessionDraft("bs-draft-bill", draft, (d) => {
+    setPreviews(Array.isArray(d.previews) ? d.previews : []);
+    setItems(Array.isArray(d.items) ? d.items : null);
+    setCustomer(d.customer ?? "");
+    setPhone(d.phone ?? "");
+  });
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -145,6 +159,8 @@ export default function SnapBillPage() {
 
       <div className="photo-review">
         <div className="photo-source">
+          {/* First visit: say what the photo turns into (audit N9). */}
+          {!previews.length && !done && <p className="text-sm text-muted mb-3">{t.bill.intro}</p>}
           <PhotoPicker label={previews.length ? t.bill.addPhoto : t.bill.takePhoto} onChange={onFile} multiple />
           {previews.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -156,6 +172,7 @@ export default function SnapBillPage() {
                     type="button"
                     onClick={() => removePreview(idx)}
                     aria-label={fmt(t.bill.removePhoto, { n: idx + 1 })}
+                    data-tip={fmt(t.bill.removePhoto, { n: idx + 1 })}
                     className="absolute top-0 right-0 h-11 w-11 flex items-center justify-center"
                   >
                     <span aria-hidden="true" className="h-7 w-7 flex items-center justify-center rounded-full bg-black/60 text-white text-sm font-bold">×</span>

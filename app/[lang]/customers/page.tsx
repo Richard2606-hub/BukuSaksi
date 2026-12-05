@@ -5,7 +5,7 @@ import { useT } from "@/app/i18n-provider";
 import { MessageLanguage, useMessageLang } from "@/app/message-language";
 import { PriceInput } from "@/app/price-input";
 import { Sheet } from "@/app/sheet";
-import { Tick, toast, useReveal } from "@/app/feedback";
+import { LoadError, Tick, toast, useReveal } from "@/app/feedback";
 import { waLink } from "@/lib/wa";
 import { WA } from "@/lib/dictionaries/wa";
 import { INTL, fmt } from "@/lib/i18n";
@@ -64,7 +64,7 @@ export default function CustomersPage() {
       .then(async (res) => {
         const json = await res.json().catch(() => ({}));
         // An error body (signed out, no shop) has no totals: never render it as data.
-        if (res.ok) setData(json);
+        if (res.ok) { setData(json); setError(""); }
         else setError(json.error ?? t.customers.loadFailed);
       })
       .catch(() => setError(t.customers.loadFailed));
@@ -146,7 +146,7 @@ export default function CustomersPage() {
         </>
       )}
 
-      {error && <p role="alert" className="mod-error-text">{error}</p>}
+      {error && <LoadError message={error} onRetry={load} />}
       {!data && !error && (
         // Skeleton rows instead of "Memuat…" (motion 5).
         <div aria-busy="true" aria-label={t.common.loading}>
@@ -212,13 +212,13 @@ export default function CustomersPage() {
                 </div>
               </div>
             )}
-            {/* Primary first; one inline row on wide screens (audit F15). */}
+            {/* Payment first but secondary: one primary per screen, not one per row (audit N4). One inline row on wide screens (F15). */}
             <div className="customer-actions">
               {x.balance_sen > 0 && (
                 isOwner ? (
                   <button
                     onClick={() => setPaying({ id: x.id, nickname: x.nickname, balance: x.balance_sen, amount: 0, busy: false, error: "" })}
-                    className="btn btn-primary text-sm"
+                    className="btn btn-secondary text-sm"
                   >
                     {c.recordPayment}
                   </button>

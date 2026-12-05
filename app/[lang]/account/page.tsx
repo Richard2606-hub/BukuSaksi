@@ -29,9 +29,11 @@ async function AccountCard() {
       <p className="text-sm text-muted">{a.shop}</p>
       {ctx ? (
         <>
-          <p className="text-xl font-bold">{ctx.shop.name}</p>
+          {/* The owner renames in place: the name itself becomes the field (audit N16). */}
+          {ctx.role === "owner" && supabaseEnabled()
+            ? <RenameShop current={ctx.shop.name} />
+            : <p className="text-xl font-bold">{ctx.shop.name}</p>}
           <p className="text-sm text-muted">{fmt(a.role, { role: ctx.role === "owner" ? t.common.owner : t.common.helper })}</p>
-          {ctx.role === "owner" && supabaseEnabled() && <RenameShop current={ctx.shop.name} />}
           {supabaseEnabled() && <HelpersPanel isOwner={ctx.role === "owner"} />}
           {supabaseEnabled() && (
             <ShopSwitcher
@@ -83,7 +85,16 @@ export default async function AccountPage() {
   const { t } = await getT();
   return (
     <ModuleShell title={t.nav.account} path="/account">
-      <Suspense fallback={<div className="account-sheet rounded-2xl surface border p-6 text-muted">{t.common.loading}</div>}>
+      {/* Skeleton like the other pages, not a "Memuat…" line (audit N13). */}
+      <Suspense fallback={
+        <div className="account-sheet rounded-2xl surface border p-6 space-y-3" aria-busy="true" aria-label={t.common.loading}>
+          <div className="skeleton h-4 w-16" />
+          <div className="skeleton h-7 w-48" />
+          <div className="skeleton h-4 w-28" />
+          <div className="skeleton h-4 w-24 mt-6" />
+          <div className="skeleton h-6 w-56" />
+        </div>
+      }>
         <AccountCard />
       </Suspense>
     </ModuleShell>

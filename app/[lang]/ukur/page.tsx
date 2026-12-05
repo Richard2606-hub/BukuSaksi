@@ -1,6 +1,7 @@
 "use client";
 
-import { fmt, formatTime } from "@/lib/i18n";
+import { fmt, formatDate, formatTime } from "@/lib/i18n";
+import { senToDisplay } from "@/lib/totals";
 import { useT } from "@/app/i18n-provider";
 import { ModuleShell } from "@/app/module-shell";
 import { useEffect, useState } from "react";
@@ -12,8 +13,16 @@ interface Ukur {
   customer_count: number;
   ilmu_configured: boolean;
   quotas?: Record<QuotaBucket, Quota>;
-  recent: { kind: string; detail: string; created_at: string }[];
+  recent: { kind: string; detail: string; created_at: string; name?: string; amount_sen?: number }[];
 }
+
+// "Ali · RM8.50" for entries; a new customer's name; nothing for the rest (internal codes).
+function eventDetail(ev: Ukur["recent"][number]): string {
+  if (ev.kind === "customer_created") return ev.detail;
+  return [ev.name, ev.amount_sen ? senToDisplay(ev.amount_sen) : ""].filter(Boolean).join(" · ");
+}
+
+const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
 export default function UkurPage() {
   const { t, locale } = useT();
@@ -81,14 +90,20 @@ export default function UkurPage() {
             </>
           )}
           <h2 className="mt-6 font-semibold">{u.recent}</h2>
+          {data.recent.length === 0 && <p className="mt-2 text-sm text-muted">{u.noEvents}</p>}
           <ul className="mt-2 text-xs text-[var(--text)] space-y-1">
-            {data.recent.map((ev, i) => (
-              <li key={i} className="flex justify-between border-b border-[var(--border)] py-1">
-                {/* Only a new customer's name is worth showing; other details are internal codes. */}
-                <span>{u.events[ev.kind as keyof typeof u.events] ?? ev.kind}{ev.kind === "customer_created" && ev.detail ? `: ${ev.detail}` : ""}</span>
-                <span className="text-muted">{formatTime(ev.created_at, locale)}</span>
-              </li>
-            ))}
+            {data.recent.map((ev, i) => {
+              const detail = eventDetail(ev);
+              return (
+                <li key={i} className="flex justify-between gap-3 border-b border-[var(--border)] py-1">
+                  <span>{u.events[ev.kind as keyof typeof u.events] ?? ev.kind}{detail ? `: ${detail}` : ""}</span>
+                  {/* Today: the time is enough. Older: the date too (audit N8). */}
+                  <span className="text-muted whitespace-nowrap">
+                    {isToday(ev.created_at) ? "" : `${formatDate(ev.created_at, locale)}, `}{formatTime(ev.created_at, locale)}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}

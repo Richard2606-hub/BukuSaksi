@@ -12,6 +12,7 @@ const ms = {
     loading: "Memuat…",
     error: "Ralat",
     errorRetry: "Ralat. Cuba lagi.",
+    retry: "Cuba lagi",
     owner: "Pemilik",
     helper: "Pembantu",
     back: "← Kembali",
@@ -130,10 +131,11 @@ const ms = {
   items: {
     name: "Nama item",
     qty: "Kuantiti",
-    less: "Kurangkan satu",
-    more: "Tambah satu",
+    less: "Kurangkan satu {name}",
+    more: "Tambah satu {name}",
     price: "Harga seunit (RM)",
     remove: "Buang {name}",
+    removeRow: "Buang baris",
     add: "+ Tambah item",
     needOne: "Tambah sekurang-kurangnya satu item.",
     needPrice: "Masukkan harga untuk sekurang-kurangnya satu item.",
@@ -181,9 +183,12 @@ const ms = {
     markDone: "Tandakan selesai",
     isDone: "✓ Selesai",
     emptyFilter: "Tiada hutang dalam tapisan ini.",
+    showAll: "Tunjuk semua",
+    loadFailed: "Gagal memuat hutang terkini.",
   },
   bill: {
     takePhoto: "Ambil foto pesanan",
+    intro: "Ambil foto pesanan. Buku Saksi baca itemnya, anda semak, kemudian hantar bil kepada pelanggan di WhatsApp.",
     addPhoto: "Tambah foto lagi",
     photoAlt: "Pesanan {n}",
     removePhoto: "Buang foto {n}",
@@ -214,7 +219,7 @@ const ms = {
     paidToast: "Bayaran {amount} direkod, resit dimeterai",
   },
   customers: {
-    loadFailed: "Gagal memuat pelanggan. Muat semula halaman.",
+    loadFailed: "Gagal memuat pelanggan.",
     outstanding: "Jumlah belum bayar",
     newDebt: "Hutang baharu",
     today: "Hari ini",
@@ -258,7 +263,7 @@ const ms = {
     paidToast: "Bayaran {amount} daripada {name} direkod",
   },
   reminders: {
-    loadFailed: "Gagal memuat pelanggan. Muat semula halaman.",
+    loadFailed: "Gagal memuat pelanggan.",
     emptyTitle: "Tiada pelanggan yang berhutang sekarang.",
     emptyBody: "Peringatan hanya untuk pelanggan yang masih ada baki. Bila ada hutang baharu, ia muncul di sini.",
     recipient: "Pelanggan yang ada baki",
@@ -294,6 +299,7 @@ const ms = {
   importBook: {
     saved: "Baki awal disimpan \"dari buku, belum disahkan\". Pelanggan boleh sahkan melalui pautan WhatsApp.",
     takePhoto: "Ambil foto halaman buku",
+    intro: "Ambil foto satu halaman buku 555. Buku Saksi baca nama dan bakinya, anda semak, kemudian simpan sebagai baki awal.",
     changePhoto: "Tukar foto",
     photoAlt: "Halaman buku 555",
     read: "Baca halaman",
@@ -328,6 +334,7 @@ const ms = {
     out: "habis",
     left: "tinggal {count}",
     recent: "Acara terkini",
+    noEvents: "Belum ada acara.",
     // Usage-log kinds; an unknown kind shows its raw name.
     events: {
       shop_created: "Kedai dibuka",
@@ -375,6 +382,7 @@ const ms = {
     deleteFailed: "Gagal padam kedai.",
     helpers: "Pembantu ({count}/{max})",
     noHelpers: "Belum ada pembantu.",
+    helpersFailed: "Gagal memuat senarai pembantu.",
     joined: "Sudah log masuk",
     notJoined: "Belum log masuk",
     remove: "Buang",
@@ -389,6 +397,7 @@ const ms = {
   },
   about: {
     intro: "Hutang dicatat, pelanggan jadi saksi. Buku Saksi ialah buku bil dan hutang untuk kedai runcit, warung dan penjual bebas. Foto pesanan jadi bil; buku 555 jadi rekod dalam talian; setiap hutang disahkan oleh pelanggan dan dimeterai dalam rantaian cincang (hash chain) yang tak boleh diubah diam-diam.",
+    techTitle: "Butiran teknikal",
     integrityTitle: "Lapisan integriti",
     integrity: [
       "Tiap peristiwa ialah catatan baharu — tiada sunting atau padam, peringkat pangkalan data pun.",

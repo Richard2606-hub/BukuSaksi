@@ -1,5 +1,9 @@
 /* Colours come from the palette in globals.css. */
 .module-page {
+  /* Three content widths (audit N14): forms and the customer record, text pages, and photo/report pages. */
+  --w-narrow: 600px;
+  --w-text: 780px;
+  --w-wide: 1040px;
   min-height: 100svh;
   color: var(--text);
   background: var(--bg);
@@ -16,11 +20,11 @@
 .module-menu {position:relative;}
 .module-menu summary {min-height:44px;cursor:pointer;padding:0 12px;list-style:none;font-weight:600;}
 .module-menu summary::-webkit-details-marker {display:none;}
-.module-menu nav {position:absolute;z-index:5;right:0;top:100%;width:225px;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 24px #14281a20;}
+.module-menu nav {position:absolute;z-index:5;right:0;top:100%;width:225px;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 20px #14281a12;}
 .module-menu a {display:flex;align-items:center;gap:12px;padding:9px 12px;min-height:42px;border-radius:4px;}
 .module-menu a:hover,.module-menu a[aria-current] {background:var(--hover);color:var(--accent);}
-.module-content {max-width:780px;margin:auto;padding:clamp(24px,5vw,64px) 22px 64px;overflow-wrap:anywhere;}
-.module-content:has(.photo-review), .module-content:has(.report-grid), .module-content:has(.balance-summary) {max-width:1040px;}
+.module-content {max-width:var(--w-text);margin:auto;padding:clamp(24px,5vw,64px) 22px 64px;overflow-wrap:anywhere;}
+.module-content:has(.photo-review), .module-content:has(.report-grid), .module-content:has(.balance-summary) {max-width:var(--w-wide);}
 .module-content h1 {font-size:clamp(36px,5vw,57px);font-weight:700;line-height:1.06;letter-spacing:-.055em;margin-bottom:24px;}
 .module-content h2 {font-size:clamp(21px,2.6vw,29px);font-weight:700;letter-spacing:-.035em;}
 .module-content :is(button,select,input:not([type=hidden]),textarea) {min-width:0;}
@@ -65,7 +69,7 @@
   .customer-actions > *,.customer-actions > .pair {flex:0 0 auto;}
   .module-page .customer-actions .btn {width:auto;}
 }
-.customer-record {max-width:620px;}
+.customer-record {max-width:var(--w-narrow);}
 .receipt {position:relative;padding:24px;background:var(--card);border:1px solid var(--border);border-top:3px solid var(--accent);margin:0 0 24px;}
 .receipt::after {content:"";position:absolute;bottom:-7px;left:0;right:0;height:8px;background:linear-gradient(135deg,var(--card) 50%,transparent 51%) 0 0/16px 16px repeat-x;filter:drop-shadow(0 1px 0 var(--border));}
 .receipt-amount {color:var(--accent);font-weight:bold;font-size:48px;}
@@ -73,7 +77,7 @@
 .customer-record .balance-line {display:flex;justify-content:space-between;align-items:center;border-block:1px solid var(--border);padding:14px 0;margin:20px 0;font-weight:700;}
 .about-art {float:right;width:34%;margin:0 0 12px 24px;mix-blend-mode:multiply;}
 [data-theme="dark"] .about-art {filter:invert(1) grayscale(1);mix-blend-mode:screen;}
-.module-content:has(input[type=email]),.module-content:has(.account-sheet) {max-width:540px;}
+.module-content:has(input[type=email]),.module-content:has(.account-sheet) {max-width:var(--w-narrow);}
 @media(max-width:720px) {
   .module-bar {min-height:62px;padding:0 16px;}
   .module-brand {font-size:25px;}
@@ -102,8 +106,14 @@
 /* Penting: a star that fills in when pressed (plan F5). */
 .module-page .star {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 10px 0 6px;border-radius:8px;color:var(--muted);font-weight:600;}
 .star svg {width:24px;height:24px;}
-.star[aria-pressed="true"] {color:var(--gold);}
-.star[aria-pressed="true"] svg {fill:currentColor;}
+.star[aria-pressed="true"],.star:has(input:checked) {color:var(--gold);}
+.star[aria-pressed="true"] svg,.star:has(input:checked) svg {fill:currentColor;}
+.module-page .star:has(input) {cursor:pointer;}
+/* Pick-one choices on native radios (audit N6): the label is the chip. */
+.choice {display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px;border:1px solid var(--border);border-radius:12px;background:var(--card);font-size:14px;font-weight:500;cursor:pointer;}
+.choice:has(input:checked) {background:var(--button);color:var(--button-text);border-color:var(--button);}
+/* The inputs are visually hidden, so their label shows the keyboard focus. */
+:is(.choice,.star):has(input:focus-visible) {outline:3px solid var(--accent);outline-offset:3px;}
 
 /* Item rows: name and remove on top, quantity stepper, price and line total below (plan F15). */
 .item-rows {margin-top:6px;}
@@ -118,19 +128,20 @@
 .module-content .item-price {width:5.75rem;padding:0 8px;}
 .item-row-total {margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
 
-/* Collapsible "Hutang terkini (n)". */
-.module-content details.debt-list > summary {display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;}
-details.debt-list > summary::-webkit-details-marker {display:none;}
-details.debt-list > summary::after {content:"▾";color:var(--muted);}
-@media (prefers-reduced-motion: no-preference) { details.debt-list > summary::after {transition:transform .15s;} }
-details.debt-list[open] > summary::after {transform:rotate(180deg);}
+/* Collapsible "Hutang terkini (n)", and Tentang's technical details (.disclosure). */
+.module-content :is(details.debt-list,details.disclosure) > summary {display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;}
+:is(details.debt-list,details.disclosure) > summary::-webkit-details-marker {display:none;}
+:is(details.debt-list,details.disclosure) > summary::after {content:"▾";color:var(--muted);}
+@media (prefers-reduced-motion: no-preference) { :is(details.debt-list,details.disclosure) > summary::after {transition:transform .15s;} }
+:is(details.debt-list,details.disclosure)[open] > summary::after {transform:rotate(180deg);}
+details.disclosure {border-top:1px solid var(--border);padding-top:8px;}
 
 /* Loading placeholders (motion 5). */
 .skeleton {background:var(--hover);border-radius:8px;}
 
 /* Toast (plan F3/F4). */
 .toast-region {position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;display:flex;justify-content:center;padding:0 16px;pointer-events:none;}
-.toast {max-width:480px;padding:12px 18px;border-radius:10px;background:var(--text);color:var(--bg);font-weight:600;box-shadow:0 8px 24px #0003;}
+.toast {max-width:480px;padding:12px 18px;border-radius:10px;background:var(--text);color:var(--bg);font-weight:600;box-shadow:0 4px 16px #00000012;}
 
 /* Sheet on native <dialog>: bottom sheet on phones, centred on wider screens. */
 .sheet {width:100%;max-width:none;max-height:none;margin:auto auto 0;padding:0;border:0;background:transparent;color:var(--text);}
@@ -160,7 +171,8 @@ details.debt-list[open] > summary::after {transform:rotate(180deg);}
 
 .about-intro {display:flow-root;border-bottom:1px solid var(--border);padding-bottom:20px;line-height:1.7;}
 .module-content:has(.about-intro) ul {line-height:1.65;}
+/* Prose lines at about 70 characters (audit N14). */
+.module-content:has(.about-intro) :is(p,ul) {max-width:70ch;}
 @media(min-width:721px) {
-  .module-content:has(.about-intro) {max-width:860px;}
   .module-content:has(.about-intro) .about-intro p {font-size:18px;}
 }

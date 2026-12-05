@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { fmt } from "@/lib/i18n";
 import { useT } from "@/app/i18n-provider";
+import { LoadError } from "@/app/feedback";
 
 interface Member { email: string; role: "owner" | "helper"; joined: boolean }
 
@@ -19,27 +20,22 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
   const [invited, setInvited] = useState<boolean | null>(null);
   // Remove asks once, in place (plan F3: no window.confirm).
   const [removing, setRemoving] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  const load = useCallback(async () => {
-    const res = await fetch("/api/shop/helpers");
-    if (!res.ok) return;
-    const json = await res.json();
-    setMembers(json.members);
-    setMax(json.max_helpers);
-  }, []);
-
-  useEffect(() => {
-    let alive = true;
+  // A failed load says so, with a retry, instead of the panel silently missing (audit N17).
+  const load = useCallback(() => {
     fetch("/api/shop/helpers")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (!alive || !json) return;
+      .then(async (res) => {
+        if (!res.ok) throw new Error();
+        const json = await res.json();
         setMembers(json.members);
         setMax(json.max_helpers);
+        setLoadFailed(false);
       })
-      .catch(() => {});
-    return () => { alive = false; };
+      .catch(() => setLoadFailed(true));
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   async function send(method: "POST" | "DELETE", target: string) {
     if (method === "POST" && !target.includes("@")) {
@@ -63,6 +59,9 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
     load();
   }
 
+  if (loadFailed && !members) {
+    return <div className="mt-6 pt-4 border-t border-[var(--border)]"><LoadError message={a.helpersFailed} onRetry={load} /></div>;
+  }
   if (!members) return null;
   const helpers = members.filter((m) => m.role === "helper");
 
