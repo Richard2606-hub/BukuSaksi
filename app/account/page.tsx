@@ -1,21 +1,31 @@
+import { ModuleShell } from "@/app/module-shell";
 import Link from "next/link";
 import { Suspense } from "react";
-import { getOwner } from "@/lib/auth";
-import { getShop, useSupabase } from "@/lib/store";
+import { getOwner, getShopContext } from "@/lib/auth";
+import { useSupabase as supabaseEnabled } from "@/lib/store"; // a plain function, not a React hook
 import SignOutButton from "./signout-button";
+import RenameShop from "./rename-shop";
 
-function AccountCard() {
-  return <AccountCardInner />;
-}
-
-async function AccountCardInner() {
+async function AccountCard() {
   const owner = await getOwner();
-  const shop = await getShop();
+  const ctx = await getShopContext();
 
   return (
-    <div className="rounded-2xl surface border p-6">
+    <div className="account-sheet rounded-2xl surface border p-6">
       <p className="text-sm text-muted">Kedai</p>
-      <p className="text-xl font-bold">{shop.name}</p>
+      {ctx ? (
+        <>
+          <p className="text-xl font-bold">{ctx.shop.name}</p>
+          <p className="text-sm text-muted">Peranan: {ctx.role === "owner" ? "Pemilik" : "Pembantu"}</p>
+          {ctx.role === "owner" && supabaseEnabled() && <RenameShop current={ctx.shop.name} />}
+        </>
+      ) : owner ? (
+        <p className="text-lg">
+          <Link href="/setup" className="mod-link underline">Sediakan kedai anda</Link>
+        </p>
+      ) : (
+        <p className="text-lg text-muted">—</p>
+      )}
 
       <p className="text-sm text-muted mt-4">Log masuk sebagai</p>
       {owner ? (
@@ -23,9 +33,9 @@ async function AccountCardInner() {
           <p className="text-lg font-semibold">{owner.email}</p>
           <SignOutButton />
         </>
-      ) : useSupabase() ? (
+      ) : supabaseEnabled() ? (
         <p className="text-lg">
-          <Link href="/login" className="text-blue-400 underline">Log masuk</Link>
+          <Link href="/login" className="mod-link underline">Log masuk</Link>
           <span className="text-muted text-sm"> (sesi tamat)</span>
         </p>
       ) : (
@@ -35,7 +45,7 @@ async function AccountCardInner() {
       )}
 
       <div className="mt-6 pt-4 border-t border-[var(--border)] text-sm text-muted space-y-1">
-        <p>🔐 Data kedai dilindungi dengan log masuk pemilik.</p>
+        <p>🔐 Setiap kedai hanya nampak data sendiri.</p>
         <p>👥 Pelanggan tak perlu akaun — pautan WhatsApp mereka ialah kunci.</p>
         <p>🇲🇾 Pangkalan data di Singapura. Tiada IC atau nombor bank disimpan.</p>
       </div>
@@ -45,14 +55,10 @@ async function AccountCardInner() {
 
 export default function AccountPage() {
   return (
-    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-lg mx-auto">
-      <div className="flex items-center gap-2 mb-4">
-        <Link href="/" className="text-blue-400">← Utama</Link>
-        <h1 className="text-xl font-bold">Akaun</h1>
-      </div>
-      <Suspense fallback={<div className="rounded-2xl surface border p-6 text-muted">Memuat…</div>}>
+    <ModuleShell title="Akaun" path="/account">
+      <Suspense fallback={<div className="account-sheet rounded-2xl surface border p-6 text-muted">Memuat…</div>}>
         <AccountCard />
       </Suspense>
-    </main>
+    </ModuleShell>
   );
 }

@@ -14,11 +14,15 @@ export async function POST(req: NextRequest) {
   }
 
   const origin = new URL(req.url).origin;
+  // Where to land after the link; same-site paths only (the callback checks again).
+  const next = typeof body?.next === "string" && body.next.startsWith("/") && !body.next.startsWith("//") ? body.next : "/";
+  const redirect = new URL("/api/auth/callback", origin);
+  if (next !== "/") redirect.searchParams.set("next", next);
   const supabase = supabaseServer();
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {
-      emailRedirectTo: `${origin}/api/auth/callback`,
+      emailRedirectTo: redirect.toString(),
       shouldCreateUser: true, // creation itself is gated by the allowlist above
     },
   });

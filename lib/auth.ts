@@ -1,7 +1,9 @@
-// Supabase server client for owner auth (magic link) and data access.
+// Owner auth (Supabase magic link / Google) and the shop the signed-in person belongs to.
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { getMembership, getShopById, linkMemberUser, localDevShop, type Shop } from "./store";
+import { canDo, type ShopRole } from "./roles";
 
 export function supabaseServer() {
   return createServerClient(
@@ -16,7 +18,7 @@ export function supabaseServer() {
             try {
               store.set(name, value, options);
             } catch {
-              // set from a Server Component is fine to ignore (middleware refreshes)
+              // set from a Server Component is fine to ignore (proxy refreshes)
             }
           }
         },
@@ -25,17 +27,29 @@ export function supabaseServer() {
   );
 }
 
-export async function getOwner(): Promise<{ email: string } | null> {
+export interface SessionUser {
+  id: string;
+  email: string;
+}
+
+// The signed-in person, or null. Applies the optional OWNER_EMAILS allowlist.
+export async function getSessionUser(): Promise<SessionUser | null> {
   if (!process.env.SUPABASE_URL) return null;
   const supabase = supabaseServer();
   const { data } = await supabase.auth.getUser();
   if (!data.user?.email) return null;
   if (!isAllowedOwner(data.user.email)) return null;
-  return { email: data.user.email };
+  return { id: data.user.id, email: data.user.email };
 }
 
-// OWNER_EMAILS: comma-separated allowlist. When unset, any signed-in email counts
-// (single-owner setups); when set, only listed emails may sign in or act as owner.
+// Kept for pages that only need the email.
+export async function getOwner(): Promise<{ email: string } | null> {
+  const user = await getSessionUser();
+  return user ? { email: user.email } : null;
+}
+
+// OWNER_EMAILS: optional comma-separated allowlist. When unset, anyone may sign in
+// and gets their own shop (option B). When set, only listed emails may sign in.
 export function isAllowedOwner(email: string): boolean {
   const allowed = (process.env.OWNER_EMAILS ?? "")
     .split(",")
@@ -45,15 +59,52 @@ export function isAllowedOwner(email: string): boolean {
   return allowed.includes(email.toLowerCase());
 }
 
-// Guard for owner-only route handlers. Returns a 401 JSON response when there
-// is no signed-in (and allowlisted) owner; otherwise returns null and the
-// handler proceeds. Public endpoints (/api/confirm, /api/auth/*) skip this.
-export async function requireOwner(): Promise<NextResponse | null> {
-  // Local dev without Supabase: auth stays disabled, as before.
-  if (!process.env.SUPABASE_URL) return null;
-  const owner = await getOwner();
-  if (!owner) {
-    return NextResponse.json({ error: "Log masuk pemilik diperlukan." }, { status: 401 });
+export interface ShopContext {
+  shop: Shop;
+  role: ShopRole;
+  email: string;
+}
+
+// The signed-in person's shop and role, or null when they have no shop yet.
+// Local dev without Supabase: no sign-in, one shop, owner role.
+export async function getShopContext(): Promise<ShopContext | null> {
+  if (!process.env.SUPABASE_URL) {
+    return { shop: await localDevShop(), role: "owner", email: "dev@local" };
   }
-  return null;
+  const user = await getSessionUser();
+  if (!user) return null;
+  const member = await getMembership(user.email);
+  if (!member) return null;
+  if (!member.user_id) await linkMemberUser(user.email, user.id);
+  const shop = await getShopById(member.shop_id);
+  if (!shop) return null;
+  return { shop, role: member.role, email: user.email };
+}
+
+type ShopGuard = { ok: true; ctx: ShopContext } | { ok: false; res: NextResponse };
+
+// Guard for owner-side route handlers. Every owner API gets its shop from here,
+// never from the request body, so one shop can never read or write another's data.
+//  401: not signed in · 409 no_shop: signed in but shop not set up · 403: role not allowed
+export async function requireShop(action?: string): Promise<ShopGuard> {
+  if (process.env.SUPABASE_URL) {
+    const user = await getSessionUser();
+    if (!user) {
+      return { ok: false, res: NextResponse.json({ error: "Log masuk pemilik diperlukan." }, { status: 401 }) };
+    }
+  }
+  const ctx = await getShopContext();
+  if (!ctx) {
+    return {
+      ok: false,
+      res: NextResponse.json({ error: "Sila sediakan kedai anda dahulu.", code: "no_shop" }, { status: 409 }),
+    };
+  }
+  if (action && !canDo(ctx.role, action)) {
+    return {
+      ok: false,
+      res: NextResponse.json({ error: "Hanya pemilik kedai boleh buat ini." }, { status: 403 }),
+    };
+  }
+  return { ok: true, ctx };
 }

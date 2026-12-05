@@ -1,25 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCustomer, getShop, entriesForCustomer, listCustomers, logUsage } from "@/lib/store";
+import { getCustomer, entriesForCustomer, listCustomers, logUsage } from "@/lib/store";
 import { balanceSen } from "@/lib/chain";
 import { toneCheck } from "@/lib/pengawal";
 import { ilmuAvailable, ilmuJson, MODEL_FLAGSHIP } from "@/lib/ilmu";
 import { senToDisplay } from "@/lib/totals";
 import { waLink } from "@/lib/wa";
-import { requireOwner } from "@/lib/auth";
+import { requireShop } from "@/lib/auth";
+import { belongsToShop } from "@/lib/roles";
 
 
 // M4 Peringatan: flagship model drafts; M8 Pengawal checks; owner edits and presses send.
 export async function POST(req: NextRequest) {
-  const denied = await requireOwner();
-  if (denied) return denied;
+  const guard = await requireShop("reminder.draft");
+  if (!guard.ok) return guard.res;
+  const { shop } = guard.ctx;
   const body = await req.json().catch(() => null);
   const customer_id: string = body?.customer_id ?? "";
   const tone: "lembut" | "biasa" | "tegas" = ["lembut", "biasa", "tegas"].includes(body?.tone) ? body.tone : "biasa";
   const language: "bm" | "english" | "manglish" = ["bm", "english", "manglish"].includes(body?.language) ? body.language : "bm";
 
   const customer = await getCustomer(customer_id);
-  if (!customer) return NextResponse.json({ error: "customer not found" }, { status: 404 });
-  const shop = await getShop();
+  if (!belongsToShop(customer, shop.id)) return NextResponse.json({ error: "customer not found" }, { status: 404 });
   const balance = balanceSen(await entriesForCustomer(customer_id));
 
   const fallback = fallbackReminder(customer.nickname, senToDisplay(balance), tone, language);

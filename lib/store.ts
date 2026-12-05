@@ -8,6 +8,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { normaliseEmail, type ShopRole } from "./roles";
 
 export interface Shop {
   id: string;
@@ -54,13 +55,14 @@ export interface DB {
   confirm_tokens: Record<string, { customer_id: string; entry_id: string; used: boolean }>;
   usage: UsageEvent[];
   entry_flags: Record<string, EntryFlags>;
+  members: Record<string, ShopMember>;
 }
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "db.json");
 
 function emptyDB(): DB {
-  return { shops: [], customers: [], bills: [], entries: [], confirm_tokens: {}, usage: [], entry_flags: {} };
+  return { shops: [], customers: [], bills: [], entries: [], confirm_tokens: {}, usage: [], entry_flags: {}, members: {} };
 }
 
 function loadLocal(): DB {
@@ -97,20 +99,21 @@ function getLocal(): DB {
   return memory;
 }
 
-// ---------- shops ----------
+// ---------- shops (option B: one shop per owner) ----------
+// There is no global "current shop". Owner routes get their shop from the
+// signed-in member (lib/auth.ts requireShop); the customer page gets it from
+// the customer behind its link.
 
-export async function getShop(): Promise<Shop> {
+export async function getShopById(id: string): Promise<Shop | undefined> {
   if (useSupabase()) {
-    const { data } = await sb().from("shops").select("*").limit(1);
-    if (data && data.length > 0) return data[0] as Shop;
-    const { data: created, error } = await sb()
-      .from("shops")
-      .insert({ name: process.env.SHOP_NAME ?? "Kedai Demo" })
-      .select()
-      .single();
-    if (error) throw new Error(`shop create failed: ${error.message}`);
-    return created as Shop;
+    const { data } = await sb().from("shops").select("*").eq("id", id).maybeSingle();
+    return (data ?? undefined) as Shop | undefined;
   }
+  return getLocal().shops.find((s) => s.id === id);
+}
+
+// Local dev without Supabase has no sign-in, so it runs as the owner of one shop.
+export async function localDevShop(): Promise<Shop> {
   const db = getLocal();
   if (db.shops.length === 0) {
     db.shops.push({
@@ -124,10 +127,78 @@ export async function getShop(): Promise<Shop> {
   return db.shops[0];
 }
 
-export function updateShop(name: string) {
+export async function renameShop(shopId: string, name: string): Promise<Shop | undefined> {
+  if (useSupabase()) {
+    const { data, error } = await sb().from("shops").update({ name }).eq("id", shopId).select().single();
+    if (error) throw new Error(`shop rename failed: ${error.message}`);
+    return data as Shop;
+  }
   const db = getLocal();
-  db.shops[0].name = name;
+  const s = db.shops.find((x) => x.id === shopId);
+  if (s) {
+    s.name = name;
+    saveLocal(db);
+  }
+  return s;
+}
+
+// ---------- shop members (owner / helper) ----------
+
+export interface ShopMember {
+  email: string;
+  shop_id: string;
+  role: ShopRole;
+  user_id: string | null;
+  created_at: string;
+}
+
+export async function getMembership(email: string): Promise<ShopMember | undefined> {
+  const key = normaliseEmail(email);
+  if (useSupabase()) {
+    const { data, error } = await sb().from("shop_members").select("*").eq("email", key).maybeSingle();
+    if (error) throw new Error(`membership lookup failed: ${error.message}`);
+    return (data ?? undefined) as ShopMember | undefined;
+  }
+  return getLocal().members[key];
+}
+
+// Fill in the auth user id the first time a member signs in.
+export async function linkMemberUser(email: string, userId: string): Promise<void> {
+  const key = normaliseEmail(email);
+  if (useSupabase()) {
+    await sb().from("shop_members").update({ user_id: userId }).eq("email", key).is("user_id", null);
+    return;
+  }
+  const m = getLocal().members[key];
+  if (m && !m.user_id) {
+    m.user_id = userId;
+    saveLocal(getLocal());
+  }
+}
+
+// First sign-in of a new owner: create their shop and make them its owner.
+export async function createShopWithOwner(name: string, email: string, userId: string | null): Promise<Shop> {
+  const key = normaliseEmail(email);
+  if (useSupabase()) {
+    const { data: shop, error } = await sb()
+      .from("shops")
+      .insert({ name, owner_user_id: userId })
+      .select()
+      .single();
+    if (error) throw new Error(`shop create failed: ${error.message}`);
+    const { error: memberError } = await sb()
+      .from("shop_members")
+      .insert({ email: key, shop_id: (shop as Shop).id, role: "owner", user_id: userId });
+    if (memberError) throw new Error(`owner link failed: ${memberError.message}`);
+    await logUsage((shop as Shop).id, "shop_created");
+    return shop as Shop;
+  }
+  const db = getLocal();
+  const shop: Shop = { id: randomUUID(), name, duitnow_qr_path: null, created_at: new Date().toISOString() };
+  db.shops.push(shop);
+  db.members[key] = { email: key, shop_id: shop.id, role: "owner", user_id: userId, created_at: shop.created_at };
   saveLocal(db);
+  return shop;
 }
 
 // ---------- customers ----------
@@ -558,10 +629,15 @@ export async function logUsage(shopId: string, kind: string, detail = "") {
   saveLocal(db);
 }
 
-export async function usageLog(): Promise<UsageEvent[]> {
+export async function usageLog(shopId: string): Promise<UsageEvent[]> {
   if (useSupabase()) {
-    const { data } = await sb().from("usage_events").select("*").order("created_at", { ascending: false }).limit(200);
+    const { data } = await sb()
+      .from("usage_events")
+      .select("*")
+      .eq("shop_id", shopId)
+      .order("created_at", { ascending: false })
+      .limit(200);
     return (data ?? []) as UsageEvent[];
   }
-  return [...getLocal().usage].reverse();
+  return getLocal().usage.filter((u) => u.shop_id === shopId).reverse();
 }

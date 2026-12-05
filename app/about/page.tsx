@@ -1,17 +1,16 @@
-import Link from "next/link";
-
+import Image from "next/image";
+import { ModuleShell } from "@/app/module-shell";
 export default function AboutPage() {
   return (
-    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
-      <div className="flex items-center gap-2 mb-4">
-        <Link href="/" className="text-blue-400">← Utama</Link>
-        <h1 className="text-xl font-bold">Tentang Buku Saksi</h1>
-      </div>
+    <ModuleShell title="Tentang Buku Saksi" path="/about">
+      <div className="about-intro">
+      <Image src="/ledger-555.webp" alt="" width={400} height={267} className="about-art" />
       <p className="text-[var(--text)]">
         Hutang dicatat, pelanggan jadi saksi. Buku Saksi ialah buku bil dan hutang untuk kedai runcit,
         warung dan penjual bebas. Foto pesanan jadi bil; buku 555 jadi rekod dalam talian; setiap hutang
         disahkan oleh pelanggan dan dimeterai dalam rantaian cincang (hash chain) yang tak boleh diubah diam-diam.
       </p>
+      </div>
 
       <h2 className="font-semibold mt-6 mb-2">Lapisan integriti</h2>
       <ul className="list-disc pl-5 text-[var(--text)] space-y-1">
@@ -36,6 +35,6 @@ export default function AboutPage() {
         <li><b>ilmu-v3.1</b> — draf peringatan sopan dalam BM, Inggeris atau Manglish.</li>
       </ul>
       <p className="text-muted mt-2 text-xs">Wang, jumlah dan hash dikira oleh kod biasa, bukan model. Pemilik menyemak setiap hasil AI sebelum disimpan.</p>
-    </main>
+    </ModuleShell>
   );
 }

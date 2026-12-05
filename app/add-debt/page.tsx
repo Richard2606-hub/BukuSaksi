@@ -1,7 +1,7 @@
 "use client";
 
+import { ModuleShell } from "@/app/module-shell";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 
 interface Parsed {
   customer: string;
@@ -160,36 +160,32 @@ export default function AddDebtPage() {
   });
 
   return (
-    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-lg mx-auto pb-16">
-      <div className="flex items-center gap-2 mb-4">
-        <Link href="/" className="text-blue-400">← Utama</Link>
-        <h1 className="text-xl font-bold">Catat Cepat</h1>
-      </div>
+    <ModuleShell title="Catat hutang" path="/add-debt">
 
-      <label className="text-sm text-[var(--text)]">Tulis satu baris, macam buku 555:</label>
-      <textarea
+      <label htmlFor="debt-line" className="text-sm text-[var(--text)]">Tulis satu baris, macam buku 555:</label>
+      <textarea id="debt-line"
         value={line}
         onChange={(e) => setLine(e.target.value)}
         rows={2}
         placeholder="cth: Ali 2 roti 1 milo 8.50"
-        className="mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
+        className="writing-field mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
       />
       <button
         onClick={parse}
         disabled={!line.trim() || busy}
-        className="mt-3 w-full rounded-xl bg-blue-600 text-white py-3 font-semibold disabled:opacity-40"
+        className="mt-3 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40"
       >
         {busy ? "…" : "Baca baris"}
       </button>
 
-      {error && <p className="mt-3 text-red-400 text-sm">{error}</p>}
+      {error && <p className="mt-3 mod-error-text text-sm">{error}</p>}
 
       {parsed && (
         <div className="mt-6 rounded-xl surface border p-4">
           <div className="flex justify-between items-center mb-2">
-            <span className="text-sm text-muted">Semak dulu:</span>
+            <span className="text-sm text-muted">Semak catatan</span>
             {source === "local" && <span className="text-xs hoverable rounded px-1.5 py-0.5">disunting secara tempatan</span>}
-            {source === "ilmu" && <span className="text-xs bg-blue-900/40 text-blue-300 rounded px-1.5 py-0.5">dibaca oleh ILMU</span>}
+            {source === "ilmu" && <span className="text-xs mod-success mod-link rounded px-1.5 py-0.5">dibaca oleh ILMU</span>}
           </div>
           <input
             value={parsed.customer}
@@ -204,12 +200,13 @@ export default function AddDebtPage() {
             placeholder="No. WhatsApp pelanggan (pilihan, cth 0123456789)"
             inputMode="tel"
           />
+          <div className="item-grid item-labels" aria-hidden="true"><span>Item</span><span>Kuantiti</span><span>Harga seunit</span></div>
           <ul className="mt-3 space-y-2">
             {parsed.items.map((item, idx) => (
-              <li key={idx} className="grid grid-cols-[2fr_3rem_4.5rem] gap-2">
-                <input value={item.name} onChange={(e) => editItem(idx, "name", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
-                <input type="number" min={1} value={item.qty} onChange={(e) => editItem(idx, "qty", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
-                <input type="number" step="0.01" min={0} value={rm(item.price_sen)} onChange={(e) => editItem(idx, "price_sen", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
+              <li key={idx} className="item-grid">
+                <input aria-label="Nama item" value={item.name} onChange={(e) => editItem(idx, "name", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
+                <input aria-label="Kuantiti" type="number" min={1} value={item.qty} onChange={(e) => editItem(idx, "qty", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
+                <input aria-label="Harga seunit (RM)" type="number" step="0.01" min={0} value={rm(item.price_sen)} onChange={(e) => editItem(idx, "price_sen", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
               </li>
             ))}
           </ul>
@@ -221,16 +218,16 @@ export default function AddDebtPage() {
                 <button
                   type="button"
                   onClick={() => setImportant(false)}
-                  className={`rounded-xl py-2 text-sm font-medium ${!important ? "bg-slate-600 text-white" : "surface border"}`}
+                  className={`rounded-xl py-2 text-sm font-medium ${!important ? "mod-button" : "surface border"}`}
                 >
                   Tidak penting
                 </button>
                 <button
                   type="button"
                   onClick={() => setImportant(true)}
-                  className={`rounded-xl py-2 text-sm font-medium ${important ? "bg-amber-500 text-white" : "surface border"}`}
+                  className={`rounded-xl py-2 text-sm font-medium ${important ? "mod-button" : "surface border"}`}
                 >
-                  ⭐ Penting
+                  Penting
                 </button>
               </div>
             </div>
@@ -240,16 +237,16 @@ export default function AddDebtPage() {
                 <button
                   type="button"
                   onClick={() => setFinished(false)}
-                  className={`rounded-xl py-2 text-sm font-medium ${!finished ? "bg-blue-600 text-white" : "surface border"}`}
+                  className={`rounded-xl py-2 text-sm font-medium ${!finished ? "mod-button" : "surface border"}`}
                 >
                   Belum selesai
                 </button>
                 <button
                   type="button"
                   onClick={() => setFinished(true)}
-                  className={`rounded-xl py-2 text-sm font-medium ${finished ? "bg-emerald-600 text-white" : "surface border"}`}
+                  className={`rounded-xl py-2 text-sm font-medium ${finished ? "mod-button" : "surface border"}`}
                 >
-                  ✅ Selesai
+                  Selesai
                 </button>
               </div>
             </div>
@@ -259,30 +256,30 @@ export default function AddDebtPage() {
             <span>Jumlah (dikira oleh kod)</span>
             <span>RM{rm(total)}</span>
           </div>
-          <button onClick={save} disabled={busy} className="mt-4 w-full rounded-xl bg-blue-600 text-white py-3 font-semibold">
+          <button onClick={save} disabled={busy} className="mt-4 w-full rounded-xl mod-button py-3 font-semibold">
             Simpan &amp; hantar untuk sah
           </button>
         </div>
       )}
 
       {done && (
-        <div className="mt-6 rounded-xl bg-emerald-900/30 border border-emerald-600 p-4">
+        <div className="mt-6 rounded-xl mod-success border border-emerald-600 p-4">
           <div className="flex items-center gap-2 flex-wrap">
-            <p className="font-semibold text-emerald-300">Hutang dicatat ✅</p>
-            {done.important && <span className="text-xs bg-amber-500/20 text-amber-300 rounded px-1.5 py-0.5">⭐ Penting</span>}
-            <span className={`text-xs rounded px-1.5 py-0.5 ${done.finished ? "bg-emerald-500/20 text-emerald-300" : "bg-blue-500/20 text-blue-300"}`}>
-              {done.finished ? "✅ Selesai" : "Belum selesai"}
+            <p className="font-semibold mod-success-text">Hutang dicatat</p>
+            {done.important && <span className="text-xs mod-warning mod-warning-text rounded px-1.5 py-0.5">Penting</span>}
+            <span className="text-xs surface border rounded px-1.5 py-0.5">
+              {done.finished ? "Selesai" : "Belum selesai"}
             </span>
           </div>
-          <p className="text-sm text-emerald-300 mt-1">Jumlah: RM{rm(done.amount)} · Kod resit: <span className="font-mono font-bold">{done.code}</span></p>
+          <p className="text-sm mod-success-text mt-1">Jumlah: RM{rm(done.amount)} · Kod resit: <span className="font-mono font-bold">{done.code}</span></p>
           {done.wa_link ? (
-            <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl bg-green-600 text-white py-3 font-semibold">
-              💬 Hantar di WhatsApp
+            <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl mod-button py-3 font-semibold">
+              Hantar di WhatsApp
             </a>
           ) : (
             <div className="mt-3">
-              <button onClick={copyLink} className="w-full rounded-xl bg-blue-600 text-white py-3 font-semibold">
-                {copied ? "✅ Pautan disalin" : "📋 Salin pautan pengesahan"}
+              <button onClick={copyLink} className="w-full rounded-xl mod-button py-3 font-semibold">
+                {copied ? "Pautan disalin" : "Salin pautan pengesahan"}
               </button>
               <p className="text-xs text-muted mt-2 text-center">Tiada nombor WhatsApp — hantar pautan ini kepada pelanggan secara lain.</p>
             </div>
@@ -301,7 +298,7 @@ export default function AddDebtPage() {
             {(
               [
                 ["all", `Semua (${debts.length})`],
-                ["important", `⭐ Penting (${debts.filter((d) => d.important).length})`],
+                ["important", `Penting (${debts.filter((d) => d.important).length})`],
                 ["unfinished", `Belum (${debts.filter((d) => !d.finished).length})`],
                 ["finished", `Selesai (${debts.filter((d) => d.finished).length})`],
               ] as const
@@ -310,7 +307,7 @@ export default function AddDebtPage() {
                 key={key}
                 type="button"
                 onClick={() => setFilter(key)}
-                className={`rounded-lg py-1.5 px-1 font-medium ${filter === key ? "bg-blue-600 text-white" : "surface border"}`}
+                className={`rounded-lg py-1.5 px-1 font-medium ${filter === key ? "mod-button" : "surface border"}`}
               >
                 {label}
               </button>
@@ -325,16 +322,16 @@ export default function AddDebtPage() {
                     <div className="font-semibold flex items-center gap-1.5 flex-wrap">
                       <span>{d.customer_nickname}</span>
                       {d.important && (
-                        <span className="text-xs bg-amber-500/20 text-amber-400 rounded px-1.5 py-0.5">
-                          ⭐ Penting
+                        <span className="text-xs mod-warning mod-warning-text rounded px-1.5 py-0.5">
+                          Penting
                         </span>
                       )}
                       <span
                         className={`text-xs rounded px-1.5 py-0.5 ${
-                          d.finished ? "bg-emerald-500/20 text-emerald-400" : "bg-blue-500/20 text-blue-400"
+                          d.finished ? "mod-success mod-success-text" : "surface border"
                         }`}
                       >
-                        {d.finished ? "✅ Selesai" : "Belum selesai"}
+                        {d.finished ? "Selesai" : "Belum selesai"}
                       </span>
                     </div>
                     <p className="text-xs text-muted mt-0.5">
@@ -349,19 +346,19 @@ export default function AddDebtPage() {
                     type="button"
                     onClick={() => toggleFlag(d.id, "important", !d.important)}
                     className={`rounded-lg py-1.5 font-medium ${
-                      d.important ? "bg-amber-500 text-white" : "surface border"
+                      d.important ? "mod-button" : "surface border"
                     }`}
                   >
-                    {d.important ? "⭐ Penting (tukar)" : "Tandakan penting"}
+                    {d.important ? "Penting (tukar)" : "Tandakan penting"}
                   </button>
                   <button
                     type="button"
                     onClick={() => toggleFlag(d.id, "finished", !d.finished)}
                     className={`rounded-lg py-1.5 font-medium ${
-                      d.finished ? "bg-emerald-600 text-white" : "surface border"
+                      d.finished ? "mod-button" : "surface border"
                     }`}
                   >
-                    {d.finished ? "✅ Selesai (tukar)" : "Tandakan selesai"}
+                    {d.finished ? "Selesai (tukar)" : "Tandakan selesai"}
                   </button>
                 </div>
               </li>
@@ -372,6 +369,6 @@ export default function AddDebtPage() {
           )}
         </section>
       )}
-    </main>
+    </ModuleShell>
   );
 }

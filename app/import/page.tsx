@@ -1,7 +1,7 @@
 "use client";
 
+import { ModuleShell, PhotoPicker } from "@/app/module-shell";
 import { useState } from "react";
-import Link from "next/link";
 import { downscaleImage } from "@/lib/image";
 
 interface Row {
@@ -26,6 +26,8 @@ export default function ImportPage() {
     setError("");
     try {
       setPreview(await downscaleImage(file));
+      setRows(null);
+      setSaved(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal baca imej.");
     }
@@ -76,47 +78,48 @@ export default function ImportPage() {
   }
 
   return (
-    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-lg mx-auto pb-24">
-      <div className="flex items-center gap-2 mb-4">
-        <Link href="/" className="text-blue-400">← Utama</Link>
-        <h1 className="text-xl font-bold">Import Buku</h1>
-      </div>
+    <ModuleShell title="Import Buku" path="/import">
 
       {saved && (
-        <div className="mb-4 rounded-xl bg-emerald-900/30 border border-emerald-600 p-4 text-emerald-300 text-sm">
-          ✅ Baki awal disimpan &quot;dari buku, belum disahkan&quot;. Pelanggan boleh sahkan melalui pautan WhatsApp.
+        <div className="mb-4 rounded-xl mod-success border border-emerald-600 p-4 mod-success-text text-sm">
+          Baki awal disimpan &quot;dari buku, belum disahkan&quot;. Pelanggan boleh sahkan melalui pautan WhatsApp.
         </div>
       )}
 
-      <input type="file" accept="image/*" capture="environment" onChange={onFile} className="w-full text-sm" />
-      {preview && <img src={preview} alt="buku 555" className="mt-3 rounded-xl max-h-64 object-cover" />}
-      {preview && !rows && !saved && (
-        <button onClick={readPage} disabled={busy} className="mt-3 w-full rounded-xl bg-blue-600 text-white py-3 font-semibold disabled:opacity-40">
-          {busy ? "ILMU sedang baca…" : "Baca halaman"}
-        </button>
-      )}
-      {error && <p className="mt-3 text-red-400 text-sm">{error}</p>}
+      <div className="photo-review">
+        <div className="photo-source">
+          <PhotoPicker label={preview ? "Tukar foto" : "Ambil foto halaman buku"} onChange={onFile} />
+          {preview && <img src={preview} alt="buku 555" className="mt-3 rounded-xl max-h-64 object-cover" />}
+          {preview && !rows && !saved && (
+            <button onClick={readPage} disabled={busy} className="mt-3 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
+              {busy ? "ILMU sedang baca…" : "Baca halaman"}
+            </button>
+          )}
+          {error && <p className="mt-3 mod-error-text text-sm">{error}</p>}
 
-      {rows && (
-        <div className="mt-6">
-          <p className="text-sm text-[var(--text)] mb-2">Semak dan betulkan — baris kurang yakin diserlahkan:</p>
-          <ul className="space-y-3">
-            {rows.map((row, idx) => (
-              <li key={idx} className={`rounded-xl surface border p-3 ${row.confidence < 0.7 ? "border-amber-400 bg-amber-50" : "border-[var(--border)]"}`}>
-                <div className="grid grid-cols-2 gap-2">
-                  <input value={row.customer} onChange={(e) => editRow(idx, "customer", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm font-semibold" placeholder="nama" />
-                  <input type="number" step="0.01" value={(row.amount_sen / 100).toFixed(2)} onChange={(e) => editRow(idx, "amount", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" placeholder="RM" />
-                  <input value={row.item} onChange={(e) => editRow(idx, "item", e.target.value)} className="col-span-2 rounded border border-[var(--border)] p-2 text-sm" placeholder="item" />
-                </div>
-                <p className="mt-1 text-xs text-muted">yakin: {(row.confidence * 100).toFixed(0)}% · {row.date_text}</p>
-              </li>
-            ))}
-          </ul>
-          <button onClick={saveAll} disabled={busy} className="mt-4 w-full rounded-xl bg-blue-600 text-white py-3 font-semibold disabled:opacity-40">
-            Simpan sebagai baki awal
-          </button>
         </div>
-      )}
-    </main>
+        {rows && (
+          <div className="review-fields">
+            <p className="text-sm text-[var(--text)] mb-2">Semak dan betulkan — baris kurang yakin diserlahkan:</p>
+            <ul className="space-y-3">
+              {rows.map((row, idx) => (
+                <li key={idx} className={`rounded-xl surface border p-3 ${row.confidence < 0.7 ? "border-amber-400 mod-warning" : "border-[var(--border)]"}`}>
+                  {row.confidence < 0.7 && <p className="mod-warning-text text-sm mb-2">Semak bacaan baris ini</p>}
+                  <div className="grid grid-cols-2 gap-2">
+                    <input value={row.customer} onChange={(e) => editRow(idx, "customer", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm font-semibold" placeholder="nama" />
+                    <input type="number" step="0.01" value={(row.amount_sen / 100).toFixed(2)} onChange={(e) => editRow(idx, "amount", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" placeholder="RM" />
+                    <input value={row.item} onChange={(e) => editRow(idx, "item", e.target.value)} className="col-span-2 rounded border border-[var(--border)] p-2 text-sm" placeholder="item" />
+                  </div>
+                  <p className="mt-1 text-xs text-muted">yakin: {(row.confidence * 100).toFixed(0)}% · {row.date_text}</p>
+                </li>
+              ))}
+            </ul>
+            <button onClick={saveAll} disabled={busy} className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
+              Simpan sebagai baki awal
+            </button>
+          </div>
+        )}
+      </div>
+    </ModuleShell>
   );
 }

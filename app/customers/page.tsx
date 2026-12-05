@@ -1,5 +1,6 @@
 "use client";
 
+import { ModuleShell } from "@/app/module-shell";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -61,37 +62,24 @@ export default function CustomersPage() {
   }
 
   return (
-    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-2xl mx-auto pb-24">
-      <div className="flex items-center gap-2 mb-4">
-        <Link href="/" className="text-blue-400">← Utama</Link>
-        <h1 className="text-xl font-bold">Papan Kedai</h1>
-      </div>
+    <ModuleShell title="Pelanggan" path="/customers">
 
       {data && (
-        <div className="grid grid-cols-2 gap-2 mb-6 text-center">
-          <div className="rounded-xl surface border p-3">
-            <div className="text-xs text-muted">Hari ini</div>
-            <div className="font-bold">{rm(data.totals.today)}</div>
-          </div>
-          <div className="rounded-xl surface border p-3">
-            <div className="text-xs text-muted">Minggu ini</div>
-            <div className="font-bold">{rm(data.totals.week)}</div>
-          </div>
-          <div className="rounded-xl surface border p-3">
-            <div className="text-xs text-muted">Bulan ini</div>
-            <div className="font-bold">{rm(data.totals.month)}</div>
-          </div>
-          <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
-            <div className="text-xs text-emerald-300">Belum bayar</div>
-            <div className="font-bold text-emerald-300">{rm(data.totals.outstanding)}</div>
-          </div>
-        </div>
+        <>
+          <div className="balance-summary"><span>Jumlah belum bayar</span><strong>{rm(data.totals.outstanding)}</strong></div>
+          <dl className="report-grid grid grid-cols-3 gap-2">
+            {([["Hari ini", data.totals.today], ["Minggu ini", data.totals.week], ["Bulan ini", data.totals.month]] as const).map(([label, amount]) => (
+              <div key={label}><dt className="text-sm text-muted">{label}</dt><dd className="font-bold">{rm(amount)}</dd></div>
+            ))}
+          </dl>
+          <h2 className="mb-3">Baki pelanggan</h2>
+        </>
       )}
 
       {loading && <p className="text-muted">Memuat…</p>}
       {data && data.customers.length === 0 && (
         <p className="text-muted text-center mt-10">
-          Belum ada pelanggan. <Link href="/add-debt" className="text-blue-400 underline">Catat hutang pertama →</Link>
+          Belum ada pelanggan. <Link href="/add-debt" className="mod-link underline">Catat hutang pertama →</Link>
         </p>
       )}
 
@@ -102,30 +90,30 @@ export default function CustomersPage() {
               <div>
                 <div className="font-semibold flex items-center gap-2 flex-wrap">
                   {c.nickname}
-                  {c.disputed && <span className="text-xs bg-red-100 text-red-400 rounded px-1.5 py-0.5">Tak betul</span>}
-                  {c.unconfirmed > 0 && <span className="text-xs bg-amber-100 text-amber-300 rounded px-1.5 py-0.5">{c.unconfirmed} belum sah</span>}
+                  {c.disputed && <span className="text-xs mod-error mod-error-text rounded px-1.5 py-0.5">Tak betul</span>}
+                  {c.unconfirmed > 0 && <span className="text-xs mod-warning mod-warning-text rounded px-1.5 py-0.5">{c.unconfirmed} belum sah</span>}
                   {(c.important_count ?? 0) > 0 && (
-                    <span className="text-xs bg-amber-500/20 text-amber-400 rounded px-1.5 py-0.5">⭐ {c.important_count} penting</span>
+                    <span className="text-xs mod-warning mod-warning-text rounded px-1.5 py-0.5">{c.important_count} penting</span>
                   )}
                   {(c.unfinished_count ?? 0) > 0 && (
-                    <span className="text-xs bg-blue-500/20 text-blue-400 rounded px-1.5 py-0.5">{c.unfinished_count} belum selesai</span>
+                    <span className="text-xs surface border rounded px-1.5 py-0.5">{c.unfinished_count} belum selesai</span>
                   )}
                 </div>
                 <div className="text-xs text-muted">{c.entry_count} catatan</div>
               </div>
-              <div className={`font-bold ${c.balance_sen > 0 ? "text-[var(--text)]" : "text-emerald-500"}`}>{rm(c.balance_sen)}</div>
+              <div className={`font-bold ${c.balance_sen > 0 ? "text-[var(--text)]" : "mod-success-text"}`}>{rm(c.balance_sen)}</div>
             </div>
             {c.balance_sen > 0 && (
               <button
                 onClick={() => recordPayment(c.id, c.balance_sen)}
-                className="mt-3 w-full rounded-lg bg-emerald-600 text-white py-2 text-sm font-medium"
+                className="mt-3 w-full rounded-lg mod-button py-2 text-sm font-medium"
               >
-                ✅ Dah bayar (rekod bayaran)
+                Dah bayar (rekod bayaran)
               </button>
             )}
           </li>
         ))}
       </ul>
-    </main>
+    </ModuleShell>
   );
 }

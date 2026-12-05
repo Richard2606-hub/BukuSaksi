@@ -1,10 +1,7 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 
 export default function ThemeToggle({ inline = false }: { inline?: boolean }) {
-  const pathname = usePathname();
-  if (!inline && pathname === "/") return null;
 
   function toggle() {
     const root = document.documentElement;

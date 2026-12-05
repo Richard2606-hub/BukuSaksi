@@ -1,0 +1,65 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+// Owner-only: change the shop name shown to customers on their link.
+export default function RenameShop({ current }: { current: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(current);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    setBusy(true); setError("");
+    const res = await fetch("/api/shop", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return setError(json.error ?? "Ralat. Cuba lagi.");
+    setOpen(false);
+    router.refresh();
+  }
+
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)} className="mod-link text-sm underline mt-1">
+        Tukar nama kedai
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-2">
+      <label htmlFor="rename-shop" className="sr-only">Nama kedai baharu</label>
+      <input
+        id="rename-shop"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && !busy && save()}
+        maxLength={60}
+        className="w-full rounded-xl border border-[var(--border)] p-2.5"
+      />
+      {error && <p className="mod-error-text text-sm mt-1">{error}</p>}
+      <div className="flex gap-2 mt-2">
+        <button
+          onClick={save}
+          disabled={name.trim().length < 2 || busy}
+          className="flex-1 rounded-xl mod-button py-2 font-medium disabled:opacity-40"
+        >
+          {busy ? "Menyimpan…" : "Simpan"}
+        </button>
+        <button
+          onClick={() => { setOpen(false); setName(current); setError(""); }}
+          className="flex-1 rounded-xl mod-outline py-2 font-medium"
+        >
+          Batal
+        </button>
+      </div>
+    </div>
+  );
+}

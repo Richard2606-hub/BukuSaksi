@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  getShop, getCustomer, findCustomerByNickname, createCustomer,
+  getCustomer, findCustomerByNickname, createCustomer,
   appendEntry, createBill, markBillPaid, entriesForCustomer,
   issueConfirmToken, getEntry, getBill, customerViewToken, saveCustomerPhone,
   listCustomers, getEntryFlagsMap, setEntryFlags, entriesForShop,
@@ -8,7 +8,8 @@ import {
 import { receiptCode, balanceSen } from "@/lib/chain";
 import { billTotalSen, senToDisplay } from "@/lib/totals";
 import { billMessage, confirmMessage, receiptMessage, waLink } from "@/lib/wa";
-import { requireOwner } from "@/lib/auth";
+import { requireShop } from "@/lib/auth";
+import { belongsToShop } from "@/lib/roles";
 
 
 interface ItemInput {
@@ -18,12 +19,16 @@ interface ItemInput {
 }
 
 // entries API: the owner appends debts, payments, corrections; marks bills paid.
+// The shop always comes from the signed-in member (requireShop), never from the
+// request; every customer, bill and entry id in a request is checked against it.
+const NOT_FOUND = () => NextResponse.json({ error: "Rekod tidak dijumpai." }, { status: 404 });
+
 export async function POST(req: NextRequest) {
-  const denied = await requireOwner();
-  if (denied) return denied;
   const body = await req.json().catch(() => null);
   const action: string = body?.action ?? "";
-  const shop = await getShop();
+  const guard = await requireShop(action);
+  if (!guard.ok) return guard.res;
+  const { shop } = guard.ctx;
 
   switch (action) {
     case "customer.create": {
@@ -104,6 +109,12 @@ export async function POST(req: NextRequest) {
       if (!body.customer_id || !Number.isFinite(amount) || amount <= 0) {
         return NextResponse.json({ error: "customer_id and amount_sen required" }, { status: 400 });
       }
+      const payer = await getCustomer(body.customer_id);
+      if (!belongsToShop(payer, shop.id)) return NOT_FOUND();
+      if (body.bill_id) {
+        const paidBill = await getBill(body.bill_id);
+        if (!belongsToShop(paidBill, shop.id) || paidBill.customer_id !== payer.id) return NOT_FOUND();
+      }
       const entry = await appendEntry({
         shop_id: shop.id,
         customer_id: body.customer_id,
@@ -139,7 +150,7 @@ export async function POST(req: NextRequest) {
 
     case "correction.create": {
       const ref = await getEntry(body.ref_entry_id);
-      if (!ref) return NextResponse.json({ error: "ref_entry_id not found" }, { status: 404 });
+      if (!belongsToShop(ref, shop.id)) return NOT_FOUND();
       const amount = Math.round(Number(body.amount_sen));
       if (!Number.isFinite(amount)) {
         return NextResponse.json({ error: "amount_sen required" }, { status: 400 });
@@ -211,7 +222,7 @@ export async function POST(req: NextRequest) {
     case "bill.send_for_confirmation": {
       // Unpaid bill becomes a witnessed debt (M10 -> M3).
       const bill = await getBill(body.bill_id);
-      if (!bill) return NextResponse.json({ error: "bill not found" }, { status: 404 });
+      if (!belongsToShop(bill, shop.id)) return NOT_FOUND();
       const entry = await appendEntry({
         shop_id: shop.id,
         customer_id: bill.customer_id,

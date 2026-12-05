@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { usageLog, listCustomers, getShop } from "@/lib/store";
+import { usageLog, listCustomers } from "@/lib/store";
 import { ilmuAvailable } from "@/lib/ilmu";
-import { requireOwner } from "@/lib/auth";
+import { requireShop } from "@/lib/auth";
 
 
 // M9 Ukur: counts of real use — the proof-of-use evidence.
 export async function GET() {
-  const denied = await requireOwner();
-  if (denied) return denied;
-  const log = await usageLog();
+  const guard = await requireShop("ukur.view");
+  if (!guard.ok) return guard.res;
+  const { shop } = guard.ctx;
+  const log = await usageLog(shop.id);
   const counts: Record<string, number> = {};
   for (const ev of log) counts[ev.kind] = (counts[ev.kind] ?? 0) + 1;
 
@@ -18,13 +19,8 @@ export async function GET() {
   return NextResponse.json({
     counts,
     dispute_rate: confirmations + disputes > 0 ? disputes / (confirmations + disputes) : null,
-    customer_count: await customerCount(),
+    customer_count: (await listCustomers(shop.id)).length,
     ilmu_configured: ilmuAvailable(),
     recent: log.slice(0, 50),
   });
-}
-
-async function customerCount(): Promise<number> {
-  const shop = await getShop();
-  return (await listCustomers(shop.id)).length;
 }

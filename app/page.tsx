@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { getOwner } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getOwner, getShopContext } from "@/lib/auth";
 import AccountLink from "./account-link";
 import ThemeToggle from "./theme-toggle";
 import { HomeIcon } from "./home-icons";
@@ -63,6 +64,8 @@ function LedgerHome({ email }: { email?: string }) {
 
 async function OwnerHome() {
   const owner = await getOwner();
+  // Signed in but no shop yet (closed the setup page early): finish setup first.
+  if (owner && !(await getShopContext())) redirect("/setup");
   return <LedgerHome email={owner?.email} />;
 }
 

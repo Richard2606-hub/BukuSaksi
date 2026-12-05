@@ -1,7 +1,7 @@
 "use client";
 
+import { ModuleShell } from "@/app/module-shell";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 
 interface Customer { id: string; nickname: string; balance_sen: number }
 
@@ -46,61 +46,59 @@ export default function RemindersPage() {
   }
 
   return (
-    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-lg mx-auto">
-      <div className="flex items-center gap-2 mb-4">
-        <Link href="/" className="text-blue-400">← Utama</Link>
-        <h1 className="text-xl font-bold">Peringatan</h1>
-      </div>
+    <ModuleShell title="Peringatan" path="/reminders">
 
-      <label className="text-sm text-[var(--text)]">Pelanggan (ada baki):</label>
-      <select value={selected ?? ""} onChange={(e) => setSelected(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--border)] p-3">
+      <label htmlFor="recipient" className="text-sm text-[var(--text)]">Pelanggan (ada baki):</label>
+      <select id="recipient" value={selected ?? ""} onChange={(e) => setSelected(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--border)] p-3">
         <option value="">— pilih —</option>
         {customers.map((c) => (
           <option key={c.id} value={c.id}>{c.nickname} · RM{(c.balance_sen / 100).toFixed(2)}</option>
         ))}
       </select>
 
+      <p className="field-heading">Nada</p>
       <div className="mt-3 grid grid-cols-3 gap-2">
         {(["lembut", "biasa", "tegas"] as const).map((t) => (
-          <button key={t} onClick={() => setTone(t)}
-            className={`rounded-xl py-2 text-sm font-medium ${tone === t ? "bg-amber-500 text-white" : "surface border"}`}>
+          <button key={t} aria-pressed={tone === t} onClick={() => setTone(t)}
+            className={`rounded-xl py-2 text-sm font-medium ${tone === t ? "mod-button" : "surface border"}`}>
             {t}
           </button>
         ))}
       </div>
+      <p className="field-heading">Bahasa</p>
       <div className="mt-2 grid grid-cols-3 gap-2">
         {(["bm", "english", "manglish"] as const).map((l) => (
-          <button key={l} onClick={() => setLanguage(l)}
-            className={`rounded-xl py-2 text-sm font-medium ${language === l ? "bg-blue-600 text-white" : "surface border"}`}>
+          <button key={l} aria-pressed={language === l} onClick={() => setLanguage(l)}
+            className={`rounded-xl py-2 text-sm font-medium ${language === l ? "mod-button" : "surface border"}`}>
             {l}
           </button>
         ))}
       </div>
 
       <button onClick={draftReminder} disabled={!selected || busy}
-        className="mt-4 w-full rounded-xl bg-amber-500 text-white py-3 font-semibold disabled:opacity-40">
+        className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
         {busy ? "…" : "Draf peringatan"}
       </button>
 
-      {error && <p className="mt-3 text-red-400 text-sm">{error}</p>}
+      {error && <p className="mt-3 mod-error-text text-sm">{error}</p>}
 
       {draft && (
         <div className="mt-6 rounded-xl surface border p-4">
-          <p className="text-sm text-muted mb-2">Edit sebelum hantar:</p>
-          <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={5} className="w-full rounded-lg border border-[var(--border)] p-3 text-sm" />
+          <p className="text-sm text-muted mb-2">Pratonton mesej</p>
+          <textarea aria-label="Pratonton mesej" value={draft} onChange={(e) => { setDraft(e.target.value); setToneCheck(null); }} rows={5} className="w-full rounded-lg border border-[var(--border)] p-3 text-sm" />
           {toneCheck && !toneCheck.ok && (
-            <p className="mt-2 text-xs text-red-400">
+            <p className="mt-2 text-xs mod-error-text">
               ⚠️ Semak nada: {toneCheck.problems.join(", ")}
             </p>
           )}
-          {toneCheck?.ok && <p className="mt-2 text-xs text-emerald-500">✅ Semak nada lulus — tiada ugutan, memalukan atau pelanggan lain.</p>}
+          {toneCheck?.ok && <p className="mt-2 text-xs mod-success-text">Semak nada lulus — tiada ugutan, memalukan atau pelanggan lain.</p>}
           {waLink && (
-            <a href={waLink} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl bg-green-600 text-white py-3 font-semibold">
-              💬 Hantar di WhatsApp
+            <a href={waLink.split("?")[0] + "?text=" + encodeURIComponent(draft)} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl mod-button py-3 font-semibold">
+              Buka WhatsApp
             </a>
           )}
         </div>
       )}
-    </main>
+    </ModuleShell>
   );
 }

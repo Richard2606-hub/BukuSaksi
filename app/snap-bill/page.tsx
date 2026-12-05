@@ -1,7 +1,7 @@
 "use client";
 
+import { ModuleShell, PhotoPicker } from "@/app/module-shell";
 import { useState } from "react";
-import Link from "next/link";
 import { downscaleImage } from "@/lib/image";
 
 interface Item { name: string; qty: number; price_sen: number }
@@ -25,6 +25,9 @@ export default function SnapBillPage() {
     try {
       // Downscale before preview/send: phone photos can exceed Vercel's 4.5 MB body limit.
       setPreview(await downscaleImage(file));
+      setItems(null);
+      setDone(null);
+      setReceipt(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal baca imej.");
     }
@@ -118,60 +121,60 @@ export default function SnapBillPage() {
   const total = items?.reduce((t, i) => t + i.qty * i.price_sen, 0) ?? 0;
 
   return (
-    <main className="min-h-screen px-4 py-8 max-w-md sm:max-w-lg mx-auto">
-      <div className="flex items-center gap-2 mb-4">
-        <Link href="/" className="text-blue-400">← Utama</Link>
-        <h1 className="text-xl font-bold">Bil Kilat</h1>
-      </div>
+    <ModuleShell title="Bil Kilat" path="/snap-bill">
 
-      <input type="file" accept="image/*" capture="environment" onChange={onFile} className="w-full text-sm" />
-      {preview && (
-        <img src={preview} alt="pesanan" className="mt-3 rounded-xl max-h-48 object-cover" />
-      )}
-      {preview && !items && (
-        <button onClick={readPhoto} disabled={busy} className="mt-3 w-full rounded-xl bg-emerald-600 text-white py-3 font-semibold disabled:opacity-40">
-          {busy ? "ILMU sedang baca…" : "Baca pesanan"}
-        </button>
-      )}
-      {error && <p className="mt-3 text-red-400 text-sm">{error}</p>}
+      <div className="photo-review">
+        <div className="photo-source">
+          <PhotoPicker label={preview ? "Tukar foto" : "Ambil foto pesanan"} onChange={onFile} />
+          {preview && (
+            <img src={preview} alt="pesanan" className="mt-3 rounded-xl max-h-48 object-cover" />
+          )}
+          {preview && !items && (
+            <button onClick={readPhoto} disabled={busy} className="mt-3 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
+              {busy ? "ILMU sedang baca…" : "Baca pesanan"}
+            </button>
+          )}
+          {error && <p className="mt-3 mod-error-text text-sm">{error}</p>}
 
-      {items && (
-        <div className="mt-6 rounded-xl surface border p-4">
-          <p className="text-sm text-muted mb-2">Semak item (jumlah dikira oleh kod):</p>
-          <ul className="space-y-2">
-            {items.map((item, idx) => (
-              <li key={idx} className="grid grid-cols-[2fr_3rem_4.5rem] gap-2">
-                <input value={item.name} onChange={(e) => editItem(idx, "name", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" placeholder="item" />
-                <input type="number" min={1} value={item.qty} onChange={(e) => editItem(idx, "qty", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
-                <input type="number" step="0.01" min={0} value={rm(item.price_sen)} onChange={(e) => editItem(idx, "price_sen", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
-              </li>
-            ))}
-          </ul>
-          <button onClick={addItem} className="mt-2 text-sm text-blue-400">+ Tambah item</button>
-          <div className="mt-3 flex justify-between font-bold"><span>Jumlah</span><span>RM{rm(total)}</span></div>
-
-          <input value={customer} onChange={(e) => setCustomer(e.target.value)} className="mt-3 w-full rounded-lg border border-[var(--border)] p-2" placeholder="Nama pelanggan" />
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-2 w-full rounded-lg border border-[var(--border)] p-2" placeholder="No. WhatsApp (cth 0123456789)" />
-
-          <button onClick={makeBill} disabled={!customer.trim() || busy} className="mt-3 w-full rounded-xl bg-emerald-600 text-white py-3 font-semibold disabled:opacity-40">
-            Hantar bil
-          </button>
         </div>
-      )}
+        {items && (
+          <div className="review-fields rounded-xl surface border p-4">
+            <p className="text-sm text-muted mb-2">Semak item (jumlah dikira oleh kod):</p>
+            <div className="item-grid item-labels" aria-hidden="true"><span>Item</span><span>Kuantiti</span><span>Harga seunit</span></div>
+            <ul className="space-y-2">
+              {items.map((item, idx) => (
+                <li key={idx} className="item-grid">
+                  <input aria-label="Nama item" value={item.name} onChange={(e) => editItem(idx, "name", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" placeholder="item" />
+                  <input aria-label="Kuantiti" type="number" min={1} value={item.qty} onChange={(e) => editItem(idx, "qty", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
+                  <input aria-label="Harga seunit (RM)" type="number" step="0.01" min={0} value={rm(item.price_sen)} onChange={(e) => editItem(idx, "price_sen", e.target.value)} className="rounded border border-[var(--border)] p-2 text-sm" />
+                </li>
+              ))}
+            </ul>
+            <button onClick={addItem} className="mt-2 text-sm mod-link">+ Tambah item</button>
+            <div className="mt-3 flex justify-between font-bold"><span>Jumlah</span><span>RM{rm(total)}</span></div>
 
+            <input value={customer} onChange={(e) => setCustomer(e.target.value)} className="mt-3 w-full rounded-lg border border-[var(--border)] p-2" placeholder="Nama pelanggan" />
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-2 w-full rounded-lg border border-[var(--border)] p-2" placeholder="No. WhatsApp (cth 0123456789)" />
+
+            <button onClick={makeBill} disabled={!customer.trim() || busy} className="mt-3 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
+              Sediakan bil
+            </button>
+          </div>
+        )}
+      </div>
       {done && (
-        <div className="mt-6 rounded-xl bg-emerald-900/30 border border-emerald-600 p-4">
-          <p className="font-semibold text-emerald-300">Bil sedia ✅ · RM{rm(done.total)}</p>
-          <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl bg-green-600 text-white py-3 font-semibold">
-            💬 Hantar bil di WhatsApp
+        <div className="mt-6 rounded-xl mod-success border border-emerald-600 p-4">
+          <p className="font-semibold mod-success-text">Bil sedia · RM{rm(done.total)}</p>
+          <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl mod-button py-3 font-semibold">
+            Hantar bil di WhatsApp
           </a>
           {receipt ? (
             <div className="mt-3 rounded-lg bg-[var(--card)] border border-emerald-600 p-3 text-sm">
-              <p className="text-emerald-300 font-semibold">Resit dimeterai ✅</p>
+              <p className="mod-success-text font-semibold">Resit dimeterai</p>
               <p className="mt-1">Kod resit: <span className="font-mono font-bold">{receipt.code}</span></p>
               {receipt.wa_link ? (
-                <a href={receipt.wa_link} target="_blank" rel="noreferrer" className="mt-2 block text-center rounded-lg bg-green-600 text-white py-2 font-semibold">
-                  💬 Hantar resit di WhatsApp
+                <a href={receipt.wa_link} target="_blank" rel="noreferrer" className="mt-2 block text-center rounded-lg mod-button py-2 font-semibold">
+                  Hantar resit di WhatsApp
                 </a>
               ) : (
                 <p className="text-muted mt-2 text-xs">Tiada nombor WhatsApp pelanggan — resit direkodkan dalam rantaian sahaja.</p>
@@ -179,17 +182,17 @@ export default function SnapBillPage() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2 mt-2">
-              <button onClick={markPaid} className="rounded-xl bg-emerald-700 text-white py-2 text-sm font-semibold">
-                ✅ Dah bayar → resit
+              <button onClick={markPaid} className="rounded-xl mod-button py-2 text-sm font-semibold">
+                Dah bayar → resit
               </button>
-              <button onClick={sendForConfirm} className="rounded-xl bg-amber-600 text-white py-2 text-sm font-semibold">
-                ⏳ Bayar nanti → hutang
+              <button onClick={sendForConfirm} className="rounded-xl mod-button py-2 text-sm font-semibold">
+                Bayar nanti → hutang
               </button>
             </div>
           )}
           <p className="text-xs text-muted mt-2">Dah bayar: hanya tekan selepas semak aplikasi bank/e-wallet sendiri.</p>
         </div>
       )}
-    </main>
+    </ModuleShell>
   );
 }

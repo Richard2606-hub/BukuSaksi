@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ilmuAvailable, ilmuJson, MODEL_MINI } from "@/lib/ilmu";
 import { parseResultSchema, billItemsSchema } from "@/lib/schemas";
 import { ringgitToSen } from "@/lib/totals";
-import { requireOwner } from "@/lib/auth";
+import { requireShop } from "@/lib/auth";
 
 
 // M2 step 2: ilmu-mini-v3.3 turns one casual line into JSON. Amounts are never computed by the model.
@@ -14,8 +14,8 @@ put the whole amount on the last item's unit price so items sum correctly when q
 Never invent items or customers.`;
 
 export async function POST(req: NextRequest) {
-  const denied = await requireOwner();
-  if (denied) return denied;
+  const guard = await requireShop("parse.line");
+  if (!guard.ok) return guard.res;
   const body = await req.json().catch(() => null);
   const line: string = typeof body?.line === "string" ? body.line.trim() : "";
   const mode: "debt" | "bill" = body?.mode === "bill" ? "bill" : "debt";
