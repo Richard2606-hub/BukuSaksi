@@ -3,14 +3,16 @@ import { createClient } from "@supabase/supabase-js";
 import { requireShop } from "@/lib/auth";
 import { addHelper, listShopMembers, removeHelper } from "@/lib/store";
 import { MAX_HELPERS, normaliseEmail } from "@/lib/roles";
+import { inviteOutcome, type InviteOutcome } from "@/lib/invite";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Sends the invitation email so the helper knows they were added. The
 // membership row (not the email) is what grants access, so a failed send
-// never blocks the owner — it is reported back as "invited: false".
-async function sendInviteEmail(email: string, redirectTo: string): Promise<boolean> {
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return false;
+// never blocks the owner; the outcome is reported back so the page can say
+// whether an email went out, wasn't needed, or the owner should tell them.
+async function sendInviteEmail(email: string, redirectTo: string): Promise<InviteOutcome> {
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return "failed";
   try {
     const admin = createClient(
       process.env.SUPABASE_URL,
@@ -18,9 +20,9 @@ async function sendInviteEmail(email: string, redirectTo: string): Promise<boole
       { auth: { persistSession: false } }
     );
     const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo });
-    return !error;
+    return inviteOutcome(error);
   } catch {
-    return false;
+    return "failed";
   }
 }
 
@@ -53,10 +55,11 @@ export async function POST(req: NextRequest) {
   }
   const m = await addHelper(guard.ctx.shop.id, email);
   const redirectTo = new URL("/api/auth/callback", new URL(req.url).origin).toString();
-  const invited = await sendInviteEmail(m.email, redirectTo);
+  const invite = await sendInviteEmail(m.email, redirectTo);
   return NextResponse.json({
     member: { email: m.email, role: m.role, joined: Boolean(m.user_id) },
-    invited,
+    invite,
+    invited: invite === "sent",
   });
 }
 

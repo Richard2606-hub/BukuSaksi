@@ -3,6 +3,20 @@
 import { useCallback, useEffect, useState } from "react";
 
 interface Member { email: string; role: "owner" | "helper"; joined: boolean }
+type Invite = "sent" | "has_account" | "rate_limited" | "failed";
+
+const INVITE_NOTE: Record<Invite, { ok: boolean; text: string }> = {
+  sent: { ok: true, text: "Emel jemputan telah dihantar kepada mereka." },
+  has_account: {
+    ok: true,
+    text: "Mereka sudah ada akaun, jadi tiada emel jemputan diperlukan. Kedai ini akan muncul bila mereka buka atau muat semula Buku Saksi.",
+  },
+  rate_limited: {
+    ok: false,
+    text: "Had emel dicapai buat sementara, jadi jemputan tidak dihantar. Beritahu mereka sendiri: log masuk di laman ini dengan emel tersebut (Google paling mudah).",
+  },
+  failed: { ok: false, text: "Emel jemputan gagal dihantar — beritahu mereka log masuk di laman ini dengan emel tersebut." },
+};
 
 // Who works in this shop. The owner can add up to the helper limit and remove helpers.
 // Helpers record debts, bills and reminders; only the owner taps Dah bayar or makes corrections.
@@ -12,7 +26,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [invited, setInvited] = useState<boolean | null>(null);
+  const [invite, setInvite] = useState<Invite | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/shop/helpers");
@@ -36,7 +50,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
   }, []);
 
   async function send(method: "POST" | "DELETE", target: string) {
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setInvite(null);
     const res = await fetch("/api/shop/helpers", {
       method,
       headers: { "Content-Type": "application/json" },
@@ -47,7 +61,7 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
     if (!res.ok) return setError(json.error ?? "Ralat. Cuba lagi.");
     if (method === "POST") {
       setEmail("");
-      setInvited(json.invited === true);
+      setInvite(json.invite in INVITE_NOTE ? json.invite : json.invited ? "sent" : "failed");
     }
     load();
   }
@@ -102,11 +116,9 @@ export default function HelpersPanel({ isOwner }: { isOwner: boolean }) {
           <p className="text-xs text-muted mt-1">
             Mereka log masuk dengan emel ini. Pembantu boleh catat hutang, bil dan peringatan; hanya pemilik boleh tekan Dah bayar.
           </p>
-          {invited !== null && (
-            <p className={`text-xs mt-2 ${invited ? "text-emerald-500" : "text-amber-500"}`}>
-              {invited
-                ? "Emel jemputan telah dihantar kepada mereka."
-                : "Emel jemputan gagal dihantar — beritahu mereka log masuk di laman ini dengan emel tersebut."}
+          {invite && (
+            <p role="status" className={`text-xs mt-2 ${INVITE_NOTE[invite].ok ? "text-emerald-500" : "text-amber-500"}`}>
+              {INVITE_NOTE[invite].text}
             </p>
           )}
         </div>
