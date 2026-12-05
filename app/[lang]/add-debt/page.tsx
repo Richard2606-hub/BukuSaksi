@@ -162,7 +162,7 @@ export default function AddDebtPage() {
         onChange={(e) => { setLine(e.target.value); if (!parsed) setError(""); }}
         rows={2}
         placeholder={t.debt.linePlaceholder}
-        className="writing-field mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
+        className="mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
       />
       {debts.length === 0 && !parsed && !done && <p className="text-xs text-muted mt-1">{t.debt.lineHint}</p>}
       <QuotaNote quota={quota} />

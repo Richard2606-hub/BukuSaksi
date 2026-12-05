@@ -47,7 +47,6 @@
 .photo-picker input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
 .photo-source img {margin:14px auto 0;max-height:340px;object-fit:contain;}
 .review-fields {min-width:0;}
-.module-content .writing-field {padding-left:16px;line-height:32px;background-image:repeating-linear-gradient(transparent 0 31px,var(--border) 31px 32px);background-position:0 12px;min-height:118px;}
 .field-heading {display:block;font-weight:700;margin:18px 0 5px;}
 /* A small visible label above its field (audit F14), for fields that repeat per row or card. */
 .field-label {display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600;color:var(--muted);}
