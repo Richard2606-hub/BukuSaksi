@@ -182,6 +182,8 @@ export async function POST(req: NextRequest) {
         type: "correction",
         amount_sen: ref.type === "debt" || ref.type === "opening" ? -ref.amount_sen : ref.amount_sen,
         ref_entry_id: ref.id,
+        // Same bill as the entry it corrects, so correcting a cash-sale receipt stays balance-neutral.
+        bill_id: ref.bill_id ?? null,
         note: `pembetulan untuk ${receiptCode(ref.hash)}`,
       });
       let corrected = null;
@@ -194,6 +196,7 @@ export async function POST(req: NextRequest) {
           amount_sen: amount,
           items: ref.items,
           ref_entry_id: ref.id,
+          bill_id: ref.bill_id ?? null,
           note: "jumlah betul",
         });
       }

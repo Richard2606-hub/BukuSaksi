@@ -121,10 +121,19 @@ export async function verifyChain(entries: ChainEntry[]): Promise<ChainIssue[]> 
 }
 
 // Balance from entries, never stored. Debt/correction add, payment/receipt subtract.
-export function balanceSen(entries: Pick<ChainEntry, "type" | "amount_sen">[]): number {
+// What the customer still owes. A Bil Kilat bill paid on the spot is a cash sale: its receipt
+// stays in the chain as proof of payment, but it never touched hutang, so it must not reduce
+// other debts (or push the balance below zero). A receipt only settles hutang when its bill
+// was recorded as a debt (sent for confirmation). Corrections tied to a cash-sale bill are
+// balance-neutral for the same reason.
+export function balanceSen(entries: (Pick<ChainEntry, "type" | "amount_sen"> & { bill_id?: string | null })[]): number {
+  const billsOwed = new Set(entries.filter((e) => e.type === "debt" && e.bill_id).map((e) => e.bill_id));
+  const cashSale = (e: { bill_id?: string | null }) => Boolean(e.bill_id) && !billsOwed.has(e.bill_id);
   return entries.reduce((sum, e) => {
-    if (e.type === "debt" || e.type === "opening" || e.type === "correction") return sum + e.amount_sen;
-    if (e.type === "payment" || e.type === "receipt") return sum - e.amount_sen;
+    if (e.type === "debt" || e.type === "opening") return sum + e.amount_sen;
+    if (e.type === "correction") return cashSale(e) ? sum : sum + e.amount_sen;
+    if (e.type === "payment") return sum - e.amount_sen;
+    if (e.type === "receipt") return cashSale(e) ? sum : sum - e.amount_sen;
     return sum;
   }, 0);
 }

@@ -125,6 +125,59 @@ describe("balanceSen", () => {
   it("is zero for an empty chain", () => {
     expect(balanceSen([])).toBe(0);
   });
+
+  it("does not let a Bil Kilat bill paid on the spot reduce separate hutang", () => {
+    // Owes RM8.50 in the credit book, then pays RM8.50 for a new cash order (bill never a debt).
+    expect(
+      balanceSen([
+        { type: "debt", amount_sen: 850, bill_id: null },
+        { type: "receipt", amount_sen: 850, bill_id: "cash-bill" },
+      ])
+    ).toBe(850);
+  });
+
+  it("never goes negative from a cash sale", () => {
+    expect(balanceSen([{ type: "receipt", amount_sen: 850, bill_id: "cash-bill" }])).toBe(0);
+  });
+
+  it("settles a bill that was sent for confirmation (bill became a debt)", () => {
+    expect(
+      balanceSen([
+        { type: "debt", amount_sen: 1200, bill_id: "owed-bill" },
+        { type: "receipt", amount_sen: 1200, bill_id: "owed-bill" },
+      ])
+    ).toBe(0);
+  });
+
+  it("still lets a plain payment settle credit-book hutang", () => {
+    expect(
+      balanceSen([
+        { type: "debt", amount_sen: 850, bill_id: null },
+        { type: "payment", amount_sen: 350, bill_id: null },
+      ])
+    ).toBe(500);
+  });
+
+  it("keeps corrections of a cash-sale receipt balance-neutral", () => {
+    expect(
+      balanceSen([
+        { type: "debt", amount_sen: 850, bill_id: null },
+        { type: "receipt", amount_sen: 850, bill_id: "cash-bill" },
+        { type: "correction", amount_sen: 850, bill_id: "cash-bill" },
+        { type: "receipt", amount_sen: 800, bill_id: "cash-bill" },
+      ])
+    ).toBe(850);
+  });
+
+  it("still applies corrections of ordinary debts", () => {
+    expect(
+      balanceSen([
+        { type: "debt", amount_sen: 1000, bill_id: null },
+        { type: "correction", amount_sen: -1000, bill_id: null },
+        { type: "debt", amount_sen: 900, bill_id: null },
+      ])
+    ).toBe(900);
+  });
 });
 
 describe("receiptCode and chain helpers", () => {
