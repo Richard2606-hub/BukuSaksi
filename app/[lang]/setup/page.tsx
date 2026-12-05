@@ -1,6 +1,7 @@
 "use client";
 
 import { ModuleShell } from "@/app/module-shell";
+import { bold, useT } from "@/app/i18n-provider";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -11,6 +12,7 @@ interface MyShop { id: string; name: string; role: "owner" | "helper" }
 // is pointed back to that shop instead — creating a shop makes you its owner,
 // which is not what a helper expects.
 export default function SetupPage() {
+  const { t } = useT();
   const router = useRouter();
   const [name, setName] = useState("");
   const [error, setError] = useState("");
@@ -32,7 +34,7 @@ export default function SetupPage() {
 
   async function create() {
     if (name.trim().length < 2) {
-      setError("Nama kedai perlu sekurang-kurangnya 2 huruf.");
+      setError(t.setup.nameTooShort);
       document.getElementById("shop-name")?.focus();
       return;
     }
@@ -50,7 +52,7 @@ export default function SetupPage() {
       return;
     }
     setBusy(false);
-    setError(json.error ?? "Ralat. Cuba lagi.");
+    setError(json.error ?? t.common.errorRetry);
   }
 
   async function goToShop(id: string) {
@@ -67,11 +69,9 @@ export default function SetupPage() {
   // Already a member of a shop: no need to create one.
   if (myShops && myShops.length > 0) {
     return (
-      <ModuleShell title="Sediakan kedai anda" path="/setup">
+      <ModuleShell title={t.setup.title} path="/setup">
         <div className="rounded-2xl surface border p-6">
-          <p className="text-sm text-muted mb-4">
-            Anda sudah ada kedai. Tidak perlu buka kedai baharu — teruskan ke kedai anda:
-          </p>
+          <p className="text-sm text-muted mb-4">{t.setup.haveShop}</p>
           <ul className="space-y-2">
             {myShops.map((s) => (
               <li key={s.id}>
@@ -80,15 +80,13 @@ export default function SetupPage() {
                   disabled={busy}
                   className="w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40"
                 >
-                  {s.name} · {s.role === "owner" ? "Pemilik" : "Pembantu"}
+                  {s.name} · {s.role === "owner" ? t.common.owner : t.common.helper}
                 </button>
               </li>
             ))}
           </ul>
           {myShops.every((s) => s.role === "helper") && (
-            <p className="text-xs text-muted mt-4">
-              Anda dijemput sebagai pembantu. Jika anda juga mahu kedai sendiri, boleh buka kemudian di Akaun.
-            </p>
+            <p className="text-xs text-muted mt-4">{t.setup.helperNote}</p>
           )}
         </div>
       </ModuleShell>
@@ -96,20 +94,16 @@ export default function SetupPage() {
   }
 
   return (
-    <ModuleShell title="Sediakan kedai anda" path="/setup">
+    <ModuleShell title={t.setup.title} path="/setup">
       <div className="rounded-2xl surface border p-6">
-        <p className="text-sm text-muted mb-4">
-          Kedai baharu bermula kosong. <b>Anda akan menjadi pemiliknya</b>, dan hanya anda serta pembantu
-          yang anda tambah boleh melihatnya. Kalau anda dijemput sebagai pembantu, minta pemilik kedai
-          tambah emel anda di halaman Akaun mereka.
-        </p>
-        <label htmlFor="shop-name" className="text-sm text-[var(--text)]">Nama kedai</label>
+        <p className="text-sm text-muted mb-4">{bold(t.setup.intro)}</p>
+        <label htmlFor="shop-name" className="text-sm text-[var(--text)]">{t.setup.shopName}</label>
         <input
           id="shop-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !busy && create()}
-          placeholder="cth: Kedai Runcit Pak Mat"
+          placeholder={t.setup.shopNamePlaceholder}
           maxLength={60}
           autoComplete="organization"
           className="mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
@@ -120,11 +114,9 @@ export default function SetupPage() {
           disabled={busy}
           className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40"
         >
-          {busy ? "Menyediakan…" : "Mula guna Buku Saksi"}
+          {busy ? t.setup.creating : t.setup.start}
         </button>
-        <p className="text-xs text-muted mt-3">
-          Anda boleh tukar nama kedai, tambah pembantu dan tukar antara kedai di Akaun.
-        </p>
+        <p className="text-xs text-muted mt-3">{t.setup.later}</p>
       </div>
     </ModuleShell>
   );

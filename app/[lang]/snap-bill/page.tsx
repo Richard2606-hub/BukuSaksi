@@ -6,10 +6,12 @@ import { PriceInput } from "@/app/price-input";
 import { useState } from "react";
 import { downscaleImage } from "@/lib/image";
 import { QuotaNote, useQuota } from "@/app/quota-note";
+import { MessageLanguage, useMessageLang } from "@/app/message-language";
 
 interface Item { name: string; qty: number; price_sen: number }
 
 export default function SnapBillPage() {
+  const msgLang = useMessageLang();
   const [previews, setPreviews] = useState<string[]>([]);
   const [quota, setQuota] = useQuota("photo");
   const [items, setItems] = useState<Item[] | null>(null);
@@ -98,7 +100,7 @@ export default function SnapBillPage() {
     const res = await fetch("/api/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "bill.create", customer_nickname: customer, customer_phone: phone, items }),
+      body: JSON.stringify({ action: "bill.create", customer_nickname: customer, customer_phone: phone, items, msg_lang: msgLang.value }),
     });
     const json = await res.json().catch(() => ({}));
     setBusy(false);
@@ -116,7 +118,7 @@ export default function SnapBillPage() {
     const res = await fetch("/api/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "payment.record", customer_id: done.customer_id, amount_sen: done.total, bill_id: done.bill_id }),
+      body: JSON.stringify({ action: "payment.record", customer_id: done.customer_id, amount_sen: done.total, bill_id: done.bill_id, msg_lang: msgLang.value }),
     });
     const json = await res.json().catch(() => ({}));
     setBusy(false);
@@ -133,7 +135,7 @@ export default function SnapBillPage() {
     const res = await fetch("/api/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "bill.send_for_confirmation", bill_id: done.bill_id }),
+      body: JSON.stringify({ action: "bill.send_for_confirmation", bill_id: done.bill_id, msg_lang: msgLang.value }),
     });
     const json = await res.json().catch(() => ({}));
     setBusy(false);
@@ -211,6 +213,7 @@ export default function SnapBillPage() {
             <input id="bill-customer" value={customer} onChange={(e) => { setCustomer(e.target.value); setHint(""); }} className="w-full rounded-lg border border-[var(--border)] p-2" />
             <label htmlFor="bill-phone" className="block text-xs text-muted mt-3 mb-1">No. WhatsApp (pilihan)</label>
             <input id="bill-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-lg border border-[var(--border)] p-2" placeholder="cth 0123456789" inputMode="tel" autoComplete="off" />
+            <MessageLanguage {...msgLang} />
 
             <button onClick={makeBill} disabled={busy} className="mt-3 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
               {busy && !done ? "Menyediakan…" : "Sediakan bil"}

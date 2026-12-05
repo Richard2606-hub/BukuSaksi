@@ -23,8 +23,3 @@ export async function spendQuota(shopId: string, before: Quota, detail = ""): Pr
   return quotaFrom(before.bucket, before.used + 1, before.limit);
 }
 
-export const QUOTA_MESSAGES: Record<QuotaBucket, string> = {
-  photo: "Had bacaan foto ILMU hari ini sudah habis. Taip item secara manual, atau cuba lagi esok.",
-  line: "Had ILMU untuk Catat hutang hari ini sudah habis. Guna format asas: Nama 2 roti 8.50",
-  reminder: "Had draf ILMU hari ini sudah habis. Draf ini guna templat asas.",
-};

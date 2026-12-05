@@ -16,3 +16,8 @@ export function useT(): { t: Dict; locale: Locale } {
   if (!value) throw new Error("useT() needs <I18nProvider> from app/[lang]/layout.tsx");
   return value;
 }
+
+// "Sent to **a@b.com**." -> Sent to <b>a@b.com</b>. Lets each language put the bold part where it fits.
+export function bold(text: string): ReactNode[] {
+  return text.split("**").map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part));
+}

@@ -3,7 +3,8 @@ import { ilmuAvailable, ilmuJson, MODEL_MINI } from "@/lib/ilmu";
 import { parseResultSchema, billItemsSchema } from "@/lib/schemas";
 import { parseLocally } from "@/lib/parse-local";
 import { requireShop } from "@/lib/auth";
-import { getQuota, spendQuota, QUOTA_MESSAGES } from "@/lib/quota";
+import { getQuota, spendQuota } from "@/lib/quota";
+import { routeT } from "@/lib/i18n-route";
 
 
 // M2 step 2: ilmu-mini-v3.3 turns one casual line into JSON. Amounts are never computed by the model.
@@ -38,8 +39,8 @@ export async function POST(req: NextRequest) {
   // Daily limit per shop: when it runs out, the plain-code parser still works.
   const before = await getQuota(guard.ctx.shop.id, "line");
   if (before.exhausted) {
-    if (fallback) return NextResponse.json({ ...fallback, source: "local", quota: before, notice: QUOTA_MESSAGES.line });
-    return NextResponse.json({ error: QUOTA_MESSAGES.line, code: "quota", quota: before }, { status: 429 });
+    if (fallback) return NextResponse.json({ ...fallback, source: "local", quota: before, notice: (await routeT()).t.quota.line });
+    return NextResponse.json({ error: (await routeT()).t.quota.line, code: "quota", quota: before }, { status: 429 });
   }
   const quota = await spendQuota(guard.ctx.shop.id, before, mode);
 

@@ -184,7 +184,7 @@ Milestone numbers match the combined order in §5. M4 comes after the i18n found
 
 **First visit:** show a one-time chooser on home and Log masuk ("Pilih bahasa · Choose language · 选择语言") with three big buttons. Until someone chooses, pick `zh` if the browser prefers Chinese, otherwise `ms`. Explicit choice beats guessing, because many BM-speaking owners run their phones in English.
 
-**Customer page (`/c/<token>`):** it follows the *customer's* phone language (no cookie yet means `Accept-Language`), and has its own switcher. The owner's choice never applies there.
+**Customer page (`/c/<token>`):** it opens in the *message* language. Every customer link in a WhatsApp message carries that language (`/en/c/<token>`), and the proxy saves it in the customer's cookie and shows `/c/<token>`. So a Malay customer on an English phone who gets a BM message sees a BM page. The page has its own switcher, and the owner's *screen* language never applies there. Old unprefixed links use the customer's cookie, or BM. *(Changed in M3: this replaces the earlier `Accept-Language` rule, which would have shown many BM customers an English page.)*
 
 **Alternative considered:** the `next-intl` library. It's worth it only if you later need ICU plural rules or a translator platform. BM and Chinese have no plural forms, and the few English plurals can use neutral wording ("Catatan: 3").
 
@@ -275,7 +275,14 @@ Draft for native review.
 
 ## 5. Combined order
 
-**Status:** M1 done on 5 Dec 2026, not yet committed. Left on purpose for M4: the Bil Kilat `alert`, the payment `window.prompt`, and the bare receipt-code hashes on the customer page.
+**Status:**
+- M1 done on 5 Dec 2026. Left on purpose for M4: the Bil Kilat `alert`, the payment `window.prompt`, and the bare receipt-code hashes on the customer page.
+- M2 done on 5 Dec 2026.
+- M3 done on 5 Dec 2026:
+  - Login, setup and the customer page are translated, as are the page description, the WhatsApp templates (`lib/dictionaries/wa.ts`) and the user-facing server errors.
+  - A "Bahasa mesej" picker sits next to the send buttons on Catat hutang, Bil Kilat and Pelanggan.
+  - Left untranslated on purpose: developer-only validation errors (in English, e.g. "nickname required"; the forms check these first) and ILMU's own error text.
+  - The rest of those three pages gets translated in M4.
 
 | # | Milestone | Done when | Effort |
 |---|---|---|---|

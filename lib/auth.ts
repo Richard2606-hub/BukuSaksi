@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getShopById, linkMemberUser, listMemberships, localDevShop, type Shop } from "./store";
 import { canDo, pickCurrentShop, type ShopRole } from "./roles";
+import { routeT } from "./i18n-route";
 
 // Remembers which shop a person who belongs to several is working in.
 export const CURRENT_SHOP_COOKIE = "bs_shop";
@@ -130,20 +131,20 @@ export async function requireShop(action?: string): Promise<ShopGuard> {
   if (process.env.SUPABASE_URL) {
     const user = await getSessionUser();
     if (!user) {
-      return { ok: false, res: NextResponse.json({ error: "Log masuk pemilik diperlukan." }, { status: 401 }) };
+      return { ok: false, res: NextResponse.json({ error: (await routeT()).t.errors.ownerLoginRequired }, { status: 401 }) };
     }
   }
   const ctx = await getShopContext();
   if (!ctx) {
     return {
       ok: false,
-      res: NextResponse.json({ error: "Sila sediakan kedai anda dahulu.", code: "no_shop" }, { status: 409 }),
+      res: NextResponse.json({ error: (await routeT()).t.errors.setupShopFirst, code: "no_shop" }, { status: 409 }),
     };
   }
   if (action && !canDo(ctx.role, action)) {
     return {
       ok: false,
-      res: NextResponse.json({ error: "Hanya pemilik kedai boleh buat ini." }, { status: 403 }),
+      res: NextResponse.json({ error: (await routeT()).t.errors.ownerOnly }, { status: 403 }),
     };
   }
   return { ok: true, ctx };

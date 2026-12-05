@@ -4,6 +4,7 @@ import {
   getShopById, appendEntry, entriesForCustomer,
 } from "@/lib/store";
 import { verifyChain, balanceSen, receiptCode } from "@/lib/chain";
+import { routeT } from "@/lib/i18n-route";
 
 
 // Resolve a link token to its customer. Two kinds (BUG 4):
@@ -55,15 +56,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "decision must be confirm or dispute" }, { status: 400 });
   }
 
+  // The customer sees these, in the language of their page.
+  const { t } = await routeT();
   const pending = await pendingConfirmEntry(token);
-  if (!pending) return NextResponse.json({ error: "link already used or invalid" }, { status: 410 });
+  if (!pending) return NextResponse.json({ error: t.errors.linkUsed }, { status: 410 });
   const customer = await getCustomerByToken(token);
   if (!customer || customer.id !== pending.customer_id) {
-    return NextResponse.json({ error: "invalid link" }, { status: 404 });
+    return NextResponse.json({ error: t.errors.linkInvalid }, { status: 404 });
   }
 
   const consumed = await consumeToken(token);
-  if (!consumed) return NextResponse.json({ error: "link already used or invalid" }, { status: 410 });
+  if (!consumed) return NextResponse.json({ error: t.errors.linkUsed }, { status: 410 });
   const result = await appendEntry({
     shop_id: customer.shop_id,
     customer_id: customer.id,

@@ -7,7 +7,8 @@ import { senToDisplay } from "@/lib/totals";
 import { waLink } from "@/lib/wa";
 import { requireShop } from "@/lib/auth";
 import { belongsToShop } from "@/lib/roles";
-import { getQuota, spendQuota, QUOTA_MESSAGES } from "@/lib/quota";
+import { getQuota, spendQuota } from "@/lib/quota";
+import { routeT } from "@/lib/i18n-route";
 
 
 // M4 Peringatan: flagship model drafts; M8 Pengawal checks; owner edits and presses send.
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
 
   // Daily limit per shop: when it runs out, the built-in templates still work.
   const before = await getQuota(shop.id, "reminder");
-  if (before.exhausted) return local({ quota: before, notice: QUOTA_MESSAGES.reminder });
+  if (before.exhausted) return local({ quota: before, notice: (await routeT()).t.quota.reminder });
   const quota = await spendQuota(shop.id, before, `${tone}/${language}`);
 
   const langDesc =

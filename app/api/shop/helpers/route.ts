@@ -3,6 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { requireShop } from "@/lib/auth";
 import { addHelper, listShopMembers, removeHelper } from "@/lib/store";
 import { MAX_HELPERS, normaliseEmail } from "@/lib/roles";
+import { routeT } from "@/lib/i18n-route";
+import { fmt } from "@/lib/i18n";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -40,16 +42,17 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const guard = await requireShop("helper.add");
   if (!guard.ok) return guard.res;
+  const { t } = await routeT();
   const body = await req.json().catch(() => null);
   const email = typeof body?.email === "string" ? normaliseEmail(body.email) : "";
-  if (!EMAIL_RE.test(email)) return NextResponse.json({ error: "Emel tidak sah." }, { status: 400 });
+  if (!EMAIL_RE.test(email)) return NextResponse.json({ error: t.errors.emailInvalid }, { status: 400 });
 
   const members = await listShopMembers(guard.ctx.shop.id);
   if (members.some((m) => m.email === email)) {
-    return NextResponse.json({ error: "Emel ini sudah ada dalam kedai ini." }, { status: 409 });
+    return NextResponse.json({ error: t.errors.helperExists }, { status: 409 });
   }
   if (members.filter((m) => m.role === "helper").length >= MAX_HELPERS) {
-    return NextResponse.json({ error: `Had ${MAX_HELPERS} pembantu sudah penuh. Buang seorang dahulu.` }, { status: 409 });
+    return NextResponse.json({ error: fmt(t.errors.helpersFull, { max: MAX_HELPERS }) }, { status: 409 });
   }
   const m = await addHelper(guard.ctx.shop.id, email);
   const invited = await sendInviteEmail(m.email);
@@ -66,6 +69,6 @@ export async function DELETE(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const email = typeof body?.email === "string" ? normaliseEmail(body.email) : "";
   const removed = email ? await removeHelper(guard.ctx.shop.id, email) : false;
-  if (!removed) return NextResponse.json({ error: "Pembantu tidak dijumpai." }, { status: 404 });
+  if (!removed) return NextResponse.json({ error: (await routeT()).t.errors.helperNotFound }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

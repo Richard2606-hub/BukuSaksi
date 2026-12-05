@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { ilmuAvailable, ilmuJson, MODEL_VISION } from "@/lib/ilmu";
 import { ocrResultSchema, billItemsSchema } from "@/lib/schemas";
 import { requireShop } from "@/lib/auth";
-import { getQuota, spendQuota, QUOTA_MESSAGES } from "@/lib/quota";
+import { getQuota, spendQuota } from "@/lib/quota";
+import { routeT } from "@/lib/i18n-route";
 
 
 // M1/M10 step 1: ilmu-vision-v1.3 reads a photo (555 page or handwritten order).
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
   // Daily limit per shop (photo reads have no non-ILMU fallback, so stop here).
   const before = await getQuota(shop.id, "photo");
   if (before.exhausted) {
-    return NextResponse.json({ error: QUOTA_MESSAGES.photo, code: "quota", quota: before, rows: [] }, { status: 429 });
+    return NextResponse.json({ error: (await routeT()).t.quota.photo, code: "quota", quota: before, rows: [] }, { status: 429 });
   }
   const quota = await spendQuota(shop.id, before, kind);
 

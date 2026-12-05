@@ -1,28 +1,29 @@
 "use client";
 
 import { ModuleShell } from "@/app/module-shell";
+import { bold, useT } from "@/app/i18n-provider";
+import { fmt } from "@/lib/i18n";
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
-// Set by /api/auth/callback when a sign-in link fails.
-const CALLBACK_ERRORS: Record<string, string> = {
-  link: "Pautan log masuk tidak sah atau sudah tamat. Minta pautan baharu, dan buka dalam pelayar yang sama.",
-  not_allowed: "Emel ini tidak dibenarkan log masuk.",
-};
-
 function LoginForm() {
+  const { t } = useT();
   const params = useSearchParams();
   const next = params.get("next") ?? "/";
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
-  const [error, setError] = useState(() => CALLBACK_ERRORS[params.get("error") ?? ""] ?? "");
+  // ?error= is set by /api/auth/callback when a sign-in link fails.
+  const [error, setError] = useState(() => {
+    const code = params.get("error");
+    return code === "link" ? t.login.linkError : code === "not_allowed" ? t.errors.notAllowedEmail : "";
+  });
   const [busy, setBusy] = useState(false);
 
   async function send() {
     if (!email.includes("@")) {
-      setError("Masukkan emel yang betul, cth pemilik@kedai.com.");
+      setError(t.login.emailInvalid);
       document.getElementById("owner-email")?.focus();
       return;
     }
@@ -35,32 +36,30 @@ function LoginForm() {
     const json = await res.json();
     setBusy(false);
     if (res.ok) setSent(true);
-    else setError(json.error ?? "Ralat");
+    else setError(json.error ?? t.common.error);
   }
 
   return (
-    <ModuleShell title="Log masuk pemilik" path="/login">
+    <ModuleShell title={t.login.title} path="/login">
       <header className="mb-4">
-        <p className="text-muted text-sm mt-1">Pautan log masuk dihantar ke emel anda.</p>
+        <p className="text-muted text-sm mt-1">{t.login.intro}</p>
       </header>
 
       {sent ? (
         <div className="rounded-2xl surface border p-6 text-center">
           <p className="text-3xl">📬</p>
-          <p className="font-semibold mt-2">Semak emel anda</p>
-          <p className="text-sm text-muted mt-1">
-            Kami hantar pautan log masuk ke <b>{email}</b>. Klik pautan itu untuk masuk.
-          </p>
-          <Link href="/" className="mod-link text-sm underline mt-4 inline-block">← Kembali</Link>
+          <p className="font-semibold mt-2">{t.login.checkEmail}</p>
+          <p className="text-sm text-muted mt-1">{bold(fmt(t.login.sentTo, { email }))}</p>
+          <Link href="/" className="mod-link text-sm underline mt-4 inline-block">{t.common.back}</Link>
         </div>
       ) : (
         <div className="rounded-2xl surface border p-6">
-          <label htmlFor="owner-email" className="text-sm text-[var(--text)]">Emel</label>
+          <label htmlFor="owner-email" className="text-sm text-[var(--text)]">{t.login.email}</label>
           <input
             id="owner-email" autoComplete="email" type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="pemilik@kedai.com"
+            placeholder={t.login.emailPlaceholder}
             className="mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
             onKeyDown={(e) => e.key === "Enter" && !busy && send()}
           />
@@ -70,11 +69,9 @@ function LoginForm() {
             disabled={busy}
             className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40"
           >
-            {busy ? "Menghantar…" : "Hantar pautan log masuk"}
+            {busy ? t.login.sending : t.login.send}
           </button>
-          <p className="text-xs text-muted mt-3">
-            Tiada kata laluan. Pelanggan tidak perlu log masuk — pautan WhatsApp sahaja cukup.
-          </p>
+          <p className="text-xs text-muted mt-3">{t.login.noPassword}</p>
         </div>
       )}
     </ModuleShell>

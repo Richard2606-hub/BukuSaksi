@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer, isAllowedOwner, safeNextPath } from "@/lib/auth";
+import { routeT } from "@/lib/i18n-route";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
@@ -10,7 +11,7 @@ export async function POST(req: NextRequest) {
 
   // Allowlist: when OWNER_EMAILS is set, only those emails may request a magic link.
   if (!isAllowedOwner(email)) {
-    return NextResponse.json({ error: "Emel ini tidak dibenarkan log masuk." }, { status: 403 });
+    return NextResponse.json({ error: (await routeT()).t.errors.notAllowedEmail }, { status: 403 });
   }
 
   const origin = new URL(req.url).origin;

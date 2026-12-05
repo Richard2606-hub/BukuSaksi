@@ -4,10 +4,10 @@ import { getT } from "@/lib/i18n-server";
 import { I18nProvider } from "@/app/i18n-provider";
 import "@/app/globals.css";
 
-export const metadata: Metadata = {
-  title: "Buku Saksi",
-  description: "Hutang dicatat, pelanggan jadi saksi. Bill and credit book for kedai runcit and warung.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: "Buku Saksi", description: t.meta.description };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

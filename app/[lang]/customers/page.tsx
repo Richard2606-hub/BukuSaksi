@@ -2,6 +2,9 @@
 
 import { ModuleShell } from "@/app/module-shell";
 import { waLink } from "@/lib/wa";
+import { WA } from "@/lib/dictionaries/wa";
+import { fmt } from "@/lib/i18n";
+import { MessageLanguage, useMessageLang } from "@/app/message-language";
 import { ringgitToSen, senToDisplay } from "@/lib/totals";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -23,6 +26,7 @@ interface Summary {
 }
 
 export default function CustomersPage() {
+  const msgLang = useMessageLang();
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<{ id: string; nickname: string; phone: string } | null>(null);
@@ -94,6 +98,7 @@ export default function CustomersPage() {
             ))}
           </dl>
           <h2 className="mb-3">Baki pelanggan</h2>
+          {data.customers.some((c) => c.phone_e164 && c.balance_sen > 0) && <div className="mb-3"><MessageLanguage {...msgLang} /></div>}
         </>
       )}
 
@@ -176,7 +181,7 @@ export default function CustomersPage() {
             )}
             {c.phone_e164 && c.balance_sen > 0 && (
               <a
-                href={waLink(c.phone_e164, `Hai ${c.nickname}! Baki anda masih ${senToDisplay(c.balance_sen)}. Boleh settled bila-bila masa. Terima kasih!`)}
+                href={waLink(c.phone_e164, fmt(WA[msgLang.value].balanceNudge, { name: c.nickname, amount: senToDisplay(c.balance_sen) }))}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-2 block text-center rounded-lg surface border py-2 text-sm font-medium"

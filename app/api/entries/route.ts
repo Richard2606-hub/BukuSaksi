@@ -11,6 +11,8 @@ import { billTotalSen, senToDisplay } from "@/lib/totals";
 import { billMessage, confirmMessage, receiptMessage, waLink } from "@/lib/wa";
 import { requireShop } from "@/lib/auth";
 import { belongsToShop } from "@/lib/roles";
+import { routeT } from "@/lib/i18n-route";
+import { fmt, formatDate, isLocale } from "@/lib/i18n";
 
 
 interface ItemInput {
@@ -22,7 +24,6 @@ interface ItemInput {
 // entries API: the owner appends debts, payments, corrections; marks bills paid.
 // The shop always comes from the signed-in member (requireShop), never from the
 // request; every customer, bill and entry id in a request is checked against it.
-const NOT_FOUND = () => NextResponse.json({ error: "Rekod tidak dijumpai." }, { status: 404 });
 
 // Items from the request body, coerced to whole numbers (totals are recomputed in code).
 function cleanItems(raw: unknown): ItemInput[] {
@@ -54,6 +55,13 @@ export async function POST(req: NextRequest) {
   const guard = await requireShop(action);
   if (!guard.ok) return guard.res;
   const { shop } = guard.ctx;
+  const { t: tr, locale } = await routeT();
+  const NOT_FOUND = () => NextResponse.json({ error: tr.errors.recordNotFound }, { status: 404 });
+  // Message language: picked by the owner next to the send button (screen language by default).
+  // Customer links carry it, so the customer's page opens in the language of the WhatsApp message.
+  const lang = isLocale(body?.msg_lang) ? body.msg_lang : locale;
+  const base = new URL(req.url).origin;
+  const customerLink = (token: string | null | undefined) => `${base}/${lang}/c/${token ?? ""}`;
 
   switch (action) {
     case "customer.create": {
@@ -79,7 +87,7 @@ export async function POST(req: NextRequest) {
         if (!nickname) return NextResponse.json({ error: "nickname required" }, { status: 400 });
         const clash = await findCustomerByNickname(shop.id, nickname);
         if (clash && clash.id !== customer.id) {
-          return NextResponse.json({ error: "Nama pelanggan itu sudah ada." }, { status: 409 });
+          return NextResponse.json({ error: tr.errors.customerExists }, { status: 409 });
         }
         patch.nickname = nickname;
       }
@@ -110,8 +118,7 @@ export async function POST(req: NextRequest) {
         finished: Boolean(body.finished),
       });
       const token = await issueConfirmToken(customer.id, entry.id);
-      const base = new URL(req.url).origin;
-      const link = `${base}/c/${token}`;
+      const link = customerLink(token);
       const viewToken = await customerViewToken(customer.id);
       // wa_link is null when there is no recipient: the UI shows a copy-link fallback.
       const wa = customer.phone_e164
@@ -121,11 +128,11 @@ export async function POST(req: NextRequest) {
               shopName: shop.name,
               customerNickname: customer.nickname,
               amountDisplay: senToDisplay(total),
-              date: new Date().toLocaleDateString("en-MY"),
+              date: formatDate(new Date(), lang),
               itemsLine: items.map((i) => `${i.name} x${i.qty}`).join(", "),
               url: link,
               code: receiptCode(entry.hash),
-            })
+            }, lang)
           )
         : null;
       return NextResponse.json({
@@ -134,7 +141,7 @@ export async function POST(req: NextRequest) {
         flags,
         confirm_url: link,
         wa_link: wa,
-        view_url: `${base}/c/${viewToken ?? ""}`,
+        view_url: customerLink(viewToken),
         code: receiptCode(entry.hash),
       });
     }
@@ -151,7 +158,7 @@ export async function POST(req: NextRequest) {
         if (!belongsToShop(paidBill, shop.id) || paidBill.customer_id !== customer.id) return NOT_FOUND();
         // A second tap must not seal a second receipt for the same bill.
         if (paidBill.status === "paid") {
-          return NextResponse.json({ error: "Bil ini sudah dibayar." }, { status: 409 });
+          return NextResponse.json({ error: tr.errors.billPaid }, { status: 409 });
         }
       }
       const entry = await appendEntry({
@@ -161,7 +168,6 @@ export async function POST(req: NextRequest) {
         amount_sen: amount,
         bill_id: body.bill_id ?? null,
       });
-      const base = new URL(req.url).origin;
       const wa = waLinkOrNull(
         customer.phone_e164,
         receiptMessage({
@@ -169,8 +175,8 @@ export async function POST(req: NextRequest) {
           customerNickname: customer.nickname,
           amountDisplay: senToDisplay(amount),
           code: receiptCode(entry.hash),
-          url: `${base}/c/${customer.view_token}`,
-        })
+          url: customerLink(customer.view_token),
+        }, lang)
       );
       if (body.bill_id) await setBillStatus(body.bill_id, "paid");
       const updatedEntries = await entriesForCustomer(body.customer_id);
@@ -188,7 +194,7 @@ export async function POST(req: NextRequest) {
       // Only money entries can be corrected; a confirm/dispute/correction carries no balance of its own.
       const addsToBalance = ref.type === "debt" || ref.type === "opening";
       if (!addsToBalance && ref.type !== "payment" && ref.type !== "receipt") {
-        return NextResponse.json({ error: "Catatan ini tidak boleh dibetulkan." }, { status: 400 });
+        return NextResponse.json({ error: tr.errors.cannotCorrect }, { status: 400 });
       }
       // amount_sen: the right amount, or 0 to cancel the entry.
       const amount = Math.round(Number(body.amount_sen));
@@ -218,11 +224,10 @@ export async function POST(req: NextRequest) {
         });
       }
       const token = await issueConfirmToken(ref.customer_id, corrected?.id ?? reversal.id);
-      const base = new URL(req.url).origin;
       return NextResponse.json({
         reversal,
         corrected,
-        confirm_url: `${base}/c/${token}`,
+        confirm_url: customerLink(token),
       });
     }
 
@@ -241,17 +246,16 @@ export async function POST(req: NextRequest) {
         total_sen: total,
         photo_path: body.photo_path ?? null,
       });
-      const base = new URL(req.url).origin;
       const viewToken = await customerViewToken(customer.id);
       return NextResponse.json({
         bill,
         customer,
         // The viewer's role: helpers don't see the Dah bayar button.
         my_role: guard.ctx.role,
-        bill_url: `${base}/c/${viewToken ?? ""}`,
+        bill_url: customerLink(viewToken),
         wa_link: waLinkOrNull(
           customer.phone_e164,
-          billMessage({ shopName: shop.name, items, totalDisplay: senToDisplay(total), url: `${base}/c/${viewToken ?? ""}` })
+          billMessage({ shopName: shop.name, items, totalDisplay: senToDisplay(total), url: customerLink(viewToken) }, lang)
         ),
       });
     }
@@ -262,7 +266,7 @@ export async function POST(req: NextRequest) {
       if (!belongsToShop(bill, shop.id)) return NOT_FOUND();
       if (bill.status !== "sent") {
         return NextResponse.json(
-          { error: bill.status === "paid" ? "Bil ini sudah dibayar." : "Bil ini sudah jadi hutang." },
+          { error: bill.status === "paid" ? tr.errors.billPaid : tr.errors.billIsDebt },
           { status: 409 }
         );
       }
@@ -277,8 +281,7 @@ export async function POST(req: NextRequest) {
       await setBillStatus(bill.id, "on_credit");
       const customer = await getCustomer(bill.customer_id);
       const token = await issueConfirmToken(bill.customer_id, entry.id);
-      const base = new URL(req.url).origin;
-      const link = `${base}/c/${token}`;
+      const link = customerLink(token);
       const wa = customer
         ? waLinkOrNull(
             customer.phone_e164,
@@ -286,11 +289,11 @@ export async function POST(req: NextRequest) {
               shopName: shop.name,
               customerNickname: customer.nickname,
               amountDisplay: senToDisplay(bill.total_sen),
-              date: new Date(bill.created_at).toLocaleDateString("en-MY"),
+              date: formatDate(bill.created_at, lang),
               itemsLine: bill.items_json.map((i) => `${i.name} x${i.qty}`).join(", "),
               url: link,
               code: receiptCode(entry.hash),
-            })
+            }, lang)
           )
         : null;
       return NextResponse.json({ entry, confirm_url: link, wa_link: wa });
@@ -311,7 +314,7 @@ export async function POST(req: NextRequest) {
       }
       const bad = rows.findIndex((r) => !r.customer || !Number.isFinite(r.amount_sen) || r.amount_sen <= 0);
       if (bad !== -1) {
-        return NextResponse.json({ error: `Baris ${bad + 1}: nama dan jumlah (lebih RM0) diperlukan.` }, { status: 400 });
+        return NextResponse.json({ error: fmt(tr.errors.importRow, { row: bad + 1 }) }, { status: 400 });
       }
       const saved = [];
       for (const row of rows) {

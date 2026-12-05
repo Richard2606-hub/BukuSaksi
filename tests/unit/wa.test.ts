@@ -1,5 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { waLink } from "@/lib/wa";
+import { billMessage, confirmMessage, receiptMessage, waLink } from "@/lib/wa";
+import { LOCALES } from "@/lib/i18n";
+
+const confirm = {
+  shopName: "Kedai Ali", customerNickname: "Mei", amountDisplay: "RM8.50",
+  date: "5 Dec 2026", itemsLine: "roti x2", url: "https://x.my/en/c/tok", code: "AB12CD34",
+};
+
+describe("WhatsApp messages per language", () => {
+  it("writes the confirm message in the chosen language", () => {
+    expect(confirmMessage(confirm, "ms")).toContain("Hai Mei");
+    expect(confirmMessage(confirm, "ms")).toContain("Sila sahkan di sini: https://x.my/en/c/tok");
+    expect(confirmMessage(confirm, "en")).toContain("Hi Mei");
+    expect(confirmMessage(confirm, "en")).toContain("Total: RM8.50 (5 Dec 2026)");
+    expect(confirmMessage(confirm, "zh")).toContain("Mei 你好");
+    expect(confirmMessage(confirm, "zh")).toContain("收据编号：AB12CD34");
+  });
+
+  it("fills every placeholder in every language", () => {
+    for (const lang of LOCALES) {
+      const all = [
+        confirmMessage(confirm, lang),
+        billMessage({ shopName: "Kedai Ali", items: [{ name: "roti", qty: 2, price_sen: 150 }], totalDisplay: "RM3.00", url: "u" }, lang),
+        receiptMessage({ shopName: "Kedai Ali", customerNickname: "Mei", amountDisplay: "RM3.00", code: "C", url: "u" }, lang),
+      ].join("\n");
+      expect(all, lang).not.toMatch(/\{\w+\}/);
+      expect(all, lang).toContain("Kedai Ali");
+    }
+  });
+});
 
 describe("waLink", () => {
   it("turns a local MY mobile number into 60xxxxxxxxxx", () => {

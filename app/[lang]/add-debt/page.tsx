@@ -2,6 +2,7 @@
 
 import { senToDisplay } from "@/lib/totals";
 import { ModuleShell } from "@/app/module-shell";
+import { MessageLanguage, useMessageLang } from "@/app/message-language";
 import { PriceInput } from "@/app/price-input";
 import { QuotaNote, useQuota } from "@/app/quota-note";
 import { useEffect, useState } from "react";
@@ -25,6 +26,7 @@ interface CatatItem {
 type FilterMode = "all" | "important" | "unfinished" | "finished";
 
 export default function AddDebtPage() {
+  const msgLang = useMessageLang();
   const [line, setLine] = useState("");
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [important, setImportant] = useState(false);
@@ -103,6 +105,7 @@ export default function AddDebtPage() {
         total_sen: total,
         important,
         finished,
+        msg_lang: msgLang.value,
       }),
     });
     const json = await res.json();
@@ -276,6 +279,7 @@ export default function AddDebtPage() {
             <span>Jumlah</span>
             <span>{senToDisplay(total)}</span>
           </div>
+          <MessageLanguage {...msgLang} />
           <button onClick={save} disabled={busy} className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
             {busy ? "Menyimpan…" : "Simpan & hantar untuk sah"}
           </button>
