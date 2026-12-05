@@ -1,6 +1,7 @@
 "use client";
 
-import { ModuleShell, PriceInput } from "@/app/module-shell";
+import { ModuleShell } from "@/app/module-shell";
+import { PriceInput } from "@/app/price-input";
 import { QuotaNote, useQuota } from "@/app/quota-note";
 import { useEffect, useState } from "react";
 

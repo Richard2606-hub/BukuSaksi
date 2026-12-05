@@ -1,6 +1,7 @@
 "use client";
 
-import { ModuleShell, PhotoPicker, PriceInput } from "@/app/module-shell";
+import { ModuleShell, PhotoPicker } from "@/app/module-shell";
+import { PriceInput } from "@/app/price-input";
 import { useState } from "react";
 import { downscaleImage } from "@/lib/image";
 import { QuotaNote, useQuota } from "@/app/quota-note";

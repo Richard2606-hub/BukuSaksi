@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useState } from "react";
 import { HomeIcon } from "./home-icons";
 import ThemeToggle from "./theme-toggle";
 import "./module.css";
@@ -58,31 +57,6 @@ export function PhotoPicker({ label, onChange, multiple }: {
       <HomeIcon name="camera" /><span>{label}</span>
       <input type="file" accept="image/*" capture="environment" multiple={multiple} onChange={onChange} />
     </label>
-  );
-}
-
-// Price field you can type into directly: shows the raw text while focused so a
-// trailing "." survives, and the 2-decimal RM value otherwise.
-export function PriceInput({ value, onChange }: {
-  value: number; onChange: (sen: number) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  return (
-    <input
-      aria-label="Harga seunit (RM)"
-      type="text"
-      inputMode="decimal"
-      value={draft ?? (value / 100).toFixed(2)}
-      onFocus={() => setDraft((value / 100).toFixed(2))}
-      onBlur={() => setDraft(null)}
-      onChange={(e) => {
-        const raw = e.target.value;
-        if (/^\d{0,7}(\.\d{0,2})?$/.test(raw)) setDraft(raw);
-        const sen = Math.max(0, Math.round(parseFloat(raw) * 100) || 0);
-        onChange(sen);
-      }}
-      className="rounded border border-[var(--border)] p-2 text-sm"
-    />
   );
 }
 
