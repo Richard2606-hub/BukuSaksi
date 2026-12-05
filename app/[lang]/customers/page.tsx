@@ -2,7 +2,7 @@
 
 import { ModuleShell } from "@/app/module-shell";
 import { waLink } from "@/lib/wa";
-import { ringgitToSen } from "@/lib/totals";
+import { ringgitToSen, senToDisplay } from "@/lib/totals";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -20,10 +20,6 @@ interface Summary {
   }[];
   totals: { today: number; week: number; month: number; outstanding: number };
   my_role?: "owner" | "helper";
-}
-
-function rm(sen: number): string {
-  return `RM${(sen / 100).toFixed(2)}`;
 }
 
 export default function CustomersPage() {
@@ -91,10 +87,10 @@ export default function CustomersPage() {
 
       {data && data.customers.length > 0 && (
         <>
-          <div className="balance-summary"><span>Jumlah belum bayar</span><strong>{rm(data.totals.outstanding)}</strong></div>
+          <div className="balance-summary"><span>Jumlah belum bayar</span><strong>{senToDisplay(data.totals.outstanding)}</strong></div>
           <dl className="report-grid grid grid-cols-3 gap-2">
             {([["Hari ini", data.totals.today], ["Minggu ini", data.totals.week], ["Bulan ini", data.totals.month]] as const).map(([label, amount]) => (
-              <div key={label}><dt className="text-sm text-muted">{label}</dt><dd className="font-bold">{rm(amount)}</dd></div>
+              <div key={label}><dt className="text-sm text-muted">{label}</dt><dd className="font-bold">{senToDisplay(amount)}</dd></div>
             ))}
           </dl>
           <h2 className="mb-3">Baki pelanggan</h2>
@@ -132,7 +128,7 @@ export default function CustomersPage() {
                   {c.entry_count} catatan{c.phone_e164 ? ` · ${c.phone_e164}` : " · tiada no. WhatsApp"}
                 </div>
               </div>
-              <div className={`font-bold ${c.balance_sen > 0 ? "text-[var(--text)]" : "mod-success-text"}`}>{rm(c.balance_sen)}</div>
+              <div className={`font-bold ${c.balance_sen > 0 ? "text-[var(--text)]" : "mod-success-text"}`}>{senToDisplay(c.balance_sen)}</div>
             </div>
             {editing?.id === c.id ? (
               <div className="mt-3 space-y-2">
@@ -180,7 +176,7 @@ export default function CustomersPage() {
             )}
             {c.phone_e164 && c.balance_sen > 0 && (
               <a
-                href={waLink(c.phone_e164, `Hai ${c.nickname}! Baki anda masih ${rm(c.balance_sen)}. Boleh settled bila-bila masa. Terima kasih!`)}
+                href={waLink(c.phone_e164, `Hai ${c.nickname}! Baki anda masih ${senToDisplay(c.balance_sen)}. Boleh settled bila-bila masa. Terima kasih!`)}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-2 block text-center rounded-lg surface border py-2 text-sm font-medium"

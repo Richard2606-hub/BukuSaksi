@@ -1,5 +1,6 @@
 "use client";
 
+import { senToDisplay } from "@/lib/totals";
 import { ModuleShell } from "@/app/module-shell";
 import { PriceInput } from "@/app/price-input";
 import { QuotaNote, useQuota } from "@/app/quota-note";
@@ -22,10 +23,6 @@ interface CatatItem {
 }
 
 type FilterMode = "all" | "important" | "unfinished" | "finished";
-
-function rm(sen: number): string {
-  return (sen / 100).toFixed(2);
-}
 
 export default function AddDebtPage() {
   const [line, setLine] = useState("");
@@ -277,7 +274,7 @@ export default function AddDebtPage() {
 
           <div className="mt-4 flex justify-between font-bold">
             <span>Jumlah</span>
-            <span>RM{rm(total)}</span>
+            <span>{senToDisplay(total)}</span>
           </div>
           <button onClick={save} disabled={busy} className="mt-4 w-full rounded-xl mod-button py-3 font-semibold disabled:opacity-40">
             {busy ? "Menyimpan…" : "Simpan & hantar untuk sah"}
@@ -294,7 +291,7 @@ export default function AddDebtPage() {
               {done.finished ? "Selesai" : "Belum selesai"}
             </span>
           </div>
-          <p className="text-sm mod-success-text mt-1">Jumlah: RM{rm(done.amount)} · Kod resit: <span className="font-mono font-bold">{done.code}</span></p>
+          <p className="text-sm mod-success-text mt-1">Jumlah: {senToDisplay(done.amount)} · Kod resit: <span className="font-mono font-bold">{done.code}</span></p>
           {done.wa_link ? (
             <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl mod-button py-3 font-semibold">
               Hantar di WhatsApp
@@ -362,7 +359,7 @@ export default function AddDebtPage() {
                       {d.items.map((i) => `${i.name} x${i.qty}`).join(", ")} · <span className="font-mono">{d.code}</span>
                     </p>
                   </div>
-                  <div className="font-bold whitespace-nowrap">RM{rm(d.amount_sen)}</div>
+                  <div className="font-bold whitespace-nowrap">{senToDisplay(d.amount_sen)}</div>
                 </div>
 
                 <div className="mt-3 grid grid-cols-2 gap-2 text-xs">

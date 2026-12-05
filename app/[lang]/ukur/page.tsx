@@ -1,5 +1,7 @@
 "use client";
 
+import { formatTime } from "@/lib/i18n";
+import { useT } from "@/app/i18n-provider";
 import { ModuleShell } from "@/app/module-shell";
 import { useEffect, useState } from "react";
 import type { Quota, QuotaBucket } from "@/lib/limits";
@@ -39,6 +41,7 @@ interface Ukur {
 }
 
 export default function UkurPage() {
+  const { locale } = useT();
   const [data, setData] = useState<Ukur | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -114,7 +117,7 @@ export default function UkurPage() {
               <li key={i} className="flex justify-between border-b border-[var(--border)] py-1">
                 {/* Only a new customer's name is worth showing; other details are internal codes. */}
                 <span>{EVENT_LABEL[ev.kind] ?? ev.kind}{ev.kind === "customer_created" && ev.detail ? `: ${ev.detail}` : ""}</span>
-                <span className="text-muted">{new Date(ev.created_at).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}</span>
+                <span className="text-muted">{formatTime(ev.created_at, locale)}</span>
               </li>
             ))}
           </ul>

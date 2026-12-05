@@ -61,7 +61,7 @@
   .ledger-tools { gap: 3px; }
   .ledger-tools .surface { max-width: 96px; }
   .about-link { display: none; }
-  .ledger-login { padding-inline: 12px; font-size: 14px; }
+  .ledger-login { padding-inline: 12px; font-size: 14px; white-space: nowrap; }
   .ledger-brand { gap: 7px; }
   .ledger-brand svg { width: 31px; }
   .ledger-hero, .ledger.owner .ledger-hero { grid-template-columns: minmax(0,1fr) 74px; gap: 8px; margin-bottom: 22px; }
@@ -75,4 +75,8 @@
   .ledger-shortcuts a:nth-child(3) { border-left: 0; }
   .ledger-shortcuts a:nth-child(n+3) { border-top: 1px solid var(--line); }
   .ledger-mobile-about { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--soft); }
+}
+/* Small phones: the header holds brand, language, theme and log-in; drop the brand icon to fit. */
+@media (max-width: 400px) {
+  .ledger-brand svg { display: none; }
 }

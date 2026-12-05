@@ -146,7 +146,6 @@ Milestone numbers match the combined order in §5. M4 comes after the i18n found
   - All UI text and server error messages.
   - WhatsApp templates: bill, confirmation, receipt, reminder fallback.
   - The customer page, page titles and metadata.
-  - The helper invitation email.
 - **Not translated:** customer and item names, the brand "Buku Saksi", "ILMU", receipt codes.
 - **Money:** stays `RM8.50` in all three languages, which is the Malaysian convention.
 - **Two separate languages:**
@@ -177,8 +176,9 @@ Milestone numbers match the combined order in §5. M4 comes after the i18n found
 | `app/language-switcher.tsx` | A "BM · EN · 中文" segmented control in the header menu, Akaun, Log masuk and the customer page. It writes the cookie (`bs-lang`, 1 year, `SameSite=Lax`) and then calls `location.reload()`. A full reload clears the router cache, so no half-translated prefetched pages remain. People rarely switch, so a reload is fine. |
 
 **Proxy notes:**
+- **Constraint: leave the Supabase setup exactly as it is.** Keep the keys, clients, the `getUser()` call, the auth flow, the dashboard settings and the database schema unchanged. The locale rewrite is added around the existing code, not into it.
 - Supabase writes refreshed auth cookies onto the response, so the rewrite response must be the one carrying those cookies.
-- The matcher must now **include `c/`**, so customer pages get a language, but skip the Supabase auth call for `/c/*`.
+- The matcher must now **include `c/`**, so customer pages get a language. Customer pages were never matched before, so the existing Supabase auth code must keep not running for `/c/*`, exactly as today.
 - Keep `api/` excluded.
 - **Exclude paths with a file extension** (e.g. `/ledger-555.webp`); otherwise public files get rewritten to `/ms/ledger-555.webp` and break.
 
@@ -194,7 +194,7 @@ Milestone numbers match the combined order in §5. M4 comes after the i18n found
 2. **WhatsApp templates (`lib/wa.ts`).** Add a `lang` argument to `confirmMessage`, `billMessage` and `receiptMessage`, and move the text into `wa.*` dictionary keys.
    - Choose the message language with a small "Bahasa mesej" picker next to every send button.
    - The picker defaults to the customer's saved language, or the owner's screen language if none is saved.
-   - *Optional:* migration `supabase/migrations/0007_customer_lang.sql` (0006 is taken by the pending `0006_enable_rls.sql`) adds `customers.lang text check (lang in ('ms','en','zh'))`, plus the same field in the local `data/db.json` store, so the choice is remembered per customer.
+   - The choice is not stored per customer: that would need a database change, and the Supabase setup stays as it is. The picker remembers the last language used on this phone instead (`localStorage`).
 3. **Reminders (`app/api/reminder/route.ts`).** Add `zh` to the language list.
    - ILMU prompt: "Simplified Chinese as written by Malaysian Chinese, warm and polite".
    - Add a Chinese fallback template. Keep Manglish as an option.
@@ -207,7 +207,7 @@ Milestone numbers match the combined order in §5. M4 comes after the i18n found
 5. **Local parsing (`lib/parse-local.ts`).** Item names only accept Latin letters (`[a-zA-ZÀ-ɏ]`), so "阿明 2 面包 1 美禄 8.50" fails. Switch to `\p{L}` with the `u` flag and add that test case.
 6. **ILMU with Chinese input is unverified:** Chinese handwriting OCR on Bil Kilat and Import, Chinese one-line parsing, and Chinese reminders. Test with 5–10 real samples before announcing Chinese support. If quality is poor, the screen can still be Chinese while AI reading stays limited, and the plan should say so on screen.
 7. **Privacy scrub labels** (`[IC DIBUANG]`, `[NO. DIBUANG]`) go into outgoing text. Make them neutral (`[•••]`) or translate them.
-8. **Helper invitation email:** sent by Supabase `inviteUserByEmail`, whose template lives in the Supabase dashboard, not in code. The simplest fix is a trilingual template (three short paragraphs).
+8. **Helper invitation email:** out of scope. It is sent by Supabase `inviteUserByEmail` with a template in the Supabase dashboard, and the Supabase setup stays as it is.
 9. **Page titles:** `generateMetadata` per locale.
 
 ### 4.4 Formatting and typography rules
@@ -298,5 +298,5 @@ Draft for native review.
 
 1. **First-visit language:** one-time chooser; `zh` if the phone prefers Chinese, otherwise `ms`. *(Recommended.)*
 2. **Chinese script:** Simplified only. *(Recommended; Malaysian schools and media use Simplified.)*
-3. **Remember message language per customer** (needs migration 0007): yes, in M3. *(Recommended; otherwise owners pick it on every send.)*
+3. **Remember message language per customer:** no; that needs a database change and the Supabase setup stays as it is. The picker remembers the last language used on this phone.
 4. **Tamil:** not now; the structure supports adding it later.

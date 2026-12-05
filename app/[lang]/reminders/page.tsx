@@ -1,5 +1,6 @@
 "use client";
 
+import { senToDisplay } from "@/lib/totals";
 import { ModuleShell } from "@/app/module-shell";
 import { QuotaNote, useQuota } from "@/app/quota-note";
 import { useEffect, useState } from "react";
@@ -89,7 +90,7 @@ export default function RemindersPage() {
           <select id="recipient" value={selected ?? ""} onChange={(e) => { setSelected(e.target.value); setError(""); }} className="mt-1 w-full rounded-xl border border-[var(--border)] p-3">
             <option value="">Pilih pelanggan</option>
             {customers.map((c) => (
-              <option key={c.id} value={c.id}>{c.nickname}: RM{(c.balance_sen / 100).toFixed(2)}</option>
+              <option key={c.id} value={c.id}>{c.nickname}: {senToDisplay(c.balance_sen)}</option>
             ))}
           </select>
 

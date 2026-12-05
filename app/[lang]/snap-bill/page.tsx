@@ -1,5 +1,6 @@
 "use client";
 
+import { senToDisplay } from "@/lib/totals";
 import { ModuleShell, PhotoPicker } from "@/app/module-shell";
 import { PriceInput } from "@/app/price-input";
 import { useState } from "react";
@@ -7,8 +8,6 @@ import { downscaleImage } from "@/lib/image";
 import { QuotaNote, useQuota } from "@/app/quota-note";
 
 interface Item { name: string; qty: number; price_sen: number }
-
-function rm(sen: number): string { return (sen / 100).toFixed(2); }
 
 export default function SnapBillPage() {
   const [previews, setPreviews] = useState<string[]>([]);
@@ -206,7 +205,7 @@ export default function SnapBillPage() {
               ))}
             </ul>
             <button onClick={addItem} className="mt-2 text-sm mod-link">+ Tambah item</button>
-            <div className="mt-3 flex justify-between font-bold"><span>Jumlah</span><span>RM{rm(total)}</span></div>
+            <div className="mt-3 flex justify-between font-bold"><span>Jumlah</span><span>{senToDisplay(total)}</span></div>
 
             <label htmlFor="bill-customer" className="block text-xs text-muted mt-4 mb-1">Nama pelanggan</label>
             <input id="bill-customer" value={customer} onChange={(e) => { setCustomer(e.target.value); setHint(""); }} className="w-full rounded-lg border border-[var(--border)] p-2" />
@@ -222,7 +221,7 @@ export default function SnapBillPage() {
       </div>
       {done && (
         <div className="mt-6 rounded-xl mod-success border p-4">
-          <p className="font-semibold mod-success-text">Bil sedia · RM{rm(done.total)}</p>
+          <p className="font-semibold mod-success-text">Bil sedia · {senToDisplay(done.total)}</p>
           {done.wa_link ? (
             <a href={done.wa_link} target="_blank" rel="noreferrer" className="mt-3 block text-center rounded-xl mod-button py-3 font-semibold">
               Hantar bil di WhatsApp

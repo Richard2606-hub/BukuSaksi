@@ -64,6 +64,13 @@ button, a {
   :is(button:not(:disabled), a, summary, .photo-picker):active { transform: scale(.98); }
 }
 
+/* Language switcher (BM · EN · 中文) in the page headers. */
+.lang-switch { min-height: 44px; padding: 0 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; }
+
+/* Chinese: Georgia has no CJK glyphs, and the tight Latin letter-spacing crushes characters. */
+html:lang(zh) body { font-family: Arial, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; line-height: 1.7; }
+html:lang(zh) :is(.ledger, .module-page) :is(h1, h2) { font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; letter-spacing: 0; }
+
 /* Utility classes used across pages so both themes follow one source of truth */
 .surface { background: var(--card); border-color: var(--border); color: var(--text); }
 .text-muted { color: var(--muted); }

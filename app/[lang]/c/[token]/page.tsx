@@ -1,5 +1,8 @@
 "use client";
 
+import { formatDate } from "@/lib/i18n";
+import { useT } from "@/app/i18n-provider";
+import { senToDisplay } from "@/lib/totals";
 import { ModuleShell } from "@/app/module-shell";
 import { useCallback, useEffect, useState } from "react";
 import { verifyChain, ChainIssue, ChainEntry } from "@/lib/chain";
@@ -14,10 +17,6 @@ interface PageData {
   pending: { id: string; amount_sen: number; items: { name: string; qty: number; price_sen: number }[]; code: string } | null;
 }
 
-function rm(sen: number): string {
-  return `${sen < 0 ? "-" : ""}RM${(Math.abs(sen) / 100).toFixed(2)}`;
-}
-
 const TYPE_LABEL: Record<string, string> = {
   opening: "Baki awal",
   debt: "Hutang",
@@ -29,6 +28,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 export default function CustomerPage({ params }: { params: Promise<{ token: string }> }) {
+  const { locale } = useT();
   const [token, setToken] = useState<string | null>(null);
   // Confirmed via a one-time link? Swap to the permanent view link so the page
   // keeps working after every confirm token is spent (BUG 4).
@@ -120,13 +120,13 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
       <p className="text-muted mb-4">Rekod {data.customer.nickname}</p>
       {data.pending && data.is_confirm_token && !decided && (
         <section className="receipt">
-          {pendingEntry && <p className="text-sm text-muted mb-3">{new Date(pendingEntry.created_at).toLocaleDateString("ms-MY", { dateStyle: "long" })}</p>}
+          {pendingEntry && <p className="text-sm text-muted mb-3">{formatDate(pendingEntry.created_at, locale, "long")}</p>}
           <p className="text-sm mod-warning-text font-medium mb-2">Semak catatan</p>
-          <p className="receipt-amount">{rm(data.pending.amount_sen)}</p>
+          <p className="receipt-amount">{senToDisplay(data.pending.amount_sen)}</p>
           {data.pending.items.length > 0 && (
             <ul className="text-sm mod-warning-text mt-2">
               {data.pending.items.map((i, idx) => (
-                <li key={idx}><span>{i.qty} × {i.name}</span><strong>{rm(i.qty * i.price_sen)}</strong></li>
+                <li key={idx}><span>{i.qty} × {i.name}</span><strong>{senToDisplay(i.qty * i.price_sen)}</strong></li>
               ))}
             </ul>
           )}
@@ -163,7 +163,7 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
         </p>
       )}
 
-      <div className="balance-line"><span>Baki keseluruhan</span><strong>{rm(data.balance_sen)}</strong></div>
+      <div className="balance-line"><span>Baki keseluruhan</span><strong>{senToDisplay(data.balance_sen)}</strong></div>
       <section>
         <div className="flex justify-between items-center mb-2">
           <h2 className="font-semibold">Sejarah</h2>
@@ -195,11 +195,11 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
               <div>
                 <p className="font-medium text-sm">{TYPE_LABEL[e.type] ?? e.type}</p>
                 {e.items.length > 0 && <p className="text-xs text-muted">{e.items.map((i) => `${i.name} x${i.qty}`).join(", ")}</p>}
-                <p className="text-xs text-muted">{new Date(e.created_at).toLocaleDateString("ms-MY", { dateStyle: "medium" })}</p>
+                <p className="text-xs text-muted">{formatDate(e.created_at, locale)}</p>
               </div>
               <div className="text-right">
                 <p className={`font-bold ${e.type === "payment" || e.type === "receipt" ? "mod-success-text" : e.type === "confirm" || e.type === "dispute" ? "text-muted text-sm" : "text-[var(--text)]"}`}>
-                  {e.type === "confirm" || e.type === "dispute" ? "" : rm(e.amount_sen)}
+                  {e.type === "confirm" || e.type === "dispute" ? "" : senToDisplay(e.amount_sen)}
                 </p>
                 <p className="text-xs font-mono text-muted">{e.hash.slice(0, 8).toUpperCase()}</p>
               </div>
