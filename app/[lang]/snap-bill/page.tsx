@@ -1,7 +1,7 @@
 "use client";
 
 import { senToDisplay } from "@/lib/totals";
-import { fmt } from "@/lib/i18n";
+import { fmt, formatDate, formatTime } from "@/lib/i18n";
 import { ModuleShell, PhotoPicker } from "@/app/module-shell";
 import { useT } from "@/app/i18n-provider";
 import { ItemRows, itemsProblem, type Item } from "@/app/item-rows";
@@ -16,7 +16,7 @@ const postEntries = (body: object) =>
   fetch("/api/entries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export default function SnapBillPage() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const msgLang = useMessageLang();
   const [previews, setPreviews] = useState<string[]>([]);
   const [quota, setQuota] = useQuota("photo");
@@ -28,6 +28,12 @@ export default function SnapBillPage() {
   const [hint, setHint] = useState("");
   // link: the bill view link, then the confirm link once the bill becomes a debt (asDebt).
   const [done, setDone] = useState<{ bill_id: string; customer_id: string; wa_link: string | null; link: string; total: number; asDebt: boolean } | null>(null);
+  // What the printed bill shows: kept alongside `done` so print has the line items,
+  // customer contact and shop name, which the success panel itself doesn't repeat.
+  const [billDoc, setBillDoc] = useState<{
+    shopName: string; customer: string; phone: string;
+    items: Item[]; total: number; created: string; code: string | null;
+  } | null>(null);
   const [myRole, setMyRole] = useState<"owner" | "helper" | null>(null);
   const [receipt, setReceipt] = useState<{ code: string; wa_link: string | null } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -131,6 +137,15 @@ export default function SnapBillPage() {
     setCopied(false);
     if (json.my_role) setMyRole(json.my_role);
     setDone({ bill_id: json.bill.id, customer_id: json.customer.id, wa_link: json.wa_link ?? null, link: json.bill_url, total: json.bill.total_sen, asDebt: false });
+    setBillDoc({
+      shopName: json.shop_name ?? "",
+      customer: json.customer.nickname,
+      phone: json.customer.phone_e164 ?? "",
+      items: json.bill.items_json,
+      total: json.bill.total_sen,
+      created: json.bill.created_at,
+      code: null,
+    });
   }
 
   async function markPaid() {
@@ -141,6 +156,7 @@ export default function SnapBillPage() {
     setBusy(false);
     if (!res.ok) return setError(json.error ?? t.bill.payFailed);
     setReceipt({ code: json.code, wa_link: json.wa_link ?? null });
+    setBillDoc((doc) => (doc ? { ...doc, code: json.code } : doc));
     toast(fmt(t.bill.paidToast, { amount: senToDisplay(done.total) }));
   }
 
@@ -280,6 +296,37 @@ export default function SnapBillPage() {
               <p className="text-xs text-muted mt-2">{t.common.bankCheck}</p>
             </>
           )}
+        </div>
+      )}
+
+      {/* Print-only bill document: the full order on paper, not the success panel. */}
+      {done && billDoc && (
+        <div className="print-doc" aria-hidden="true">
+          <h2 className="print-shop">{billDoc.shopName}</h2>
+          <p className="print-meta">
+            {formatDate(billDoc.created, locale)} · {formatTime(billDoc.created, locale)}
+            {billDoc.code ? <> · {t.bill.code} <span className="font-mono">{billDoc.code}</span></> : null}
+          </p>
+          <p className="print-customer">{t.common.customerName}: <strong>{billDoc.customer}</strong>{billDoc.phone ? <> · {billDoc.phone}</> : null}</p>
+          <table className="print-items">
+            <thead>
+              <tr><th>{t.items.name}</th><th>{t.items.qty}</th><th>{t.items.price}</th><th>{t.common.total}</th></tr>
+            </thead>
+            <tbody>
+              {billDoc.items.map((i, idx) => (
+                <tr key={idx}>
+                  <td>{i.name}</td>
+                  <td>{i.qty}</td>
+                  <td>{senToDisplay(i.price_sen)}</td>
+                  <td>{senToDisplay(i.qty * i.price_sen)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr><td colSpan={3}>{t.common.total}</td><td><strong>{senToDisplay(billDoc.total)}</strong></td></tr>
+            </tfoot>
+          </table>
+          <p className="print-thanks">{t.common.bankCheck}</p>
         </div>
       )}
     </ModuleShell>

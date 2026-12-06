@@ -193,6 +193,7 @@ export async function POST(req: NextRequest) {
         customer,
         // The viewer's role: helpers don't see the Dah bayar button.
         my_role: guard.ctx.role,
+        shop_name: shop.name,
         bill_url: customerLink(viewToken),
         wa_link: waLinkOrNull(
           customer.phone_e164,
