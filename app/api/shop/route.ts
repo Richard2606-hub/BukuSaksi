@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CURRENT_SHOP_COOKIE, SHOP_COOKIE_OPTIONS, getSessionUser, requireShop } from "@/lib/auth";
-import { createShopWithOwner, deleteEmptyShop, getShopById, listMemberships, renameShop } from "@/lib/store";
+import { createShopWithOwner, deleteEmptyShop, getShopById, listMemberships, renameShop, setShopDuitNowQr } from "@/lib/store";
 import { getMyShops } from "@/lib/auth";
 import { cleanShopName, MAX_OWNED_SHOPS, SHOP_NAME_MAX, sameShopName } from "@/lib/roles";
 import { routeT } from "@/lib/i18n-route";
@@ -54,13 +54,28 @@ export async function POST(req: NextRequest) {
   return res;
 }
 
-// PATCH: the owner renames the shop they're working in.
+const QR_DATA_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const QR_MAX_BYTES = 300_000;
+
+// PATCH: the owner renames the shop or updates its DuitNow QR image.
 export async function PATCH(req: NextRequest) {
-  const guard = await requireShop("shop.rename");
-  if (!guard.ok) return guard.res;
   const body = await req.json().catch(() => null);
+  const hasQr = Boolean(body && typeof body === "object" && "duitnow_qr_path" in body);
+  const guard = await requireShop(hasQr ? "shop.qr" : "shop.rename");
+  if (!guard.ok) return guard.res;
+  const { t } = await routeT();
+
+  if (hasQr) {
+    const raw = body.duitnow_qr_path;
+    if (raw !== null && (typeof raw !== "string" || raw.length > QR_MAX_BYTES || !QR_DATA_RE.test(raw))) {
+      return NextResponse.json({ error: t.account.qrInvalid }, { status: 400 });
+    }
+    const shop = await setShopDuitNowQr(guard.ctx.shop.id, raw);
+    return NextResponse.json({ shop: { id: guard.ctx.shop.id, name: shop?.name ?? guard.ctx.shop.name, duitnow_qr_path: shop?.duitnow_qr_path ?? raw } });
+  }
+
   const name = cleanShopName(body?.name);
-  if (!name) return BAD_NAME((await routeT()).t);
+  if (!name) return BAD_NAME(t);
   const shop = await renameShop(guard.ctx.shop.id, name);
   return NextResponse.json({ shop: { id: guard.ctx.shop.id, name: shop?.name ?? name } });
 }

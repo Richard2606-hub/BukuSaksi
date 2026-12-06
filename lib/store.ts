@@ -160,6 +160,26 @@ export async function renameShop(shopId: string, name: string): Promise<Shop | u
   return s;
 }
 
+export async function setShopDuitNowQr(shopId: string, duitnowQrPath: string | null): Promise<Shop | undefined> {
+  if (isSupabaseEnabled()) {
+    const { data, error } = await sb()
+      .from("shops")
+      .update({ duitnow_qr_path: duitnowQrPath })
+      .eq("id", shopId)
+      .select()
+      .single();
+    if (error) throw new Error(`shop qr update failed: ${error.message}`);
+    return data as Shop;
+  }
+  const db = getLocal();
+  const s = db.shops.find((x) => x.id === shopId);
+  if (s) {
+    s.duitnow_qr_path = duitnowQrPath;
+    saveLocal(db);
+  }
+  return s;
+}
+
 // A shop can be deleted only while it has no records (entries are append-only).
 export async function shopIsEmpty(shopId: string): Promise<boolean> {
   if (isSupabaseEnabled()) {

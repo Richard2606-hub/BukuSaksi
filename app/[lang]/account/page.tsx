@@ -9,6 +9,7 @@ import RenameShop from "./rename-shop";
 import ShopSwitcher from "./shop-switcher";
 import HelpersPanel from "./helpers-panel";
 import DeleteShop from "./delete-shop";
+import DuitNowQr from "./duitnow-qr";
 import { getT, pageTitle } from "@/lib/i18n-server";
 import { fmt } from "@/lib/i18n";
 
@@ -34,6 +35,7 @@ async function AccountCard() {
             ? <RenameShop current={ctx.shop.name} />
             : <p className="text-xl font-bold">{ctx.shop.name}</p>}
           <p className="text-sm text-muted">{fmt(a.role, { role: ctx.role === "owner" ? t.common.owner : t.common.helper })}</p>
+          <DuitNowQr initial={ctx.shop.duitnow_qr_path} isOwner={isOwner} />
           {supabaseEnabled() && <HelpersPanel isOwner={ctx.role === "owner"} />}
           {supabaseEnabled() && (
             <ShopSwitcher

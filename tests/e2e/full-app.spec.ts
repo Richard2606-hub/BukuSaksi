@@ -40,9 +40,7 @@ async function assertNoHorizontalOverflow(page: Page, routeLabel: string) {
   ).toBeLessThanOrEqual(overflow.innerWidth + 1);
 }
 
-// Create a minimal valid synthetic PNG (>1800px wide) in memory to test downscaleImage.
-function makeLargePngBuffer(): Buffer {
-  // Minimal 1x1 valid PNG works for file input + canvas downscaling; we also test >1800px via canvas in browser if needed.
+function makeTinyPngBuffer(): Buffer {
   return Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
     "base64"
@@ -50,7 +48,7 @@ function makeLargePngBuffer(): Buffer {
 }
 
 test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
-  test("1. Layout, responsive nav, light/dark themes, and zero overflow across all routes", async ({
+  test("1. Layout, responsive nav, light/dark themes, language switch, and zero overflow across all routes", async ({
     page,
   }, testInfo) => {
     const watch = attachErrorWatchers(page);
@@ -59,6 +57,7 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
     const routes = [
       "/",
       "/about",
+      "/privacy",
       "/login",
       "/snap-bill",
       "/add-debt",
@@ -73,8 +72,7 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
       await page.goto(route, { waitUntil: "networkidle" });
       await assertNoHorizontalOverflow(page, `${route} (light)`);
 
-      // Toggle dark mode and re-check overflow.
-      const toggle = page.getByRole("button", { name: /tukar tema|tema/i });
+      const toggle = page.getByRole("button", { name: /Switch light or dark theme/i });
       if ((await toggle.count()) > 0) {
         await toggle.first().click();
         await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -84,25 +82,44 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
       }
     }
 
-    // Home navigation differences between Desktop and Mobile.
     await page.goto("/", { waitUntil: "networkidle" });
-    await expect(page.getByRole("link", { name: /Snap bil/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Catat hutang/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Peringatan/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Snap bill/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Record debt/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Reminders/i })).toBeVisible();
+
+    // Language switch round-trip (EN -> BM -> EN).
+    await Promise.all([
+      page.waitForEvent("load"),
+      page.locator("header select.lang-switch").first().selectOption("ms"),
+    ]);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("link", { name: /Bil Kilat/i })).toBeVisible();
+    await Promise.all([
+      page.waitForEvent("load"),
+      page.locator("header select.lang-switch").first().selectOption("en"),
+    ]);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("link", { name: /Snap bill/i })).toBeVisible();
 
     if (isMobile) {
       await expect(page.locator(".ledger-mobile-about")).toBeVisible();
       await page.goto("/customers", { waitUntil: "networkidle" });
-      const menuBtn = page.locator("summary[aria-label='Menu kedai']");
+      const moreBtn = page.getByRole("button", { name: "More" });
+      await expect(moreBtn).toBeVisible();
+      await moreBtn.click();
+      await expect(page.locator("nav[aria-label='More'] a[href='/reminders']")).toBeVisible();
+    } else {
+      await page.goto("/customers", { waitUntil: "networkidle" });
+      const menuBtn = page.locator("summary[aria-label='Shop menu']");
       await expect(menuBtn).toBeVisible();
       await menuBtn.click();
-      await expect(page.locator("nav[aria-label='Menu kedai'] a[href='/add-debt']")).toBeVisible();
+      await expect(page.locator(".module-menu nav a[href='/add-debt']")).toBeVisible();
     }
 
     watch.assertClean();
   });
 
-  test("2. Core witness loop: Catat hutang -> Ya, betul -> permanent view link -> Semak + live tamper detection", async ({
+  test("2. Core witness loop: Record debt -> Yes, confirm -> permanent view link -> Check record + live tamper detection", async ({
     page,
     request,
   }, testInfo) => {
@@ -111,27 +128,27 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
 
     // 2a. Add debt with one-liner, IC note scrubbing, phone, and flags.
     await page.goto("/add-debt", { waitUntil: "networkidle" });
-    await page.getByLabel(/Tulis satu baris/i).fill(`${customerName} 2 roti 1 milo 8.50`);
-    await page.getByRole("button", { name: "Baca baris" }).click();
+    await page.getByLabel(/Write one line/i).fill(`${customerName} 2 roti 1 milo 8.50`);
+    await page.getByRole("button", { name: "Read line" }).click();
 
-    await expect(page.getByPlaceholder("Nama pelanggan")).toHaveValue(customerName);
-    await page.getByPlaceholder(/No\. WhatsApp pelanggan/i).fill("0123456789");
-    await page.getByRole("button", { name: "Penting", exact: true }).click();
-    await page.getByRole("button", { name: /Simpan & hantar untuk sah/i }).click();
+    await expect(page.locator("#debt-customer")).toHaveValue(customerName);
+    await page.locator("#debt-phone").fill("0123456789");
+    await page.getByText("Important", { exact: true }).click();
+    await page.getByRole("button", { name: /Save & send to confirm/i }).click();
 
-    await expect(page.getByText("Hutang dicatat")).toBeVisible();
-    await expect(page.getByText(/Jumlah: RM8\.50/)).toBeVisible();
+    await expect(page.getByText("Debt recorded")).toBeVisible();
+    await expect(page.getByText(/Total RM8\.50/)).toBeVisible();
 
-    const waHref = await page.getByRole("link", { name: "Hantar di WhatsApp" }).getAttribute("href");
+    const waHref = await page.getByRole("link", { name: "Send on WhatsApp" }).getAttribute("href");
     expect(waHref).toContain("https://wa.me/60123456789?text=");
 
-    const confirmUrlText = await page.getByText(/^Pautan sah:/).textContent();
-    const confirmUrl = confirmUrlText!.replace("Pautan sah:", "").trim();
+    const confirmUrlText = await page.getByText(/^To confirm:/).textContent();
+    const confirmUrl = confirmUrlText!.replace("To confirm:", "").trim();
     const confirmToken = confirmUrl.split("/c/")[1];
     expect(confirmToken).toBeTruthy();
 
-    const viewUrlText = await page.getByText(/^Pautan kekal pelanggan:/).textContent();
-    const viewUrl = viewUrlText!.replace("Pautan kekal pelanggan:", "").trim();
+    const viewUrlText = await page.getByText(/^Customer's permanent record:/).textContent();
+    const viewUrl = viewUrlText!.replace("Customer's permanent record:", "").trim();
     const viewToken = viewUrl.split("/c/")[1];
     expect(viewToken).toBeTruthy();
 
@@ -141,24 +158,24 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
         action: "debt.create",
         customer_nickname: customerName,
         items: [{ name: "air", qty: 1, price_sen: 150 }],
-        total_sen: 99999, // must be ignored in favour of 150 when matching items? Wait: debt.create uses body.total_sen? Let's verify!
+        total_sen: 99999,
         note: "IC 900101-10-1234",
       },
     });
     expect(apiDebt.status()).toBe(200);
     const apiDebtJson = await apiDebt.json();
     expect(apiDebtJson.entry.amount_sen).toBe(150);
-    expect(apiDebtJson.entry.note).toBe("IC [IC DIBUANG]");
+    expect(apiDebtJson.entry.note).toBe("IC [•••]");
 
-    // 2b. Customer opens one-time confirm link and taps Ya, betul.
+    // 2b. Customer opens one-time confirm link and taps Yes, confirm.
     await page.goto(confirmUrl, { waitUntil: "networkidle" });
     await assertNoHorizontalOverflow(page, `/c/${confirmToken}`);
-    await expect(page.getByText(`Rekod ${customerName}`)).toBeVisible();
-    await expect(page.getByText("Semak catatan")).toBeVisible();
+    await expect(page.getByText(`${customerName}'s record`)).toBeVisible();
+    await expect(page.getByText("Check this entry")).toBeVisible();
     await expect(page.getByText("RM8.50").first()).toBeVisible();
 
-    await page.getByRole("button", { name: "Ya, betul" }).click();
-    await expect(page.getByText(/Rekod telah disahkan dan dimeterai/i)).toBeVisible();
+    await page.getByRole("button", { name: "Yes, confirm" }).click();
+    await expect(page.getByText(/The record is confirmed and sealed/i)).toBeVisible();
 
     // 2c. Replaying the spent one-time confirm token must fail with 410.
     const replay = await request.post("/api/confirm", {
@@ -172,15 +189,15 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
     });
     expect(postView.status()).toBe(410);
 
-    // 2d. Open permanent view link and run Semak (browser Web Crypto).
+    // 2d. Open permanent view link and run Check record (browser Web Crypto).
     await page.goto(viewUrl, { waitUntil: "networkidle" });
-    await expect(page.getByText(/Pautan kekal anda/i)).toBeVisible();
-    await page.getByRole("button", { name: "Semak" }).click();
+    await expect(page.getByText(/Your permanent link/i)).toBeVisible();
+    await page.getByRole("button", { name: "Check record" }).click();
     await expect(
-      page.getByText(/Disemak dalam pelayar anda: semua hash dan kod resit sepadan/i)
+      page.getByText(/This record has not been changed: every entry and receipt code matches/i)
     ).toBeVisible();
 
-    // 2e. Live tamper test: edit amount_sen directly in db.json and verify Semak turns red at exact seq.
+    // 2e. Live tamper test: edit amount_sen directly in db.json and verify Check record catches it.
     const dbFile = path.join(process.env.E2E_DATA_DIR!, "db.json");
     const db = JSON.parse(fs.readFileSync(dbFile, "utf8"));
     const targetEntry = db.entries.find(
@@ -188,12 +205,13 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
     );
     expect(targetEntry).toBeDefined();
     const originalAmount = targetEntry.amount_sen;
-    targetEntry.amount_sen = 9900; // tampered from RM1.50 to RM99.00
+    targetEntry.amount_sen = 9900;
     fs.writeFileSync(dbFile, JSON.stringify(db, null, 2));
 
     await page.reload({ waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Semak" }).click();
-    await expect(page.getByText(/RANTAI ROSAK/i)).toBeVisible();
+    await page.getByRole("button", { name: "Check record" }).click();
+    await expect(page.getByText(/entries don't match/i)).toBeVisible();
+    await page.locator("summary", { hasText: "Technical details" }).click();
     await expect(page.getByText(/hash_mismatch/i)).toBeVisible();
 
     // Restore original amount so later tests remain clean.
@@ -203,52 +221,78 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
     watch.assertClean();
   });
 
-  test("3. Dispute (Tak betul) -> Correction -> Customers search, edit contact, partial/full Dah bayar & Reminders", async ({
+  test("3. Dispute (Not correct) -> UI Correction (Fix entry) -> Customer confirms -> Customers search, edit, payment & Reminders", async ({
     page,
     request,
   }, testInfo) => {
     const watch = attachErrorWatchers(page);
     const customerName = `Siti_${testInfo.project.name}`;
 
-    // Create a debt without phone to also verify copy-link fallback and no broken wa.me/60 link.
+    // Create a debt without phone to verify copy-link fallback and no broken wa.me/60 link.
     await page.goto("/add-debt", { waitUntil: "networkidle" });
-    await page.getByLabel(/Tulis satu baris/i).fill(`${customerName} 3 kuih 6.00`);
-    await page.getByRole("button", { name: "Baca baris" }).click();
-    await page.getByRole("button", { name: /Simpan & hantar untuk sah/i }).click();
+    await page.getByLabel(/Write one line/i).fill(`${customerName} 3 kuih 60.00`);
+    await page.getByRole("button", { name: "Read line" }).click();
+    await page.getByRole("button", { name: /Save & send to confirm/i }).click();
 
-    await expect(page.getByRole("button", { name: "Salin pautan pengesahan" })).toBeVisible();
-    const confirmUrl = (await page.getByText(/^Pautan sah:/).textContent())!
-      .replace("Pautan sah:", "")
+    await expect(page.getByRole("button", { name: "Copy confirmation link" })).toBeVisible();
+    const confirmUrl = (await page.getByText(/^To confirm:/).textContent())!
+      .replace("To confirm:", "")
       .trim();
 
-    // Customer taps Tak betul (dispute).
+    // Customer taps Not correct -> confirm dispute.
     await page.goto(confirmUrl, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Tak betul" }).click();
-    await expect(page.getByText(/Pemilik kedai akan hubungi anda/i)).toBeVisible();
+    await page.getByRole("button", { name: "Not correct" }).click();
+    await page.getByRole("button", { name: "Yes, it's not correct" }).click();
+    await expect(page.getByText(/The shop owner will contact you/i)).toBeVisible();
 
-    // Check /customers: Tak betul badge, search, edit contact, partial & full payment.
+    // Check /customers: Not correct badge, search (when >1 customer), edit contact, Fix entry UI correction.
     await page.goto("/customers", { waitUntil: "networkidle" });
     await assertNoHorizontalOverflow(page, "/customers");
-    await page.getByLabel("Cari pelanggan").fill(customerName);
+    const searchBox = page.getByLabel("Search name or number");
+    if (await searchBox.isVisible()) await searchBox.fill(customerName);
     const card = page.locator("li", { hasText: customerName }).first();
     await expect(card).toBeVisible();
-    await expect(card.getByText("Tak betul")).toBeVisible();
+    await expect(card.getByText("Not correct")).toBeVisible();
 
     // Edit customer phone on /customers.
-    await card.getByRole("button", { name: "Edit maklumat pelanggan" }).click();
-    await card.getByLabel("No. WhatsApp").fill("0198887777");
-    await card.getByRole("button", { name: "Simpan" }).click();
+    await card.getByRole("button", { name: "Edit customer details" }).click();
+    await card.getByLabel("WhatsApp number").fill("0198887777");
+    await card.getByRole("button", { name: "Save" }).click();
     await expect(card.getByText(/0198887777/)).toBeVisible();
 
-    // Partial payment: RM2.50 out of RM6.00.
-    await card.getByRole("button", { name: /Dah bayar/i }).click();
-    const payInput = card.getByLabel("Harga seunit (RM)");
-    await payInput.fill("2.50");
-    await card.getByRole("button", { name: "Sahkan bayaran" }).click();
-    await expect(card.getByText(/Bayaran direkod/i)).toBeVisible();
-    await expect(card.getByText("RM3.50")).toBeVisible();
+    // Owner records correction via UI sheet (RM60.00 -> RM6.00).
+    await card.getByRole("button", { name: "Fix entry" }).click();
+    const sheet = page.locator("dialog[open]");
+    await expect(sheet).toBeVisible();
+    await sheet.locator("#fix-amount").fill("6.00");
+    await sheet.getByRole("button", { name: /Save correction & request confirm/i }).click();
+    await expect(sheet.getByText("Correction recorded")).toBeVisible();
+    const fixWaHref = await sheet.getByRole("link", { name: "Send to confirm on WhatsApp" }).getAttribute("href");
+    expect(fixWaHref).toContain("https://wa.me/60198887777?text=");
+    const fixLinkMatch = decodeURIComponent(fixWaHref!).match(/https?:\/\/\S+\/c\/[A-Za-z0-9_-]+/);
+    expect(fixLinkMatch).toBeTruthy();
+    await sheet.getByRole("button", { name: "Close" }).last().click();
 
-    // Test correction.create API and verify customer confirm link.
+    // Customer confirms the corrected RM6.00 entry.
+    await page.goto(fixLinkMatch![0], { waitUntil: "networkidle" });
+    await expect(page.getByText("RM6.00").first()).toBeVisible();
+    await page.getByRole("button", { name: "Yes, confirm" }).click();
+    await expect(page.getByText(/The record is confirmed and sealed/i)).toBeVisible();
+
+    // Partial payment: RM2.50 out of RM6.00.
+    await page.goto("/customers", { waitUntil: "networkidle" });
+    const searchAfterFix = page.getByLabel("Search name or number");
+    if (await searchAfterFix.isVisible()) await searchAfterFix.fill(customerName);
+    const cardAfterFix = page.locator("li", { hasText: customerName }).first();
+    await expect(cardAfterFix.getByText("Not correct")).toHaveCount(0);
+    await cardAfterFix.getByRole("button", { name: "Record payment" }).click();
+    const paySheet = page.locator("dialog[open]");
+    await paySheet.locator("#pay-amount").fill("2.50");
+    await paySheet.getByRole("button", { name: "Save & issue receipt" }).click();
+    await expect(paySheet.getByText("Payment recorded")).toBeVisible();
+    await paySheet.getByRole("button", { name: "Close" }).last().click();
+    await expect(cardAfterFix.getByText("RM3.50")).toBeVisible();
+
     const summaryRes = await request.post("/api/entries", { data: { action: "summary" } });
     const summary = await summaryRes.json();
     const siti = summary.customers.find((c: { nickname: string }) => c.nickname === customerName);
@@ -259,47 +303,62 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
     await assertNoHorizontalOverflow(page, "/reminders");
     await page.locator("#recipient").selectOption(siti.id);
 
-    for (const [toneLabel, langLabel] of [
-      ["Lembut", "BM"],
-      ["Biasa", "English"],
-      ["Tegas", "Manglish"],
+    for (const [toneLabel, langCode] of [
+      ["Gentle", "bm"],
+      ["Normal", "english"],
+      ["Firm", "manglish"],
     ]) {
-      await page.getByRole("button", { name: toneLabel, exact: true }).click();
-      await page.getByRole("button", { name: langLabel, exact: true }).click();
-      await page.getByRole("button", { name: "Draf peringatan" }).click();
-      await expect(page.getByText(/Semak nada lulus/i)).toBeVisible();
-      await expect(page.getByLabel("Pratonton mesej")).toContainText("RM3.50");
+      await page.locator("label.choice", { hasText: toneLabel }).click();
+      await page.locator("main select.lang-switch").selectOption(langCode);
+      await page.getByRole("button", { name: "Draft reminder" }).click();
+      await expect(page.getByText(/Tone check passed/i)).toBeVisible();
+      await expect(page.getByLabel("Message preview")).toContainText("RM3.50");
     }
 
-    // Type a banned threat word into preview -> Buka WhatsApp must be disabled.
-    await page.getByLabel("Pratonton mesej").fill("Bayar sekarang atau saya saman mahkamah!");
-    await expect(page.getByText(/Semak nada:.*legal threat/i)).toBeVisible();
-    await expect(page.getByRole("link", { name: "Buka WhatsApp" })).toHaveCount(0);
+    // Type a banned threat word into preview -> Open WhatsApp must disappear.
+    await page.getByLabel("Message preview").fill("Bayar sekarang atau saya saman mahkamah!");
+    await expect(page.getByText(/Check the tone before sending:.*legal threat/i)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open WhatsApp" })).toHaveCount(0);
 
-    // Clean message restores Buka WhatsApp link with updated text.
-    await page.getByLabel("Pratonton mesej").fill(`Hai ${customerName}, baki RM3.50 ya. Terima kasih!`);
-    await expect(page.getByText(/Semak nada lulus/i)).toBeVisible();
-    const remWa = await page.getByRole("link", { name: "Buka WhatsApp" }).getAttribute("href");
+    // Clean message restores Open WhatsApp link with updated text.
+    await page.getByLabel("Message preview").fill(`Hi ${customerName}, balance RM3.50 please. Thank you!`);
+    await expect(page.getByText(/Tone check passed/i)).toBeVisible();
+    const remWa = await page.getByRole("link", { name: "Open WhatsApp" }).getAttribute("href");
     expect(remWa).toContain("https://wa.me/60198887777?text=");
 
     // Pay remaining RM3.50 -> balance hits RM0.00.
     await page.goto("/customers", { waitUntil: "networkidle" });
-    await page.getByLabel("Cari pelanggan").fill(customerName);
+    const searchFinal = page.getByLabel("Search name or number");
+    if (await searchFinal.isVisible()) await searchFinal.fill(customerName);
     const updatedCard = page.locator("li", { hasText: customerName }).first();
-    await updatedCard.getByRole("button", { name: /Dah bayar/i }).click();
-    await updatedCard.getByRole("button", { name: "Sahkan bayaran" }).click();
+    await updatedCard.getByRole("button", { name: "Record payment" }).click();
+    const finalPaySheet = page.locator("dialog[open]");
+    await finalPaySheet.getByRole("button", { name: /Full balance: RM3\.50/ }).click();
+    await finalPaySheet.getByRole("button", { name: "Save & issue receipt" }).click();
+    await expect(finalPaySheet.getByText("Payment recorded")).toBeVisible();
+    await finalPaySheet.getByRole("button", { name: "Close" }).last().click();
     await expect(updatedCard.getByText("RM0.00")).toBeVisible();
 
     watch.assertClean();
   });
 
-  test("4. Bil Kilat (Snap bil) multi-photo, manual bill, Paid Now -> Receipt & Paid Later -> Debt + Import review UI", async ({
+  test("4. DuitNow QR + Snap bill (print, receipt, debt) + Import review UI + Stats", async ({
     page,
   }, testInfo) => {
     const watch = attachErrorWatchers(page);
-    const png = makeLargePngBuffer();
+    const png = makeTinyPngBuffer();
 
-    // 4a. Snap bil: multi-photo attach + remove + manual entry -> Paid Now -> Receipt.
+    // 4a. Upload DuitNow QR on /account.
+    await page.goto("/account", { waitUntil: "networkidle" });
+    await assertNoHorizontalOverflow(page, "/account");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "qr.png",
+      mimeType: "image/png",
+      buffer: png,
+    });
+    await expect(page.locator('img[alt="Shop DuitNow QR"]').first()).toBeVisible();
+
+    // 4b. Snap bill: multi-photo attach + remove + manual entry -> QR visible -> Print -> Paid Now -> Receipt.
     await page.goto("/snap-bill", { waitUntil: "networkidle" });
     await assertNoHorizontalOverflow(page, "/snap-bill");
 
@@ -308,40 +367,45 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
       { name: "order1.png", mimeType: "image/png", buffer: png },
       { name: "order2.png", mimeType: "image/png", buffer: png },
     ]);
-    await expect(page.locator('img[alt="pesanan 1"]')).toBeVisible();
-    await expect(page.locator('img[alt="pesanan 2"]')).toBeVisible();
+    await expect(page.locator('img[alt="Order 1"]')).toBeVisible();
+    await expect(page.locator('img[alt="Order 2"]')).toBeVisible();
 
-    // Remove second preview.
-    await page.getByRole("button", { name: "Buang foto" }).nth(1).click();
-    await expect(page.locator('img[alt="pesanan 2"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "Remove photo 2" }).click();
+    await expect(page.locator('img[alt="Order 2"]')).toHaveCount(0);
 
-    // Switch to manual entry and create a bill.
-    await page.getByRole("button", { name: /Atau taip item secara manual/i }).click();
-    await page.getByPlaceholder("Nama item").first().fill("Nasi Lemak");
-    await page.getByLabel("Kuantiti").first().fill("2");
-    await page.getByLabel("Harga seunit (RM)").first().fill("3.50");
-    await page.getByPlaceholder("Nama pelanggan").fill(`Yati_${testInfo.project.name}`);
-    await page.getByPlaceholder(/No\. WhatsApp/i).fill("01122334455");
+    await page.getByRole("button", { name: /Or type the items yourself/i }).click();
+    await page.getByLabel("Item name").first().fill("Nasi Lemak");
+    await page.locator('input[aria-label="Quantity"]').first().fill("2");
+    await page.getByLabel("Unit price (RM)").first().fill("3.50");
+    await page.locator("#bill-customer").fill(`Yati_${testInfo.project.name}`);
+    await page.locator("#bill-phone").fill("01122334455");
 
-    await expect(page.getByText("RM7.00")).toBeVisible();
-    await page.getByRole("button", { name: "Sediakan bil" }).click();
-    await expect(page.getByText(/Bil sedia · RM7\.00/)).toBeVisible();
+    await expect(page.getByText("RM7.00").first()).toBeVisible();
+    await page.getByRole("button", { name: "Prepare bill" }).click();
+    await expect(page.getByText(/Bill ready · RM7\.00/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Print bill/i })).toBeVisible();
+    await expect(page.locator('img[alt="Shop DuitNow QR"]').first()).toBeVisible();
 
-    await page.getByRole("button", { name: /Dah bayar → resit/i }).click();
-    await expect(page.getByText("Resit dimeterai")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Hantar resit di WhatsApp" })).toBeVisible();
+    await page.getByRole("button", { name: /Mark paid & issue receipt/i }).click();
+    await expect(page.getByText("Receipt sealed", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Send on WhatsApp" })).toBeVisible();
 
-    // 4b. Second bill -> Paid Later -> Debt.
+    // 4c. Second bill -> Make it a debt.
     await page.goto("/snap-bill", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: /Atau taip item secara manual/i }).click();
-    await page.getByPlaceholder("Nama item").first().fill("Teh Tarik");
-    await page.getByLabel("Harga seunit (RM)").first().fill("2.50");
-    await page.getByPlaceholder("Nama pelanggan").fill(`Bala_${testInfo.project.name}`);
-    await page.getByRole("button", { name: "Sediakan bil" }).click();
-    await page.getByRole("button", { name: /Bayar nanti → hutang/i }).click();
-    await expect(page.getByText(/Bil jadi hutang — sedia disahkan/)).toBeVisible();
+    await page.getByRole("button", { name: /Or type the items yourself/i }).click();
+    await page.getByLabel("Item name").first().fill("Teh Tarik");
+    await page.getByLabel("Unit price (RM)").first().fill("2.50");
+    await page.locator("#bill-customer").fill(`Bala_${testInfo.project.name}`);
+    await page.getByRole("button", { name: "Prepare bill" }).click();
+    await page.getByRole("button", { name: /Make it a debt/i }).click();
+    await expect(page.getByText(/The bill is now a debt/)).toBeVisible();
 
-    // 4c. Import Buku: mock /api/ocr response with low-confidence row + paid row, verify review table & opening.import.
+    // Remove DuitNow QR on /account to leave clean state.
+    await page.goto("/account", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Remove QR" }).click();
+    await expect(page.locator('img[alt="Shop DuitNow QR"]')).toHaveCount(0);
+
+    // 4d. Import Book: mock /api/ocr response with low-confidence row + paid row, verify review table & opening.import.
     await page.route("**/api/ocr", async (route) => {
       await route.fulfill({
         status: 200,
@@ -379,19 +443,18 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
       mimeType: "image/png",
       buffer: png,
     });
-    await page.getByRole("button", { name: "Baca halaman" }).click();
+    await page.getByRole("button", { name: "Read page" }).click();
 
-    await expect(page.getByText("Semak bacaan baris ini")).toBeVisible();
-    await expect(page.getByText("Ditanda sudah bayar")).toBeVisible();
-    // Paid row defaults to skipped, so only 1 row is selected to save.
-    await page.getByRole("button", { name: /Simpan sebagai baki awal \(1\)/ }).click();
-    await expect(page.getByText(/Baki awal disimpan/i)).toBeVisible();
+    await expect(page.getByText("Check how this line was read")).toBeVisible();
+    await expect(page.getByText("Marked paid in the book")).toBeVisible();
+    await page.getByRole("button", { name: /Save as opening balances \(1\)/ }).click();
+    await expect(page.getByText(/Opening balances saved/i)).toBeVisible();
 
-    // 4d. Check /ukur telemetry reflects events.
+    // 4e. Check /ukur telemetry reflects events.
     await page.goto("/ukur", { waitUntil: "networkidle" });
     await assertNoHorizontalOverflow(page, "/ukur");
-    await expect(page.getByText("Had ILMU hari ini")).toBeVisible();
-    await expect(page.getByText("Acara terkini")).toBeVisible();
+    await expect(page.getByText("Today's ILMU limits")).toBeVisible();
+    await expect(page.getByText("Recent activity")).toBeVisible();
 
     watch.assertClean();
   });
@@ -404,31 +467,29 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
     await page.goto("/login", { waitUntil: "networkidle" });
     await assertNoHorizontalOverflow(page, "/login");
 
-    const googleBtn = page.getByRole("link", { name: /Log masuk dengan Google/i });
+    const googleBtn = page.getByRole("link", { name: /Sign in with Google/i });
     await expect(googleBtn).toBeVisible();
     await expect(googleBtn).toHaveAttribute("href", /\/api\/auth\/google/);
 
-    // Simulate a 429 rate-limit response from /api/auth/signin.
     await page.route("**/api/auth/signin", async (route) => {
       await route.fulfill({
         status: 429,
         contentType: "application/json",
         body: JSON.stringify({
           error:
-            "Had penghantaran emel dicapai buat sementara waktu. Sila tunggu beberapa minit. Cuba log masuk dengan Google di bawah, atau cuba lagi sebentar lagi.",
+            "The email sending limit is reached for now. Please wait 45 seconds. Try signing in with Google below, or try again shortly.",
           code: "rate_limit",
           retry_after: 45,
         }),
       });
     });
 
-    // Assert clean load before triggering the intentional mocked 429 response.
     watch.assertClean();
 
-    await page.getByLabel("Emel").fill("testowner@gmail.com");
-    await page.getByRole("button", { name: "Hantar pautan log masuk" }).click();
+    await page.getByLabel("Email").fill("testowner@gmail.com");
+    await page.getByRole("button", { name: "Send link" }).click();
 
-    await expect(page.locator("p[role='alert']")).toContainText(/Had penghantaran emel/i);
-    await expect(page.getByRole("button", { name: /Tunggu \d+s/ })).toBeDisabled();
+    await expect(page.locator("p[role='alert']")).toContainText(/email sending limit/i);
+    await expect(page.getByRole("button", { name: /Wait \d+ s/ })).toBeDisabled();
   });
 });

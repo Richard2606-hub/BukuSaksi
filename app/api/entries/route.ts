@@ -172,6 +172,79 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ entry, wa_link: wa, code: receiptCode(entry.hash) });
     }
 
+    case "correction.create": {
+      const ref = await getEntry(String(body.ref_entry_id ?? ""));
+      if (!belongsToShop(ref, shop.id)) return NOT_FOUND();
+      // Only money entries can be corrected; a confirm/dispute/correction carries no balance of its own.
+      const addsToBalance = ref.type === "debt" || ref.type === "opening";
+      if (!addsToBalance && ref.type !== "payment" && ref.type !== "receipt") {
+        return NextResponse.json({ error: tr.errors.cannotCorrect }, { status: 400 });
+      }
+      const existing = await entriesForCustomer(ref.customer_id);
+      if (existing.some((e) => e.type === "correction" && e.ref_entry_id === ref.id)) {
+        return NextResponse.json({ error: tr.errors.alreadyCorrected }, { status: 409 });
+      }
+      // amount_sen: the right amount, or 0 to cancel the entry.
+      const amount = Math.round(Number(body.amount_sen));
+      if (!Number.isFinite(amount) || amount < 0 || amount === ref.amount_sen) {
+        return NextResponse.json({ error: "amount_sen must be 0 or a new amount" }, { status: 400 });
+      }
+      // Reversal of the old entry, then the corrected one of the same kind; customer confirms both.
+      const reversal = await appendEntry({
+        shop_id: shop.id,
+        customer_id: ref.customer_id,
+        type: "correction",
+        amount_sen: addsToBalance ? -ref.amount_sen : ref.amount_sen,
+        ref_entry_id: ref.id,
+        note: `pembetulan untuk ${receiptCode(ref.hash)}`,
+      });
+      let corrected = null;
+      if (amount > 0) {
+        corrected = await appendEntry({
+          shop_id: shop.id,
+          customer_id: ref.customer_id,
+          type: addsToBalance ? "debt" : ref.type,
+          amount_sen: amount,
+          items: ref.items,
+          ref_entry_id: ref.id,
+          bill_id: ref.bill_id,
+          note: "jumlah betul",
+        });
+      }
+      const targetEntry = corrected ?? reversal;
+      const token = await issueConfirmToken(ref.customer_id, targetEntry.id);
+      const link = customerLink(token);
+      const customer = await getCustomer(ref.customer_id);
+      const itemSummary = ref.items.length > 0 ? itemsLine(ref.items, lang) : tr.customer.types.correction;
+      const wa = customer
+        ? waLinkOrNull(
+            customer.phone_e164,
+            confirmMessage({
+              shopName: shop.name,
+              customerNickname: customer.nickname,
+              amountDisplay: senToDisplay(amount),
+              date: formatDate(new Date(), lang),
+              itemsLine: itemSummary,
+              url: link,
+              code: receiptCode(targetEntry.hash),
+            }, lang)
+          )
+        : null;
+      const after = await entriesForCustomer(ref.customer_id);
+      if (balanceSen(after) <= 0) {
+        for (const e of after) {
+          if (e.type === "debt") await setEntryFlags(e.id, { finished: true });
+        }
+      }
+      return NextResponse.json({
+        reversal,
+        corrected,
+        confirm_url: link,
+        wa_link: wa,
+        code: receiptCode(targetEntry.hash),
+      });
+    }
+
     case "bill.create": {
       const items = cleanItems(body.items);
       const nickname = String(body.customer_nickname ?? "").trim();
@@ -194,6 +267,7 @@ export async function POST(req: NextRequest) {
         // The viewer's role: helpers don't see the Dah bayar button.
         my_role: guard.ctx.role,
         shop_name: shop.name,
+        duitnow_qr_path: shop.duitnow_qr_path ?? null,
         bill_url: customerLink(viewToken),
         wa_link: waLinkOrNull(
           customer.phone_e164,
@@ -343,6 +417,24 @@ export async function POST(req: NextRequest) {
           if (age < 30 * dayMs) totals.month += e.amount_sen;
         }
 
+        const correctedIds = new Set(
+          entries.filter((e) => e.type === "correction" && e.ref_entry_id).map((e) => e.ref_entry_id!)
+        );
+        const disputedTargetIds = new Set(
+          entries.filter((e) => e.type === "dispute" && e.ref_entry_id).map((e) => e.ref_entry_id!)
+        );
+        const correctable_entries = entries
+          .filter((e) => (e.type === "debt" || e.type === "opening" || e.type === "payment" || e.type === "receipt") && !correctedIds.has(e.id))
+          .map((e) => ({
+            id: e.id,
+            type: e.type,
+            amount_sen: e.amount_sen,
+            created_at: e.created_at,
+            code: receiptCode(e.hash),
+            disputed: disputedTargetIds.has(e.id),
+          }))
+          .sort((a, b) => Number(b.disputed) - Number(a.disputed) || b.created_at.localeCompare(a.created_at));
+
         return {
           ...c,
           balance_sen,
@@ -352,7 +444,8 @@ export async function POST(req: NextRequest) {
             (e) => (e.type === "debt" || e.type === "opening") &&
               !entries.some((x) => x.ref_entry_id === e.id && x.type === "confirm")
           ).length,
-          disputed: entries.some((e) => e.type === "dispute"),
+          disputed: entries.some((e) => e.type === "dispute" && (!e.ref_entry_id || !correctedIds.has(e.ref_entry_id))),
+          correctable_entries,
           important_count,
           unfinished_count,
         };

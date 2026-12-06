@@ -5,7 +5,7 @@
 const MAX_EDGE = 1600;
 const JPEG_QUALITY = 0.8;
 
-export async function downscaleImage(file: File): Promise<string> {
+export async function downscaleImage(file: File, maxEdge = MAX_EDGE): Promise<string> {
   // File -> ImageBitmap (fast, off main decode path where available)
   let source: HTMLImageElement | ImageBitmap;
   let width: number;
@@ -28,7 +28,7 @@ export async function downscaleImage(file: File): Promise<string> {
     }
   }
 
-  const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
+  const scale = Math.min(1, maxEdge / Math.max(width, height));
   const targetW = Math.max(1, Math.round(width * scale));
   const targetH = Math.max(1, Math.round(height * scale));
 

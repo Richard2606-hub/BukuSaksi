@@ -14,7 +14,7 @@ export default defineConfig({
   fullyParallel: false,
   reporter: "list",
   use: {
-    baseURL: isLive ? "https://bukusaksi.vercel.app" : "http://127.0.0.1:3100",
+    baseURL: isLive ? "https://bukusaksi.vercel.app" : "http://localhost:3100",
     trace: "off",
   },
   projects: [
@@ -38,7 +38,7 @@ export default defineConfig({
   webServer: isLive
     ? undefined
     : {
-        command: "npx next start -p 3100 -H 127.0.0.1",
+        command: "npx next start -p 3100",
         port: 3100,
         reuseExistingServer: false,
         timeout: 60_000,

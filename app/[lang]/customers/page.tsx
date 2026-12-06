@@ -8,11 +8,20 @@ import { Sheet } from "@/app/sheet";
 import { LoadError, Tick, toast, useReveal } from "@/app/feedback";
 import { waLink } from "@/lib/wa";
 import { WA } from "@/lib/dictionaries/wa";
-import { INTL, fmt } from "@/lib/i18n";
+import { INTL, fmt, formatDate } from "@/lib/i18n";
 import { senToDisplay } from "@/lib/totals";
 import { customerMatches } from "@/lib/customer-search";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+
+interface CorrectableEntry {
+  id: string;
+  type: string;
+  amount_sen: number;
+  created_at: string;
+  code: string;
+  disputed: boolean;
+}
 
 interface Summary {
   customers: {
@@ -25,11 +34,23 @@ interface Summary {
     entry_count: number;
     unconfirmed: number;
     disputed: boolean;
+    correctable_entries?: CorrectableEntry[];
     important_count?: number;
     unfinished_count?: number;
   }[];
   totals: { today: number; week: number; month: number; outstanding: number };
   my_role?: "owner" | "helper";
+}
+
+interface Correcting {
+  customerId: string;
+  nickname: string;
+  entries: CorrectableEntry[];
+  entryId: string;
+  amount: number;
+  busy: boolean;
+  error: string;
+  done?: { code: string; wa_link: string | null; confirm_url: string; copied?: boolean };
 }
 
 // The payment sheet (plan F3: replaces window.prompt). `done` once the receipt is sealed.
@@ -57,8 +78,10 @@ export default function CustomersPage() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<{ id: string; nickname: string; phone: string; error: string } | null>(null);
   const [paying, setPaying] = useState<Paying | null>(null);
+  const [correcting, setCorrecting] = useState<Correcting | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const paidRef = useReveal<HTMLParagraphElement>(paying?.done?.code);
+  const fixedRef = useReveal<HTMLParagraphElement>(correcting?.done?.code);
 
   const load = useCallback(() => {
     postEntries({ action: "summary" })
@@ -106,6 +129,42 @@ export default function CustomersPage() {
     toast(fmt(t.customers.savedToast, { name: editing.nickname }));
     setEditing(null);
     load();
+  }
+
+  async function recordCorrection() {
+    if (!correcting) return;
+    const picked = correcting.entries.find((e) => e.id === correcting.entryId);
+    if (!picked) return;
+    if (correcting.amount === picked.amount_sen) {
+      document.getElementById("fix-amount")?.focus();
+      return setCorrecting({ ...correcting, error: t.customers.fixSameError });
+    }
+    setCorrecting({ ...correcting, busy: true, error: "" });
+    const res = await postEntries({
+      action: "correction.create",
+      ref_entry_id: picked.id,
+      amount_sen: correcting.amount,
+      msg_lang: msgLang.value,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return setCorrecting({ ...correcting, busy: false, error: json.error ?? t.customers.fixFailed });
+    setCorrecting({
+      ...correcting,
+      busy: false,
+      done: { code: json.code, wa_link: json.wa_link ?? null, confirm_url: json.confirm_url },
+    });
+    toast(fmt(t.customers.fixToast, { name: correcting.nickname }));
+    load();
+  }
+
+  async function copyConfirmLink() {
+    if (!correcting?.done) return;
+    try {
+      await navigator.clipboard.writeText(correcting.done.confirm_url);
+      setCorrecting({ ...correcting, done: { ...correcting.done, copied: true } });
+    } catch {
+      // Clipboard unavailable: the URL is shown below.
+    }
   }
 
   const isOwner = data?.my_role !== "helper";
@@ -253,6 +312,25 @@ export default function CustomersPage() {
                   {copiedId === x.id ? t.debt.copied : c.copyLink}
                 </button>
               )}
+              {isOwner && (x.correctable_entries?.length ?? 0) > 0 && (
+                <button
+                  onClick={() => {
+                    const list = x.correctable_entries!;
+                    setCorrecting({
+                      customerId: x.id,
+                      nickname: x.nickname,
+                      entries: list,
+                      entryId: list[0].id,
+                      amount: list[0].amount_sen,
+                      busy: false,
+                      error: "",
+                    });
+                  }}
+                  className={x.disputed ? "btn btn-secondary text-sm" : "btn btn-quiet text-sm pair"}
+                >
+                  {c.fixEntry}
+                </button>
+              )}
               {isOwner && editing?.id !== x.id && (
                 <button onClick={() => setEditing({ id: x.id, nickname: x.nickname, phone: x.phone_e164, error: "" })} className="btn btn-quiet text-sm pair">
                   {c.edit}
@@ -300,6 +378,66 @@ export default function CustomersPage() {
               {paying.busy ? c.paying : paying.overOk ? fmt(c.payOverConfirm, { amount: senToDisplay(paying.amount) }) : c.payRecord}
             </button>
             <p className="text-xs text-muted mt-2">{c.payNote}</p>
+          </div>
+        )}
+      </Sheet>
+      <Sheet open={correcting !== null} onClose={() => setCorrecting(null)} title={correcting ? fmt(c.fixTitle, { name: correcting.nickname }) : ""}>
+        {correcting?.done ? (
+          <div>
+            <p ref={fixedRef} tabIndex={-1} className="font-semibold mod-success-text flex items-center gap-2"><Tick />{c.fixDoneTitle}</p>
+            <p className="text-sm mt-1">
+              {senToDisplay(correcting.amount)} · {t.common.receiptCode} <span className="font-mono font-bold">{correcting.done.code}</span>
+            </p>
+            {correcting.done.wa_link ? (
+              <a href={correcting.done.wa_link} target="_blank" rel="noreferrer" className="btn btn-primary mt-4">{c.fixSendWa}</a>
+            ) : (
+              <div className="mt-4">
+                <button type="button" onClick={copyConfirmLink} className="btn btn-primary">
+                  {correcting.done.copied ? t.debt.copied : c.fixCopyLink}
+                </button>
+                <p className="text-xs text-muted mt-2 break-all">{fmt(c.fixNoPhone, { link: correcting.done.confirm_url })}</p>
+              </div>
+            )}
+            <button onClick={() => setCorrecting(null)} className="btn btn-quiet mt-2">{t.common.close}</button>
+          </div>
+        ) : correcting && (
+          <div>
+            <label htmlFor="fix-entry-select" className="field-heading">{c.fixPick}</label>
+            <select
+              id="fix-entry-select"
+              value={correcting.entryId}
+              onChange={(e) => {
+                const picked = correcting.entries.find((item) => item.id === e.target.value);
+                setCorrecting({
+                  ...correcting,
+                  entryId: e.target.value,
+                  amount: picked ? picked.amount_sen : correcting.amount,
+                  error: "",
+                });
+              }}
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] p-2 text-sm mb-3"
+            >
+              {correcting.entries.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {(t.customer.types[item.type as keyof typeof t.customer.types] ?? item.type)} · {senToDisplay(item.amount_sen)} · {item.code} ({formatDate(item.created_at, locale)}){item.disputed ? ` [${c.disputedTag}]` : ""}
+                </option>
+              ))}
+            </select>
+            <label htmlFor="fix-amount" className="field-heading">{c.fixAmount}</label>
+            <PriceInput
+              id="fix-amount"
+              autoFocus
+              label={c.fixAmount}
+              value={correcting.amount}
+              onChange={(sen) => setCorrecting({ ...correcting, amount: sen, error: "" })}
+              className="w-full p-3 text-lg"
+            />
+            <p className="text-xs text-muted mt-1">{c.fixCancelHint}</p>
+            {correcting.error && <p role="alert" className="mod-error-text text-sm mt-2">{correcting.error}</p>}
+            <MessageLanguage {...msgLang} />
+            <button onClick={recordCorrection} disabled={correcting.busy} className="btn btn-primary mt-4">
+              {correcting.busy ? c.fixing : c.fixSubmit}
+            </button>
           </div>
         )}
       </Sheet>

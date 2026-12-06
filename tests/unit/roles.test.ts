@@ -3,7 +3,7 @@ import { canDo, normaliseEmail, belongsToShop, cleanShopName, SHOP_NAME_MAX, pic
 
 describe("canDo (who may do what in a shop)", () => {
   it("lets the owner do everything", () => {
-    for (const a of ["debt.create", "payment.record", "shop.rename", "helper.add", "helper.remove"]) {
+    for (const a of ["debt.create", "payment.record", "correction.create", "shop.rename", "shop.qr", "helper.add", "helper.remove"]) {
       expect(canDo("owner", a)).toBe(true);
     }
   });
@@ -14,8 +14,8 @@ describe("canDo (who may do what in a shop)", () => {
     }
   });
 
-  it("keeps money-in and shop admin with the owner", () => {
-    for (const a of ["payment.record", "shop.rename", "helper.add", "helper.remove"]) {
+  it("keeps money-in, corrections and shop admin with the owner", () => {
+    for (const a of ["payment.record", "correction.create", "shop.rename", "shop.qr", "helper.add", "helper.remove"]) {
       expect(canDo("helper", a)).toBe(false);
     }
   });

@@ -33,6 +33,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     shop_name: shop?.name ?? "Kedai",
+    duitnow_qr_path: shop?.duitnow_qr_path ?? null,
     customer: { id: customer.id, nickname: customer.nickname },
     // View token so the page can keep working after confirmations are spent.
     view_token: customer.view_token,

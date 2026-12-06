@@ -10,12 +10,13 @@ import { Tick, useReveal } from "@/app/feedback";
 
 interface PageData {
   shop_name: string;
+  duitnow_qr_path?: string | null;
   customer: { nickname: string };
   view_token: string;
   is_confirm_token: boolean;
   balance_sen: number;
   entries: ChainEntry[];
-  pending: { id: string; amount_sen: number; items: { name: string; qty: number; price_sen: number }[]; code: string } | null;
+  pending: { id: string; type?: string; amount_sen: number; items: { name: string; qty: number; price_sen: number }[]; code: string } | null;
 }
 
 export default function CustomerPage({ params }: { params: Promise<{ token: string }> }) {
@@ -127,7 +128,14 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
         <section className="receipt">
           {pendingEntry && <p className="text-sm text-muted mb-3">{formatDate(pendingEntry.created_at, locale)}</p>}
           <p className="text-sm mod-warning-text font-medium mb-2">{t.customer.reviewEntry}</p>
-          <p className="receipt-amount">{senToDisplay(data.pending.amount_sen)}</p>
+          <p className="receipt-amount">
+            {data.pending.type === "correction" && data.pending.amount_sen < 0
+              ? senToDisplay(0)
+              : senToDisplay(data.pending.amount_sen)}
+          </p>
+          {data.pending.type === "correction" && data.pending.amount_sen < 0 && (
+            <p className="text-xs mod-warning-text mt-1">{t.customer.cancelNotice}</p>
+          )}
           {data.pending.items.length > 0 && (
             <ul className="text-sm mod-warning-text mt-2">
               {data.pending.items.map((i, idx) => (
@@ -173,6 +181,13 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
       )}
 
       <div className="balance-line"><span>{t.customer.balance}</span><strong>{senToDisplay(data.balance_sen)}</strong></div>
+      {data.duitnow_qr_path && data.balance_sen > 0 && (
+        <div className="mb-6 rounded-xl surface border p-4 text-center">
+          <p className="text-xs text-muted mb-2">{fmt(t.customer.qrHeading, { shop: data.shop_name })}</p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- shop-uploaded data-URL QR */}
+          <img src={data.duitnow_qr_path} alt={t.account.qrAlt} className="w-40 h-40 mx-auto object-contain rounded-lg bg-white p-1 border border-[var(--border)]" />
+        </div>
+      )}
       <section>
         <div className="flex justify-between items-center mb-2">
           <h2 className="font-semibold">{t.customer.history}</h2>

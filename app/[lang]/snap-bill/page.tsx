@@ -32,7 +32,7 @@ export default function SnapBillPage() {
   // customer contact and shop name, which the success panel itself doesn't repeat.
   const [billDoc, setBillDoc] = useState<{
     shopName: string; customer: string; phone: string;
-    items: Item[]; total: number; created: string; code: string | null;
+    items: Item[]; total: number; created: string; code: string | null; qr: string | null;
   } | null>(null);
   const [myRole, setMyRole] = useState<"owner" | "helper" | null>(null);
   const [receipt, setReceipt] = useState<{ code: string; wa_link: string | null } | null>(null);
@@ -145,6 +145,7 @@ export default function SnapBillPage() {
       total: json.bill.total_sen,
       created: json.bill.created_at,
       code: null,
+      qr: json.duitnow_qr_path ?? null,
     });
   }
 
@@ -272,6 +273,13 @@ export default function SnapBillPage() {
           <button onClick={printBill} className="btn btn-quiet mt-2 no-print">
             {t.bill.printBill}
           </button>
+          {!receipt && billDoc?.qr && (
+            <div className="mt-3 rounded-lg bg-[var(--card)] border border-[var(--border)] p-3 text-center">
+              <p className="text-xs text-muted mb-2">{t.bill.qrHeading}</p>
+              {/* eslint-disable-next-line @next/next/no-img-element -- shop-uploaded data-URL QR */}
+              <img src={billDoc.qr} alt={t.account.qrAlt} className="w-36 h-36 mx-auto object-contain rounded bg-white p-1" />
+            </div>
+          )}
           {receipt ? (
             <div ref={receiptRef} tabIndex={-1} className="mt-3 rounded-lg bg-[var(--card)] border border-[var(--accent)] p-3 text-sm">
               <p className="mod-success-text font-semibold flex items-center gap-2"><Tick />{t.bill.sealed}</p>
@@ -327,6 +335,13 @@ export default function SnapBillPage() {
             </tfoot>
           </table>
           <p className="print-thanks">{t.common.bankCheck}</p>
+          {!billDoc.code && billDoc.qr && (
+            <div style={{ marginTop: "14px" }}>
+              <p style={{ fontSize: "12px", color: "#444", marginBottom: "6px" }}>{t.bill.qrHeading}</p>
+              {/* eslint-disable-next-line @next/next/no-img-element -- shop-uploaded data-URL QR */}
+              <img src={billDoc.qr} alt={t.account.qrAlt} style={{ width: "140px", height: "140px", objectFit: "contain" }} />
+            </div>
+          )}
         </div>
       )}
     </ModuleShell>

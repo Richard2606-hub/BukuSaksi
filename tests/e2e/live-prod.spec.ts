@@ -36,15 +36,15 @@ async function assertFitsViewport(page: Page, label: string) {
 test.describe("Live production verification (bukusaksi.vercel.app)", () => {
   test.skip(!process.env.E2E_LIVE, "Set E2E_LIVE=1 to run against live production.");
 
-  test("1. Public routes, themes, responsive layout & mobile menu", async ({ page }, testInfo) => {
+  test("1. Public routes, themes, language switcher, responsive layout & mobile menu", async ({ page }, testInfo) => {
     const assertClean = attachWatchers(page);
     const isMobile = testInfo.project.name === "mobile";
 
-    for (const route of ["/", "/about", "/login"]) {
+    for (const route of ["/", "/about", "/privacy", "/login"]) {
       await page.goto(route, { waitUntil: "networkidle" });
       await assertFitsViewport(page, `${route} light`);
 
-      const toggle = page.getByRole("button", { name: /tukar tema|tema/i }).first();
+      const toggle = page.getByRole("button", { name: /Switch light or dark theme/i }).first();
       await toggle.click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
       await assertFitsViewport(page, `${route} dark`);
@@ -53,15 +53,19 @@ test.describe("Live production verification (bukusaksi.vercel.app)", () => {
     }
 
     await page.goto("/", { waitUntil: "networkidle" });
-    await expect(page.getByRole("link", { name: /Snap bil/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Catat hutang/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Peringatan/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Snap bill/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Record debt/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Reminders/i })).toBeVisible();
 
     if (isMobile) {
       await expect(page.locator(".ledger-mobile-about")).toBeVisible();
       await page.goto("/about", { waitUntil: "networkidle" });
-      await page.locator("summary[aria-label='Menu kedai']").click();
-      await expect(page.locator("nav[aria-label='Menu kedai'] a[href='/customers']")).toBeVisible();
+      await page.getByRole("button", { name: "More" }).click();
+      await expect(page.locator("nav[aria-label='More'] a[href='/reminders']")).toBeVisible();
+    } else {
+      await page.goto("/about", { waitUntil: "networkidle" });
+      await page.locator("summary[aria-label='Shop menu']").click();
+      await expect(page.locator(".module-menu nav a[href='/customers']")).toBeVisible();
     }
 
     assertClean();
@@ -101,7 +105,7 @@ test.describe("Live production verification (bukusaksi.vercel.app)", () => {
     }
   });
 
-  test("3. Live customer view link + browser Web Crypto Semak + invalid/replay guards", async ({
+  test("3. Live customer view link + browser Web Crypto Check record + invalid/replay guards", async ({
     page,
     request,
   }) => {
@@ -111,13 +115,13 @@ test.describe("Live production verification (bukusaksi.vercel.app)", () => {
       await page.goto(`/c/${PROD_VIEW_TOKEN}`, { waitUntil: "networkidle" });
       await assertFitsViewport(page, `/c/${PROD_VIEW_TOKEN}`);
       if (PROD_CUSTOMER_NAME) {
-        await expect(page.getByText(new RegExp(`Rekod ${PROD_CUSTOMER_NAME}`, "i"))).toBeVisible();
+        await expect(page.getByText(new RegExp(`${PROD_CUSTOMER_NAME}'s record`, "i"))).toBeVisible();
       }
-      await expect(page.getByRole("button", { name: "Semak" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Check record" })).toBeVisible();
 
-      await page.getByRole("button", { name: "Semak" }).click();
+      await page.getByRole("button", { name: "Check record" }).click();
       await expect(
-        page.getByText(/Disemak dalam pelayar anda: semua hash dan kod resit sepadan/i)
+        page.getByText(/This record has not been changed: every entry and receipt code matches/i)
       ).toBeVisible();
 
       // POST on a view_token must be rejected with 410.
@@ -127,11 +131,11 @@ test.describe("Live production verification (bukusaksi.vercel.app)", () => {
       expect(postView.status()).toBe(410);
     }
 
-    // Assert clean console/page/5xx for valid customer view + Semak before testing intentional 404.
+    // Assert clean console/page/5xx for valid customer view + Check record before testing intentional 404.
     assertClean();
 
     // Invalid token shows graceful error without uncaught JS errors.
     await page.goto("/c/invalid_smoke_token_xyz", { waitUntil: "networkidle" });
-    await expect(page.getByText("Pautan tidak sah.")).toBeVisible();
+    await expect(page.getByText(/This link is not valid/i)).toBeVisible();
   });
 });
