@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CURRENT_SHOP_COOKIE, SHOP_COOKIE_OPTIONS, getSessionUser, requireShop } from "@/lib/auth";
 import { createShopWithOwner, deleteEmptyShop, getShopById, listMemberships, renameShop, setShopDuitNowQr } from "@/lib/store";
-import { getMyShops } from "@/lib/auth";
+import { getMyShops, getShopContext } from "@/lib/auth";
 import { cleanShopName, MAX_OWNED_SHOPS, SHOP_NAME_MAX, sameShopName } from "@/lib/roles";
 import { routeT } from "@/lib/i18n-route";
 import { fmt } from "@/lib/i18n";
@@ -10,15 +10,19 @@ import type { Dict } from "@/lib/dictionaries/ms";
 const BAD_NAME = (t: Dict) =>
   NextResponse.json({ error: fmt(t.errors.shopNameLength, { max: SHOP_NAME_MAX }) }, { status: 400 });
 
-// GET: the signed-in person's shops and their role in each, so the setup page
-// can tell an invited helper apart from a brand-new owner.
+// GET: the signed-in person's shops, their role in each and the one they're working in,
+// so the setup page can tell an invited helper from a new owner and the shop bar can show it.
+// Local dev without Supabase has no sign-in and runs as the owner of one shop.
 export async function GET() {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: (await routeT()).t.errors.ownerLoginRequired }, { status: 401 });
-  const myShops = await getMyShops();
+  if (!user && process.env.SUPABASE_URL) {
+    return NextResponse.json({ error: (await routeT()).t.errors.ownerLoginRequired }, { status: 401 });
+  }
+  const [myShops, ctx] = await Promise.all([getMyShops(), getShopContext()]);
   return NextResponse.json({
     shops: myShops.map((s) => ({ id: s.shop.id, name: s.shop.name, role: s.role })),
     has_any_shop: myShops.length > 0,
+    current_id: ctx?.shop.id ?? null,
   });
 }
 

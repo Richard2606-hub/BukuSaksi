@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useT } from "@/app/i18n-provider";
+import { forgetShopInfo } from "@/app/current-shop";
 
 export default function SignOutButton() {
   const { t } = useT();
@@ -12,6 +13,7 @@ export default function SignOutButton() {
   async function signOut() {
     setBusy(true);
     await fetch("/api/auth/signin", { method: "DELETE" });
+    forgetShopInfo();
     router.push("/");
     router.refresh();
   }

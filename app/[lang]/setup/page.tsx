@@ -5,6 +5,7 @@ import { bold, useT } from "@/app/i18n-provider";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { forgetShopInfo } from "@/app/current-shop";
 
 interface MyShop { id: string; name: string; role: "owner" | "helper" }
 
@@ -50,6 +51,7 @@ export default function SetupPage() {
     const json = await res.json().catch(() => ({}));
     if (res.ok) {
       // Stay busy until the home page has loaded, so a second tap can't create a second shop.
+      forgetShopInfo();
       router.push("/");
       router.refresh();
       return;
@@ -65,6 +67,7 @@ export default function SetupPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ shop_id: id }),
     });
+    forgetShopInfo();
     router.push("/");
     router.refresh();
   }

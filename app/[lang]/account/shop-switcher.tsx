@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useT } from "@/app/i18n-provider";
+import { switchShop } from "@/app/current-shop";
 
 interface ShopItem { id: string; name: string; role: "owner" | "helper" }
 
@@ -12,23 +12,17 @@ export default function ShopSwitcher({ shops, currentId, canCreate }: {
   shops: ShopItem[]; currentId: string; canCreate: boolean;
 }) {
   const { t } = useT();
-  const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   async function choose(id: string) {
     setBusy(id); setError("");
-    const res = await fetch("/api/shop/select", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shop_id: id }),
-    });
-    setBusy(null);
+    const res = await switchShop(id);
     if (!res.ok) {
-      const json = await res.json().catch(() => ({}));
-      return setError(json.error ?? t.account.switchFailed);
+      setBusy(null);
+      return setError(res.error ?? t.account.switchFailed);
     }
-    router.refresh();
+    window.location.reload();
   }
 
   return (

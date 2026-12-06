@@ -52,6 +52,12 @@ const ms = {
     tabBill: "Bil",
     more: "Lagi",
   },
+  shopBar: {
+    region: "Kedai semasa",
+    switch: "Tukar",
+    choose: "Pilih kedai",
+    switching: "Menukar…",
+  },
   home: {
     mainNav: "Navigasi utama",
     kicker: "Buku 555 digital",
@@ -60,6 +66,7 @@ const ms = {
     roleOwner: "Anda pemilik kedai ini",
     roleHelper: "Anda pembantu di kedai ini",
     switchShop: "Tukar kedai",
+    workingIn: "Anda sedang urus",
     tagline: "Bil, hutang dan peringatan untuk kedai anda.",
     manageShop: "Urus kedai",
     shopActions: "Tindakan kedai",

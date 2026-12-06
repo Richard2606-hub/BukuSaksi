@@ -49,6 +49,12 @@ const zh: Dict = {
     tabBill: "开单",
     more: "更多",
   },
+  shopBar: {
+    region: "当前店铺",
+    switch: "切换",
+    choose: "选择店铺",
+    switching: "正在切换…",
+  },
   home: {
     mainNav: "主导航",
     kicker: "数码 555 账本",
@@ -57,6 +63,7 @@ const zh: Dict = {
     roleOwner: "你是这家店的店主",
     roleHelper: "你是这家店的帮手",
     switchShop: "切换店铺",
+    workingIn: "您正在管理",
     tagline: "为你的店管理账单、赊账和提醒。",
     manageShop: "管理店铺",
     shopActions: "店铺操作",

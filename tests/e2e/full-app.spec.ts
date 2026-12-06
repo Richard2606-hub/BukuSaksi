@@ -492,4 +492,68 @@ test.describe("Buku Saksi full E2E (Desktop & Mobile)", () => {
     await expect(page.locator("p[role='alert']")).toContainText(/email sending limit/i);
     await expect(page.getByRole("button", { name: /Wait \d+ s/ })).toBeDisabled();
   });
+
+  test("6. Shop bar: current shop on every shop page, switch in place, unsaved drafts kept per shop", async ({
+    page,
+  }) => {
+    const watch = attachErrorWatchers(page);
+
+    // Local mode has one shop; fake a person who owns one shop and helps in another.
+    let current = "shop-a";
+    const shops = [
+      { id: "shop-a", name: "Kedai Ujian", role: "owner" },
+      { id: "shop-b", name: "Kedai Kedua Mak Cik Rosnah Yang Namanya Agak Panjang", role: "helper" },
+    ];
+    await page.route("**/api/shop", (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ json: { shops, has_any_shop: true, current_id: current } })
+        : route.continue()
+    );
+    await page.route("**/api/shop/select", async (route) => {
+      current = JSON.parse(route.request().postData() ?? "{}").shop_id;
+      await route.fulfill({ json: { ok: true } });
+    });
+    const shopBar = () => page.getByRole("region", { name: "Current shop" });
+
+    // 6a. On every shop page, with no overflow even with a long second shop name around.
+    for (const route of ["/add-debt", "/snap-bill", "/customers", "/reminders", "/import", "/ukur", "/account"]) {
+      await page.goto(route, { waitUntil: "networkidle" });
+      await expect(shopBar()).toContainText("Kedai Ujian");
+      await expect(shopBar()).toContainText("Owner");
+      await assertNoHorizontalOverflow(page, `${route} with shop bar`);
+    }
+
+    // 6b. Not on public pages.
+    for (const route of ["/about", "/privacy", "/login"]) {
+      await page.goto(route, { waitUntil: "networkidle" });
+      await expect(shopBar()).toHaveCount(0);
+    }
+
+    // 6c. Half-typed debt in shop A, switch to shop B from the bar: the draft stays with shop A.
+    await page.goto("/add-debt", { waitUntil: "networkidle" });
+    await expect(shopBar()).toContainText("Kedai Ujian");
+    const line = page.getByLabel(/Write one line/i);
+    await line.fill("Ali 2 roti 1 milo 8.50");
+
+    await shopBar().getByRole("button", { name: /Switch/ }).click();
+    await expect(shopBar().getByRole("group", { name: "Choose a shop" })).toBeVisible();
+    await shopBar().getByRole("button", { name: /Kedai Kedua/ }).click();
+    await expect(shopBar()).toContainText("Kedai Kedua");
+    await expect(shopBar()).toContainText("Helper");
+    await expect(line).toHaveValue("");
+    await assertNoHorizontalOverflow(page, "/add-debt in shop B");
+
+    // 6d. Back to shop A: its draft comes back.
+    await shopBar().getByRole("button", { name: /Switch/ }).click();
+    await shopBar().getByRole("button", { name: /Kedai Ujian/ }).click();
+    await expect(shopBar()).toContainText("Owner");
+    await expect(line).toHaveValue("Ali 2 roti 1 milo 8.50");
+
+    // 6e. Escape closes the list.
+    await shopBar().getByRole("button", { name: /Switch/ }).click();
+    await page.keyboard.press("Escape");
+    await expect(shopBar().getByRole("group", { name: "Choose a shop" })).toHaveCount(0);
+
+    watch.assertClean();
+  });
 });

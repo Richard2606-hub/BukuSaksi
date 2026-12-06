@@ -11,6 +11,7 @@ const paths = {
   more: "M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0 M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0 M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
   star: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z",
   x: "M6 6l12 12M18 6 6 18",
+  shop: "M4 4h16l1.5 5h-19z M4.5 9v11h15V9 M10 20v-5.5h4V20",
 } as const;
 
 export function HomeIcon({ name }: { name: keyof typeof paths }) {

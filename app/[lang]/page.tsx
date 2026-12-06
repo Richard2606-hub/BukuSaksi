@@ -58,7 +58,14 @@ function LedgerHome({ t, email, shop }: { t: Dict; email?: string; shop?: Curren
       <main className="ledger-wrap ledger-main">
         <section className="ledger-hero">
           <div>
-            <div className="ledger-kicker">{shop ? shop.name : noShop ? t.home.noShopKicker : t.home.kicker}</div>
+            {shop ? (
+              <div className="ledger-current">
+                <span>{t.home.workingIn}</span>
+                <strong>{shop.name}</strong>
+              </div>
+            ) : (
+              <div className="ledger-kicker">{noShop ? t.home.noShopKicker : t.home.kicker}</div>
+            )}
             <h1>{t.home.heroLine1}<br />{t.home.heroLine2}</h1>
             {shop ? (
               <p>

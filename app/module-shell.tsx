@@ -8,6 +8,7 @@ import LanguageSwitcher from "./language-switcher";
 import { useT } from "./i18n-provider";
 import { Sheet } from "./sheet";
 import { Toaster } from "./feedback";
+import { ShopBar } from "./shop-bar";
 import "./module.css";
 
 const links = [
@@ -36,6 +37,8 @@ export function ModuleShell({ title, path, children, customer = false, noNav = f
 }) {
   const { t } = useT();
   const nav = !customer && !noNav;
+  // The shop bar sits on the shop's own pages, not on the public About and Privacy pages.
+  const shopBar = nav && path !== "/about" && path !== "/privacy";
   const [moreOpen, setMoreOpen] = useState(false);
   const inMore = moreLinks.some(([href]) => href === path);
   return (
@@ -65,6 +68,7 @@ export function ModuleShell({ title, path, children, customer = false, noNav = f
           </div>
         </div>
       </header>
+      {shopBar && <ShopBar />}
       <main className={`module-content ${customer ? "customer-record" : ""}`}>
         <h1>{title}</h1>
         {children}

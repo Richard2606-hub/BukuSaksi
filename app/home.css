@@ -31,6 +31,9 @@
 .ledger-main { padding-block: clamp(20px, 3.1vw, 50px) 40px; }
 .ledger-hero { display: grid; grid-template-columns: 1.06fr 1fr; align-items: center; gap: 2%; margin-bottom: 30px; }
 .ledger-kicker { color: var(--green); font-weight: 700; font-size: 16px; }
+.ledger-current { display: flex; flex-direction: column; gap: 2px; padding-left: 14px; border-left: 4px solid var(--green); }
+.ledger-current span { color: var(--soft); font-size: 15px; }
+.ledger-current strong { color: var(--green); font-size: clamp(22px, 2.4vw, 30px); line-height: 1.15; overflow-wrap: anywhere; }
 .ledger-kicker::after { content: ""; display: block; height: 2px; width: 48px; background: var(--green); margin-top: 10px; }
 .ledger h1 { font-size: clamp(42px, 4.7vw, 72px); line-height: 1.03; letter-spacing: -.06em; margin: 22px 0 16px; font-weight: 700; }
 .ledger-hero p { font-size: clamp(15px, 1.4vw, 20px); color: var(--soft); }

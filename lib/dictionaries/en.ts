@@ -48,6 +48,12 @@ const en: Dict = {
     tabBill: "Bill",
     more: "More",
   },
+  shopBar: {
+    region: "Current shop",
+    switch: "Switch",
+    choose: "Choose a shop",
+    switching: "Switching…",
+  },
   home: {
     mainNav: "Main navigation",
     kicker: "Digital 555 book",
@@ -56,6 +62,7 @@ const en: Dict = {
     roleOwner: "You own this shop",
     roleHelper: "You help at this shop",
     switchShop: "Switch shop",
+    workingIn: "You're managing",
     tagline: "Bills, debts and reminders for your shop.",
     manageShop: "Run your shop",
     shopActions: "Shop actions",
