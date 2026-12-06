@@ -228,6 +228,7 @@ const en: Dict = {
     paidToast: "Payment of {amount} recorded, receipt sealed",
     manual: "Or type the items yourself",
     copyLink: "Copy customer link",
+    printBill: "Print bill (PDF)",
   },
   customers: {
     loadFailed: "Couldn't load customers.",

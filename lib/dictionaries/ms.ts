@@ -235,6 +235,7 @@ const ms = {
     paidToast: "Bayaran {amount} direkod, resit disimpan kekal",
     manual: "Atau taip item sendiri",
     copyLink: "Salin pautan pelanggan",
+    printBill: "Cetak bil (PDF)",
   },
   customers: {
     loadFailed: "Gagal memuat pelanggan.",

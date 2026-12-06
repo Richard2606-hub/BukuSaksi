@@ -229,6 +229,7 @@ const zh: Dict = {
     paidToast: "已记录付款 {amount}，收据已封存",
     manual: "或者自己输入商品",
     copyLink: "复制顾客链接",
+    printBill: "打印账单 (PDF)",
   },
   customers: {
     loadFailed: "无法加载顾客。",

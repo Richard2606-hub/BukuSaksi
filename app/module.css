@@ -171,3 +171,16 @@ details.disclosure {border-top:1px solid var(--border);padding-top:8px;}
 @media(min-width:721px) {
   .module-content:has(.about-intro) .about-intro p {font-size:18px;}
 }
+
+/* Print: only the bill/receipt panel, as a clean PDF (Print bill button). */
+@media print {
+  body { background: #fff; }
+  .module-header, .module-menu, .bottom-bar, .toast-region, .no-print { display: none !important; }
+  .module-page { display: block; }
+  .module-content { padding: 0; max-width: none; }
+  /* Hide everything, then re-show the chain from the bill panel to the root. */
+  body * { visibility: hidden; }
+  .mod-success, .mod-success * { visibility: visible; }
+  .mod-success { position: absolute; inset: 0 auto auto 0; width: 100%; border-color: #166534 !important; background: #fff !important; }
+  .mod-success .btn { display: none !important; }
+}

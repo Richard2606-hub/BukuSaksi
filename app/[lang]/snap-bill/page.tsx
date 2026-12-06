@@ -166,6 +166,15 @@ export default function SnapBillPage() {
     }
   }
 
+  // Print, then continue straight to WhatsApp when a number is on file. window.print()
+  // blocks until the print dialog closes, so opening the link after it fires only when
+  // the user finished (or cancelled) printing. Without a number the print still works.
+  function printBill() {
+    window.print();
+    const wa = receipt?.wa_link ?? done?.wa_link;
+    if (wa) window.open(wa, "_blank", "noopener");
+  }
+
   const total = items?.reduce((sum, i) => sum + i.qty * i.price_sen, 0) ?? 0;
 
   return (
@@ -244,6 +253,9 @@ export default function SnapBillPage() {
               <p className="text-xs text-muted mt-2 break-all">{fmt(t.bill.noPhone, { link: done.link })}</p>
             </div>
           )}
+          <button onClick={printBill} className="btn btn-quiet mt-2 no-print">
+            {t.bill.printBill}
+          </button>
           {receipt ? (
             <div ref={receiptRef} tabIndex={-1} className="mt-3 rounded-lg bg-[var(--card)] border border-[var(--accent)] p-3 text-sm">
               <p className="mod-success-text font-semibold flex items-center gap-2"><Tick />{t.bill.sealed}</p>
