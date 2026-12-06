@@ -2,6 +2,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { io } from "next/cache";
 import { getShopById, linkMemberUser, listMemberships, localDevShop, type Shop } from "./store";
 import { canDo, pickCurrentShop, type ShopRole } from "./roles";
 import { routeT } from "./i18n-route";
@@ -95,8 +96,13 @@ export interface MyShop {
 }
 
 // Every shop the signed-in person belongs to (owned and helping), for the shop switcher.
+// Local dev without Supabase reads a synchronous file store and no cookies, so without
+// io() Next.js would bake the shop (name, DuitNow QR...) into the static shell at build time.
 export async function getMyShops(): Promise<MyShop[]> {
-  if (!process.env.SUPABASE_URL) return [{ shop: await localDevShop(), role: "owner" }];
+  if (!process.env.SUPABASE_URL) {
+    await io();
+    return [{ shop: await localDevShop(), role: "owner" }];
+  }
   const user = await getSessionUser();
   if (!user) return [];
   const members = await listMemberships(user.email);
@@ -108,6 +114,7 @@ export async function getMyShops(): Promise<MyShop[]> {
 // belong to no shop yet. Local dev without Supabase: no sign-in, one shop, owner role.
 export async function getShopContext(): Promise<ShopContext | null> {
   if (!process.env.SUPABASE_URL) {
+    await io(); // see getMyShops: keep the local shop out of the static shell
     return { shop: await localDevShop(), role: "owner", email: "dev@local" };
   }
   const user = await getSessionUser();
