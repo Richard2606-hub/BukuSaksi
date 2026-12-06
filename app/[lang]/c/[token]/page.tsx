@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { fmt, formatDate, itemsLine } from "@/lib/i18n";
 import { useT } from "@/app/i18n-provider";
 import { senToDisplay } from "@/lib/totals";
@@ -239,6 +240,10 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
 
       <p className="text-xs text-muted mt-8 text-center">
         {t.customer.disclaimer}
+      </p>
+      {/* Customers are the people most of the data is about: the notice is one tap away. */}
+      <p className="text-xs mt-2 text-center">
+        <Link href="/privacy" className="mod-link underline">{t.customer.privacyLink}</Link>
       </p>
     </ModuleShell>
   );
