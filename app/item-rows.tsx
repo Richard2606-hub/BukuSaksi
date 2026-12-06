@@ -5,6 +5,7 @@ import { fmt } from "@/lib/i18n";
 import { HomeIcon } from "./home-icons";
 import { PriceInput } from "./price-input";
 import { useT } from "./i18n-provider";
+import { LIMITS } from "@/lib/input-limits";
 
 export interface Item { name: string; qty: number; price_sen: number }
 
@@ -33,6 +34,7 @@ export function ItemRows({ items, onChange }: { items: Item[]; onChange: (items:
               aria-label={t.items.name}
               placeholder={t.items.name}
               value={item.name}
+              maxLength={LIMITS.itemName}
               onChange={(e) => update(idx, { name: e.target.value })}
             />
             <button
@@ -48,12 +50,12 @@ export function ItemRows({ items, onChange }: { items: Item[]; onChange: (items:
                 {/* Named with the item, so "Tambah satu roti" isn't one of many identical buttons (audit N12). */}
                 <button type="button" onClick={() => update(idx, { qty: item.qty - 1 })} disabled={item.qty <= 1} aria-label={fmt(t.items.less, { name: item.name }).trim()}>−</button>
                 <input
-                  type="number" inputMode="numeric" min={1}
+                  type="number" inputMode="numeric" min={1} max={LIMITS.qty}
                   aria-label={t.items.qty}
                   value={item.qty}
-                  onChange={(e) => update(idx, { qty: Math.max(1, parseInt(e.target.value, 10) || 1) })}
+                  onChange={(e) => update(idx, { qty: Math.min(LIMITS.qty, Math.max(1, parseInt(e.target.value, 10) || 1)) })}
                 />
-                <button type="button" onClick={() => update(idx, { qty: item.qty + 1 })} aria-label={fmt(t.items.more, { name: item.name }).trim()}>+</button>
+                <button type="button" onClick={() => update(idx, { qty: item.qty + 1 })} disabled={item.qty >= LIMITS.qty} aria-label={fmt(t.items.more, { name: item.name }).trim()}>+</button>
               </div>
               <span aria-hidden="true" className="text-muted">×</span>
               <PriceInput value={item.price_sen} onChange={(sen) => update(idx, { price_sen: sen })} className="item-price" />

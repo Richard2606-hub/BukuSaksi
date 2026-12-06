@@ -13,6 +13,7 @@ import { senToDisplay } from "@/lib/totals";
 import { customerMatches } from "@/lib/customer-search";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { LIMITS } from "@/lib/input-limits";
 
 interface CorrectableEntry {
   id: string;
@@ -261,6 +262,7 @@ export default function CustomersPage() {
                   {t.common.customerName}
                   <input
                     value={editing.nickname}
+                    maxLength={LIMITS.nickname}
                     onChange={(e) => setEditing({ ...editing, nickname: e.target.value, error: "" })}
                     className="w-full rounded-lg border border-[var(--border)] p-2 text-sm"
                   />
@@ -269,6 +271,7 @@ export default function CustomersPage() {
                   {c.phone}
                   <input
                     value={editing.phone}
+                    maxLength={LIMITS.phone}
                     onChange={(e) => setEditing({ ...editing, phone: e.target.value, error: "" })}
                     className="w-full rounded-lg border border-[var(--border)] p-2 text-sm"
                     placeholder={t.common.phonePlaceholder}

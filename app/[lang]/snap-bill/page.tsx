@@ -11,6 +11,7 @@ import { useMemo, useState } from "react";
 import { downscaleImage } from "@/lib/image";
 import { QuotaNote, useQuota } from "@/app/quota-note";
 import { useSessionDraft } from "@/app/draft";
+import { LIMITS } from "@/lib/input-limits";
 
 const postEntries = (body: object) =>
   fetch("/api/entries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -243,9 +244,9 @@ export default function SnapBillPage() {
             <div className="mt-3 flex justify-between font-bold"><span>{t.common.total}</span><span>{senToDisplay(total)}</span></div>
 
             <label htmlFor="bill-customer" className="block text-xs text-muted mt-4 mb-1">{t.common.customerName}</label>
-            <input id="bill-customer" value={customer} onChange={(e) => { setCustomer(e.target.value); setHint(""); }} className="w-full rounded-lg border border-[var(--border)] p-2" />
+            <input id="bill-customer" value={customer} maxLength={LIMITS.nickname} onChange={(e) => { setCustomer(e.target.value); setHint(""); }} className="w-full rounded-lg border border-[var(--border)] p-2" />
             <label htmlFor="bill-phone" className="block text-xs text-muted mt-3 mb-1">{t.common.phoneOptional}</label>
-            <input id="bill-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-lg border border-[var(--border)] p-2" placeholder={t.common.phonePlaceholder} inputMode="tel" autoComplete="off" />
+            <input id="bill-phone" value={phone} maxLength={LIMITS.phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-lg border border-[var(--border)] p-2" placeholder={t.common.phonePlaceholder} inputMode="tel" autoComplete="off" />
             <MessageLanguage {...msgLang} />
 
             <button onClick={makeBill} disabled={busy} className="btn btn-primary mt-3">

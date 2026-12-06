@@ -5,6 +5,8 @@ import { parseBillLocally, parseLocally } from "@/lib/parse-local";
 import { requireShop } from "@/lib/auth";
 import { getQuota, spendQuota } from "@/lib/quota";
 import { routeT } from "@/lib/i18n-route";
+import { fmt } from "@/lib/i18n";
+import { LIMITS } from "@/lib/input-limits";
 
 
 // M2 step 2: ilmu-mini-v3.3 turns one casual line into JSON. Amounts are never computed by the model.
@@ -30,6 +32,10 @@ export async function POST(req: NextRequest) {
   const mode: "debt" | "bill" = body?.mode === "bill" ? "bill" : "debt";
 
   if (!line) return NextResponse.json({ error: "line required" }, { status: 400 });
+  // One shop line is short; a long one would only cost ILMU tokens (and time in the local parser).
+  if (line.length > LIMITS.parseLine) {
+    return NextResponse.json({ error: fmt((await routeT()).t.errors.lineTooLong, { max: LIMITS.parseLine }) }, { status: 400 });
+  }
 
   // Deterministic fallback: "Name 2 roti 1 milo 8.50" (or "2 roti 1 milo 8.50" in bill mode).
   const fallback = mode === "bill" ? parseBillLocally(line) : parseLocally(line);

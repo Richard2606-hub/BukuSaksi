@@ -11,6 +11,7 @@ import { LoadError, Tick, toast, useReveal } from "@/app/feedback";
 import { QuotaNote, useQuota } from "@/app/quota-note";
 import { useSessionDraft } from "@/app/draft";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { LIMITS } from "@/lib/input-limits";
 
 interface Parsed {
   customer: string;
@@ -178,6 +179,7 @@ export default function AddDebtPage() {
         value={line}
         onChange={(e) => { setLine(e.target.value); if (!parsed) setError(""); }}
         rows={2}
+        maxLength={LIMITS.parseLine}
         placeholder={t.debt.linePlaceholder}
         className="mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-lg"
       />
@@ -199,6 +201,7 @@ export default function AddDebtPage() {
           <input
             id="debt-customer"
             value={parsed.customer}
+            maxLength={LIMITS.nickname}
             onChange={(e) => setParsed({ ...parsed, customer: e.target.value })}
             className="w-full rounded-lg border border-[var(--border)] p-2 font-semibold"
           />
@@ -206,6 +209,7 @@ export default function AddDebtPage() {
           <input
             id="debt-phone"
             value={phone}
+            maxLength={LIMITS.phone}
             onChange={(e) => setPhone(e.target.value)}
             className="w-full rounded-lg border border-[var(--border)] p-2 text-sm"
             placeholder={t.common.phonePlaceholder}

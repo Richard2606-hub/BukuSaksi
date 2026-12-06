@@ -133,6 +133,78 @@ describe("API flow (local store)", () => {
     expect(parsed.source).toBe("local");
   });
 
+  it("refuses amounts, names and lines past the limits", async () => {
+    const post = (body: unknown) => entriesPOST(jsonReq("http://localhost:3000/api/entries", "POST", body));
+    const debt = (over: Record<string, unknown>) =>
+      post({ action: "debt.create", customer_nickname: "Limit", items: [{ name: "Milo", qty: 1, price_sen: 100 }], ...over });
+
+    // Past the 32-bit amount column and absurd numbers: a clear 400, never a failed insert.
+    expect((await debt({ items: [{ name: "x", qty: 1, price_sen: 3_000_000_000 }] })).status).toBe(400);
+    expect((await debt({ items: [{ name: "x", qty: 1e6, price_sen: 1e300 }] })).status).toBe(400);
+    expect((await debt({ items: Array.from({ length: 51 }, () => ({ name: "y", qty: 1, price_sen: 1 })) })).status).toBe(400);
+    expect((await debt({ customer_nickname: "N".repeat(41) })).status).toBe(400);
+    expect((await debt({ items: [{ name: "z".repeat(81), qty: 1, price_sen: 100 }] })).status).toBe(400);
+    expect((await debt({ customer_phone: "abc<script>" })).status).toBe(400);
+    // A long note from the line reader is shortened, not refused.
+    const noted = await debt({ note: "n".repeat(1000) });
+    expect(noted.status).toBe(200);
+    expect((await noted.json()).entry.note).toHaveLength(300);
+
+    const created = await (await debt({})).json();
+    const pay = await post({ action: "payment.record", customer_id: created.customer.id, amount_sen: 3_000_000_000 });
+    expect(pay.status).toBe(400);
+
+    const rows = Array.from({ length: 201 }, (_, i) => ({ customer: `Row ${i}`, amount_sen: 100 }));
+    expect((await post({ action: "opening.import", rows })).status).toBe(400);
+
+    const longLine = await parsePOST(
+      jsonReq("http://localhost:3000/api/parse", "POST", { line: "Ali " + "2 roti ".repeat(100) + "8.50" })
+    );
+    expect(longLine.status).toBe(400);
+
+    const bogusPhoto = await post({
+      action: "bill.create",
+      customer_nickname: "Photo",
+      items: [{ name: "a", qty: 1, price_sen: 100 }],
+      photo_path: "javascript:alert(1)",
+    });
+    expect((await bogusPhoto.json()).bill.photo_path).toBeNull();
+  });
+
+  it("turns a bill into a debt, or seals its receipt, only once when tapped twice at the same time", async () => {
+    const post = (body: unknown) => entriesPOST(jsonReq("http://localhost:3000/api/entries", "POST", body));
+    const makeBill = async (nickname: string) =>
+      (await (await post({ action: "bill.create", customer_nickname: nickname, items: [{ name: "Nasi", qty: 1, price_sen: 2000 }] })).json()).bill;
+
+    const later = await makeBill("Twice Later");
+    const sends = await Promise.all(
+      Array.from({ length: 6 }, () => post({ action: "bill.send_for_confirmation", bill_id: later.id }))
+    );
+    expect(sends.map((r) => r.status).sort()).toEqual([200, 409, 409, 409, 409, 409]);
+
+    const paid = await makeBill("Twice Paid");
+    const pays = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        post({ action: "payment.record", customer_id: paid.customer_id, bill_id: paid.id, amount_sen: 2000 })
+      )
+    );
+    expect(pays.map((r) => r.status).sort()).toEqual([200, 409, 409, 409, 409, 409]);
+
+    // The debt from "Bayar nanti" can still be paid once, and only once.
+    const payLater = await Promise.all(
+      Array.from({ length: 3 }, () =>
+        post({ action: "payment.record", customer_id: later.customer_id, bill_id: later.id, amount_sen: 2000 })
+      )
+    );
+    expect(payLater.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+
+    const summary = await (await post({ action: "summary" })).json();
+    const balanceOf = (name: string) =>
+      summary.customers.find((c: { nickname: string }) => c.nickname === name).balance_sen;
+    expect(balanceOf("Twice Later")).toBe(0);
+    expect(balanceOf("Twice Paid")).toBe(0);
+  });
+
   it("handles dispute -> correction.create -> customer confirm and DuitNow QR upload", async () => {
     const qrData =
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";

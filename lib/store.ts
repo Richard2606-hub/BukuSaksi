@@ -652,18 +652,29 @@ export async function getBill(id: string): Promise<Bill | undefined> {
 }
 
 // sent -> paid (Dah bayar) or sent -> on_credit (Bayar nanti); bills is not append-only.
-export async function setBillStatus(id: string, status: Bill["status"]) {
+// Moves the bill only if it is still in one of `from`, in one atomic update, and says
+// whether it moved. Two taps at once: exactly one wins, so a bill can't be sent or paid twice.
+export async function moveBillStatus(
+  id: string,
+  from: Bill["status"][],
+  to: Bill["status"]
+): Promise<boolean> {
   if (isSupabaseEnabled()) {
-    const { error } = await sb().from("bills").update({ status }).eq("id", id);
+    const { data, error } = await sb()
+      .from("bills")
+      .update({ status: to })
+      .eq("id", id)
+      .in("status", from)
+      .select("id");
     if (error) throw new Error(`bill update failed: ${error.message}`);
-    return;
+    return (data?.length ?? 0) > 0;
   }
   const db = getLocal();
   const b = db.bills.find((x) => x.id === id);
-  if (b) {
-    b.status = status;
-    saveLocal(db);
-  }
+  if (!b || !from.includes(b.status)) return false;
+  b.status = to;
+  saveLocal(db);
+  return true;
 }
 
 // ---------- confirm tokens (server-side only; unguessable, one-time) ----------

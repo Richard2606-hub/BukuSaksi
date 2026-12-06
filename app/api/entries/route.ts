@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   getCustomer, findCustomerByNickname, createCustomer,
-  appendEntry, createBill, setBillStatus, entriesForCustomer,
+  appendEntry, createBill, moveBillStatus, entriesForCustomer,
   issueConfirmToken, getEntry, getBill, customerViewToken,
   updateCustomerContact,
   listCustomers, getEntryFlagsMap, setEntryFlags, entriesForShop,
 } from "@/lib/store";
+import type { Bill } from "@/lib/store";
 import { receiptCode, balanceSen } from "@/lib/chain";
 import { billTotalSen, senToDisplay } from "@/lib/totals";
 import { billMessage, confirmMessage, receiptMessage, waLinkOrNull } from "@/lib/wa";
@@ -14,6 +15,7 @@ import { requireShop } from "@/lib/auth";
 import { belongsToShop } from "@/lib/roles";
 import { routeT } from "@/lib/i18n-route";
 import { fmt, formatDate, isLocale, itemsLine } from "@/lib/i18n";
+import { LIMITS, amountOk, itemNamesTooLong, itemsTooLarge, phoneOk } from "@/lib/input-limits";
 
 interface ItemInput {
   name: string;
@@ -54,6 +56,19 @@ export async function POST(req: NextRequest) {
   const { shop } = guard.ctx;
   const { t: tr, locale } = await routeT();
   const NOT_FOUND = () => NextResponse.json({ error: tr.errors.recordNotFound }, { status: 404 });
+  const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
+  const TOO_LARGE = () =>
+    bad(fmt(tr.errors.tooLarge, { max: senToDisplay(LIMITS.entrySen), items: LIMITS.items, qty: LIMITS.qty }));
+  const TOO_LONG = () =>
+    bad(fmt(tr.errors.tooLong, { name: LIMITS.nickname, item: LIMITS.itemName }));
+  const BAD_PHONE = () => bad(fmt(tr.errors.phoneInvalid, { max: LIMITS.phone }));
+  // Shared by debt.create and bill.create: who it's for and what's on it, within LIMITS.
+  const recordProblem = (nickname: string, phone: string, items: ItemInput[]) => {
+    if (nickname.length > LIMITS.nickname || itemNamesTooLong(items)) return TOO_LONG();
+    if (!phoneOk(phone)) return BAD_PHONE();
+    if (itemsTooLarge(items)) return TOO_LARGE();
+    return null;
+  };
   // Message language: picked by the owner next to the send button (screen language by default).
   // Customer links carry it, so the customer's page opens in the language of the WhatsApp message.
   const lang = isLocale(body?.msg_lang) ? body.msg_lang : locale;
@@ -70,13 +85,18 @@ export async function POST(req: NextRequest) {
       if (body.nickname != null) {
         const nickname = String(body.nickname).trim();
         if (!nickname) return NextResponse.json({ error: "nickname required" }, { status: 400 });
+        if (nickname.length > LIMITS.nickname) return TOO_LONG();
         const clash = await findCustomerByNickname(shop.id, nickname);
         if (clash && clash.id !== customer.id) {
           return NextResponse.json({ error: tr.errors.customerExists }, { status: 409 });
         }
         patch.nickname = nickname;
       }
-      if (body.phone != null) patch.phone_e164 = String(body.phone).trim();
+      if (body.phone != null) {
+        const phone = String(body.phone).trim();
+        if (!phoneOk(phone)) return BAD_PHONE();
+        patch.phone_e164 = phone;
+      }
       const updated = await updateCustomerContact(customer.id, patch);
       return NextResponse.json({ customer: updated });
     }
@@ -85,12 +105,17 @@ export async function POST(req: NextRequest) {
       // Typed-fields path (M2) or a parsed one-liner. Total recomputed in code.
       const items = cleanItems(body.items);
       const nickname = String(body.customer_nickname ?? "").trim();
+      const phone = String(body.customer_phone ?? "").trim();
+      // The note comes from the line reader, not a field the owner types: shorten it, don't refuse.
+      const note = typeof body.note === "string" ? body.note.trim().slice(0, LIMITS.note) : "";
       const total = billTotalSen(items);
       if (!nickname || items.length === 0 || !Number.isFinite(total) || total <= 0) {
         return NextResponse.json({ error: "customer_nickname and items required" }, { status: 400 });
       }
-      const customer = await customerFor(shop.id, nickname, String(body.customer_phone ?? "").trim());
-      const cleanNote = typeof body.note === "string" && body.note.trim() ? scrubForPrivacy(body.note.trim()) : null;
+      const problem = recordProblem(nickname, phone, items);
+      if (problem) return problem;
+      const customer = await customerFor(shop.id, nickname, phone);
+      const cleanNote = note ? scrubForPrivacy(note) : null;
       const entry = await appendEntry({
         shop_id: shop.id,
         customer_id: customer.id,
@@ -135,23 +160,34 @@ export async function POST(req: NextRequest) {
       if (!body.customer_id || !Number.isFinite(amount) || amount <= 0) {
         return NextResponse.json({ error: "customer_id and amount_sen required" }, { status: 400 });
       }
+      if (!amountOk(amount)) return TOO_LARGE();
       const customer = await getCustomer(body.customer_id);
       if (!belongsToShop(customer, shop.id)) return NOT_FOUND();
+      let billBefore: Bill["status"] | null = null;
       if (body.bill_id) {
         const paidBill = await getBill(body.bill_id);
         if (!belongsToShop(paidBill, shop.id) || paidBill.customer_id !== customer.id) return NOT_FOUND();
-        // A second tap must not seal a second receipt for the same bill.
-        if (paidBill.status === "paid") {
+        // A second tap must not seal a second receipt for the same bill: mark it paid first,
+        // atomically, so of two taps at once only one gets past here.
+        if (!(await moveBillStatus(paidBill.id, ["sent", "on_credit"], "paid"))) {
           return NextResponse.json({ error: tr.errors.billPaid }, { status: 409 });
         }
+        billBefore = paidBill.status;
       }
-      const entry = await appendEntry({
-        shop_id: shop.id,
-        customer_id: customer.id,
-        type: body.bill_id ? "receipt" : "payment",
-        amount_sen: amount,
-        bill_id: body.bill_id ?? null,
-      });
+      let entry;
+      try {
+        entry = await appendEntry({
+          shop_id: shop.id,
+          customer_id: customer.id,
+          type: body.bill_id ? "receipt" : "payment",
+          amount_sen: amount,
+          bill_id: body.bill_id ?? null,
+        });
+      } catch (e) {
+        // No receipt was sealed: give the bill back its old status so it can be paid again.
+        if (billBefore) await moveBillStatus(body.bill_id, ["paid"], billBefore);
+        throw e;
+      }
       const wa = waLinkOrNull(
         customer.phone_e164,
         receiptMessage({
@@ -162,7 +198,6 @@ export async function POST(req: NextRequest) {
           url: customerLink(customer.view_token),
         }, lang)
       );
-      if (body.bill_id) await setBillStatus(body.bill_id, "paid");
       const updatedEntries = await entriesForCustomer(body.customer_id);
       if (balanceSen(updatedEntries) <= 0) {
         for (const e of updatedEntries) {
@@ -189,6 +224,7 @@ export async function POST(req: NextRequest) {
       if (!Number.isFinite(amount) || amount < 0 || amount === ref.amount_sen) {
         return NextResponse.json({ error: "amount_sen must be 0 or a new amount" }, { status: 400 });
       }
+      if (amount > 0 && !amountOk(amount)) return TOO_LARGE();
       // Reversal of the old entry, then the corrected one of the same kind; customer confirms both.
       const reversal = await appendEntry({
         shop_id: shop.id,
@@ -252,13 +288,21 @@ export async function POST(req: NextRequest) {
       if (!nickname || items.length === 0 || total <= 0) {
         return NextResponse.json({ error: "customer_nickname and priced items required" }, { status: 400 });
       }
-      const customer = await customerFor(shop.id, nickname, String(body.customer_phone ?? "").trim());
+      const phone = String(body.customer_phone ?? "").trim();
+      const problem = recordProblem(nickname, phone, items);
+      if (problem) return problem;
+      const customer = await customerFor(shop.id, nickname, phone);
+      // Photos aren't kept (see /privacy); a storage path is the only thing accepted here.
+      const photoPath =
+        typeof body.photo_path === "string" && /^[\w./-]{1,200}$/.test(body.photo_path) && !body.photo_path.includes("..")
+          ? body.photo_path
+          : null;
       const bill = await createBill({
         shop_id: shop.id,
         customer_id: customer.id,
         items,
         total_sen: total,
-        photo_path: body.photo_path ?? null,
+        photo_path: photoPath,
       });
       const viewToken = await customerViewToken(customer.id);
       return NextResponse.json({
@@ -280,21 +324,28 @@ export async function POST(req: NextRequest) {
       // Unpaid bill becomes a witnessed debt (M10 -> M3), once: not after it was paid or already sent.
       const bill = await getBill(String(body.bill_id ?? ""));
       if (!belongsToShop(bill, shop.id)) return NOT_FOUND();
-      if (bill.status !== "sent") {
+      // Claim the bill first, atomically: of two taps at once only one turns it into a debt.
+      if (bill.status !== "sent" || !(await moveBillStatus(bill.id, ["sent"], "on_credit"))) {
+        const now = bill.status === "sent" ? (await getBill(bill.id))?.status : bill.status;
         return NextResponse.json(
-          { error: bill.status === "paid" ? tr.errors.billPaid : tr.errors.billIsDebt },
+          { error: now === "paid" ? tr.errors.billPaid : tr.errors.billIsDebt },
           { status: 409 }
         );
       }
-      const entry = await appendEntry({
-        shop_id: shop.id,
-        customer_id: bill.customer_id,
-        type: "debt",
-        amount_sen: bill.total_sen,
-        items: bill.items_json,
-        bill_id: bill.id,
-      });
-      await setBillStatus(bill.id, "on_credit");
+      let entry;
+      try {
+        entry = await appendEntry({
+          shop_id: shop.id,
+          customer_id: bill.customer_id,
+          type: "debt",
+          amount_sen: bill.total_sen,
+          items: bill.items_json,
+          bill_id: bill.id,
+        });
+      } catch (e) {
+        await moveBillStatus(bill.id, ["on_credit"], "sent");
+        throw e;
+      }
       const customer = await getCustomer(bill.customer_id);
       const token = await issueConfirmToken(bill.customer_id, entry.id);
       const link = customerLink(token);
@@ -328,10 +379,13 @@ export async function POST(req: NextRequest) {
       if (rows.length === 0) {
         return NextResponse.json({ error: "rows required" }, { status: 400 });
       }
-      const bad = rows.findIndex((r) => !r.customer || !Number.isFinite(r.amount_sen) || r.amount_sen <= 0);
-      if (bad !== -1) {
-        return NextResponse.json({ error: fmt(tr.errors.importRow, { row: bad + 1 }) }, { status: 400 });
+      if (rows.length > LIMITS.importRows) return bad(fmt(tr.errors.importTooMany, { max: LIMITS.importRows }));
+      const badRow = rows.findIndex((r) => !r.customer || !Number.isFinite(r.amount_sen) || r.amount_sen <= 0);
+      if (badRow !== -1) {
+        return NextResponse.json({ error: fmt(tr.errors.importRow, { row: badRow + 1 }) }, { status: 400 });
       }
+      if (rows.some((r) => r.customer.length > LIMITS.nickname || r.item.length > LIMITS.itemName)) return TOO_LONG();
+      if (rows.some((r) => !amountOk(r.amount_sen))) return TOO_LARGE();
       const saved = [];
       for (const row of rows) {
         const customer = await customerFor(shop.id, row.customer, "");
