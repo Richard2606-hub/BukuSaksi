@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
       console.error(e);
     }
     if (recent) {
-      const check = checkSigninLimits(recent.ipAttempts, recent.emailSends);
+      const check = checkSigninLimits(recent.ipSends, recent.emailSends);
       if (!check.ok) {
         const secs = check.retryAfterSecs;
         const error =

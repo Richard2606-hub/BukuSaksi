@@ -809,15 +809,15 @@ export async function countUsageSince(shopId: string, kind: string, since: Date)
 export async function recentSigninRequests(
   ipKey: string,
   emailKey: string
-): Promise<{ ipAttempts: Date[]; emailSends: Date[] }> {
+): Promise<{ ipSends: Date[]; emailSends: Date[] }> {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const [ip, email] = await Promise.all([
-    sb().from("signin_requests").select("created_at").eq("ip_key", ipKey).gte("created_at", since).limit(100),
+    sb().from("signin_requests").select("created_at").eq("ip_key", ipKey).eq("sent", true).gte("created_at", since).limit(100),
     sb().from("signin_requests").select("created_at").eq("email_key", emailKey).eq("sent", true).gte("created_at", since).limit(100),
   ]);
   if (ip.error || email.error) throw new Error(`sign-in log read failed: ${(ip.error ?? email.error)!.message}`);
   const dates = (rows: { created_at: string }[] | null) => (rows ?? []).map((r) => new Date(r.created_at));
-  return { ipAttempts: dates(ip.data), emailSends: dates(email.data) };
+  return { ipSends: dates(ip.data), emailSends: dates(email.data) };
 }
 
 export async function logSigninRequest(ipKey: string, emailKey: string): Promise<string> {

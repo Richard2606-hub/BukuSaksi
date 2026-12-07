@@ -1,6 +1,6 @@
 -- 0007: email sign-in requests, for the limits in lib/signin-limits.ts.
 -- Supabase's built-in mailer sends only a few emails an hour for the whole project, so
--- requests are counted per network and per email across every server instance.
+-- links sent are counted per network and per email across every server instance.
 -- ip_key and email_key are keyed hashes (HMAC), never the address or email itself.
 -- Rows are deleted after a day by the app.
 create table if not exists signin_requests (

@@ -30,10 +30,17 @@ describe("checkSigninLimits", () => {
     expect(checkSigninLimits([], [], now).ok).toBe(true);
   });
 
-  it("caps requests from one network per hour, counting failed ones", () => {
-    const res = checkSigninLimits([ago(3000), ago(2000), ago(100)], [], now);
+  it("caps links sent from one network per hour", () => {
+    const five = [ago(3000), ago(2500), ago(2000), ago(1000), ago(100)];
+    const res = checkSigninLimits(five, [], now);
     expect(res).toEqual({ ok: false, reason: "ip_hourly", retryAfterSecs: 600 });
-    expect(checkSigninLimits([ago(4000), ago(2000), ago(100)], [], now).ok).toBe(true);
+    expect(checkSigninLimits([ago(4000), ...five.slice(1)], [], now).ok).toBe(true);
+  });
+
+  it("lets a network that only had failed tries keep going (the route passes sent links only)", () => {
+    // Three failed tries, as when the CAPTCHA key was wrong, send nothing and count nothing.
+    expect(checkSigninLimits([], [], now).ok).toBe(true);
+    expect(SIGNIN_LIMITS.ipPerHour).toBeGreaterThan(3);
   });
 
   it("caps requests from one network per day", () => {

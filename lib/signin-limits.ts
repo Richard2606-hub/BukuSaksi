@@ -4,14 +4,17 @@
 // stranger asking for links again and again would block email sign-in for every owner.
 // The CAPTCHA (Cloudflare Turnstile, checked by Supabase) stops scripts; these limits,
 // kept in the database so every server instance sees them, stop one person or network
-// from asking over and over, and one email from being flooded with links.
+// from having link after link sent, and one email from being flooded with links.
+// Only links actually sent count: a try that fails (bad CAPTCHA, typo, Supabase refusal)
+// sends no email, so it can't use up the quota, and counting it would only lock out real
+// owners, many of whom share one mobile network address.
 import { createHmac } from "node:crypto";
 
 export const SIGNIN_LIMITS = {
   emailCooldownSecs: 60, // one link per email per minute
   emailPerDay: 5,        // links actually sent to one email in 24 hours
-  ipPerHour: 3,          // requests from one network in an hour
-  ipPerDay: 10,          // requests from one network in 24 hours
+  ipPerHour: 5,          // links sent from one network in an hour
+  ipPerDay: 20,          // links sent from one network in 24 hours
 };
 
 const HOUR = 60 * 60 * 1000;
@@ -21,12 +24,11 @@ export type SigninBlock = "email_cooldown" | "email_daily" | "ip_hourly" | "ip_d
 
 export type SigninCheck = { ok: true } | { ok: false; reason: SigninBlock; retryAfterSecs: number };
 
-// ipAttempts: every request from this network in the last day (sent or not).
-// emailSends: links actually sent to this email in the last day. Failed or refused
-// requests don't count here, so nobody can lock out someone else's email without
-// passing the CAPTCHA.
+// ipSends / emailSends: links actually sent from this network / to this email in the
+// last day. Failed tries don't count, so nobody can lock out someone else's email or
+// network without passing the CAPTCHA.
 export function checkSigninLimits(
-  ipAttempts: Date[],
+  ipSends: Date[],
   emailSends: Date[],
   now: Date = new Date(),
   limits = SIGNIN_LIMITS
@@ -44,11 +46,11 @@ export function checkSigninLimits(
   if (emailDay.length >= limits.emailPerDay) {
     return { ok: false, reason: "email_daily", retryAfterSecs: waitUntil(emailDay[emailDay.length - limits.emailPerDay], DAY) };
   }
-  const ipDay = within(ipAttempts, DAY);
+  const ipDay = within(ipSends, DAY);
   if (ipDay.length >= limits.ipPerDay) {
     return { ok: false, reason: "ip_daily", retryAfterSecs: waitUntil(ipDay[ipDay.length - limits.ipPerDay], DAY) };
   }
-  const ipHour = within(ipAttempts, HOUR);
+  const ipHour = within(ipSends, HOUR);
   if (ipHour.length >= limits.ipPerHour) {
     return { ok: false, reason: "ip_hourly", retryAfterSecs: waitUntil(ipHour[ipHour.length - limits.ipPerHour], HOUR) };
   }
