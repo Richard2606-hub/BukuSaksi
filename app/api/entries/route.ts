@@ -5,8 +5,10 @@ import {
   issueConfirmToken, getEntry, getBill, customerViewToken,
   updateCustomerContact, EntryRefused, resetCustomerViewToken,
   listCustomers, getEntryFlagsMap, setEntryFlags, entriesForShop,
+  getBookImport, markImportSaved, logUsage,
 } from "@/lib/store";
 import type { Bill } from "@/lib/store";
+import { fieldAccuracy, tallyToDetail, type ReadRow } from "@/lib/ukur";
 import type { ChainEntry } from "@/lib/chain";
 import { receiptCode, balanceSen } from "@/lib/chain";
 import { billTotalSen, senToDisplay } from "@/lib/totals";
@@ -437,6 +439,20 @@ export async function POST(req: NextRequest) {
           note: "from book, not yet confirmed",
         });
         saved.push({ customer_id: customer.id, entry_id: entry.id, code: receiptCode(entry.hash) });
+      }
+      // M9: how many fields the model had right before the owner's review, on the rows kept.
+      // Counted once per photo, and only against what the server itself kept from the read.
+      const importId = typeof body.import_id === "string" ? body.import_id : "";
+      const read = importId ? await getBookImport(shop.id, importId) : undefined;
+      const aiRows = (read?.ocr_json as { rows?: ReadRow[] } | null)?.rows;
+      if (read && read.kind === "page" && Array.isArray(aiRows)) {
+        const kept = (body.rows as { ai_index?: unknown; customer?: unknown; item?: unknown; amount_sen?: unknown }[])
+          .filter((r) => Number.isInteger(r?.ai_index))
+          .map((r) => ({ ...r, ai_index: Number(r.ai_index) }));
+        const tally = fieldAccuracy(aiRows, kept);
+        if (await markImportSaved(shop.id, read.id, tally)) {
+          await logUsage(shop.id, "import_accuracy", tallyToDetail(tally));
+        }
       }
       return NextResponse.json({ saved });
     }

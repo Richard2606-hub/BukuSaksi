@@ -19,6 +19,8 @@ const BANNED_PATTERNS: { re: RegExp; code: ToneProblemCode }[] = [
   { re: /[追讨討][债債]|大耳窿/, code: "collector" },
   { re: /\b(selepas 7 hari.*(sam[aā]n|tindakan)|tindakan undang)\b/i, code: "escalation" },
   { re: /\b(mal[uú]|bodoh|dungu|payah hidup|jangan datang lagi|block)\b/i, code: "shaming" },
+  // English for "jangan datang lagi": telling a customer not to come back.
+  { re: /\b(don'?t|do not|never)\s+(come|show your face)\b.{0,25}\b(again|anymore|until)\b/i, code: "shaming" },
   { re: /丢脸|丟臉|笨蛋|不要再[来來]/, code: "shaming" },
   { re: /\b(if you don'?t pay.*(we|I) will)\b/i, code: "conditional" },
   { re: /如果.{0,12}不[还還付给給].{0,20}就/, code: "conditional" },

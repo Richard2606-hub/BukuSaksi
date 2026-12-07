@@ -1,0 +1,329 @@
+{
+  "about": "Synthetic: handwriting-style fonts on lined paper (tests/eval/make_photos.py). Made-up names and prices.",
+  "pages": [
+    {
+      "file": "page-01.jpg",
+      "rows": [
+        {
+          "customer": "Mei Ling",
+          "item": "milo + kaya",
+          "amount_sen": 900,
+          "date_text": "15/11",
+          "paid": true
+        },
+        {
+          "customer": "Uncle Lim",
+          "item": "kaya + cili",
+          "amount_sen": 1700,
+          "date_text": "15/11",
+          "paid": false
+        },
+        {
+          "customer": "Pak Hassan",
+          "item": "roti canai",
+          "amount_sen": 150,
+          "date_text": "15/11",
+          "paid": false
+        },
+        {
+          "customer": "Wani",
+          "item": "sardin + maggi",
+          "amount_sen": 770,
+          "date_text": "16/11",
+          "paid": true
+        },
+        {
+          "customer": "Kumar",
+          "item": "roti gardenia + coklat",
+          "amount_sen": 700,
+          "date_text": "16/11",
+          "paid": false
+        },
+        {
+          "customer": "Kak Ros",
+          "item": "beras 5kg",
+          "amount_sen": 1890,
+          "date_text": "16/11",
+          "paid": false
+        },
+        {
+          "customer": "Zaini",
+          "item": "teh tarik",
+          "amount_sen": 220,
+          "date_text": "17/11",
+          "paid": false
+        }
+      ]
+    },
+    {
+      "file": "page-02.jpg",
+      "rows": [
+        {
+          "customer": "Anan",
+          "item": "roti canai + ubat gigi",
+          "amount_sen": 740,
+          "date_text": "14/11",
+          "paid": true
+        },
+        {
+          "customer": "Wani",
+          "item": "roti canai",
+          "amount_sen": 150,
+          "date_text": "14/11",
+          "paid": false
+        },
+        {
+          "customer": "Lina",
+          "item": "bawang + sardin",
+          "amount_sen": 2100,
+          "date_text": "14/11",
+          "paid": false
+        },
+        {
+          "customer": "Hafiz",
+          "item": "nasi lemak + sardin",
+          "amount_sen": 1900,
+          "date_text": "15/11",
+          "paid": true
+        },
+        {
+          "customer": "Cik Nab",
+          "item": "keropok",
+          "amount_sen": 100,
+          "date_text": "15/11",
+          "paid": false
+        },
+        {
+          "customer": "Raju",
+          "item": "teh tarik",
+          "amount_sen": 440,
+          "date_text": "15/11",
+          "paid": false
+        },
+        {
+          "customer": "Hafiz",
+          "item": "bawang + nasi lemak",
+          "amount_sen": 700,
+          "date_text": "16/11",
+          "paid": false
+        }
+      ]
+    },
+    {
+      "file": "page-03.jpg",
+      "rows": [
+        {
+          "customer": "Kumar",
+          "item": "ubat gigi",
+          "amount_sen": 1180,
+          "date_text": "8/11",
+          "paid": false
+        },
+        {
+          "customer": "Pak Hassan",
+          "item": "kaya + air kotak",
+          "amount_sen": 640,
+          "date_text": "8/11",
+          "paid": false
+        },
+        {
+          "customer": "Kak Ros",
+          "item": "nasi lemak + 100plus",
+          "amount_sen": 1120,
+          "date_text": "8/11",
+          "paid": false
+        },
+        {
+          "customer": "Lina",
+          "item": "gula + air kotak",
+          "amount_sen": 760,
+          "date_text": "9/11",
+          "paid": false
+        },
+        {
+          "customer": "Zaini",
+          "item": "tepung",
+          "amount_sen": 270,
+          "date_text": "9/11",
+          "paid": false
+        },
+        {
+          "customer": "Uncle Lim",
+          "item": "tepung",
+          "amount_sen": 270,
+          "date_text": "9/11",
+          "paid": true
+        },
+        {
+          "customer": "Boon",
+          "item": "maggi + ubat gigi",
+          "amount_sen": 710,
+          "date_text": "10/11",
+          "paid": false
+        },
+        {
+          "customer": "Uncle Lim",
+          "item": "kopi o + tepung",
+          "amount_sen": 450,
+          "date_text": "10/11",
+          "paid": false
+        }
+      ]
+    },
+    {
+      "file": "page-04.jpg",
+      "rows": [
+        {
+          "customer": "Kumar",
+          "item": "sardin",
+          "amount_sen": 650,
+          "date_text": "3/11",
+          "paid": false
+        },
+        {
+          "customer": "Jason",
+          "item": "roti gardenia",
+          "amount_sen": 450,
+          "date_text": "3/11",
+          "paid": false
+        },
+        {
+          "customer": "Jason",
+          "item": "cili",
+          "amount_sen": 300,
+          "date_text": "3/11",
+          "paid": false
+        },
+        {
+          "customer": "Wani",
+          "item": "sabun + susu pekat",
+          "amount_sen": 1400,
+          "date_text": "4/11",
+          "paid": false
+        },
+        {
+          "customer": "Boon",
+          "item": "coklat + mentega",
+          "amount_sen": 1040,
+          "date_text": "4/11",
+          "paid": false
+        },
+        {
+          "customer": "Pak Hassan",
+          "item": "coklat + maggi",
+          "amount_sen": 370,
+          "date_text": "4/11",
+          "paid": true
+        }
+      ]
+    },
+    {
+      "file": "page-05.jpg",
+      "rows": [
+        {
+          "customer": "Mei Ling",
+          "item": "ubat gigi",
+          "amount_sen": 590,
+          "date_text": "2/11",
+          "paid": false
+        },
+        {
+          "customer": "Ali",
+          "item": "kaya + nasi lemak",
+          "amount_sen": 850,
+          "date_text": "2/11",
+          "paid": false
+        },
+        {
+          "customer": "Boon",
+          "item": "sardin",
+          "amount_sen": 1300,
+          "date_text": "2/11",
+          "paid": false
+        },
+        {
+          "customer": "Pak Hassan",
+          "item": "beras 5kg + keropok",
+          "amount_sen": 3980,
+          "date_text": "3/11",
+          "paid": false
+        },
+        {
+          "customer": "Mei Ling",
+          "item": "mentega + kaya",
+          "amount_sen": 2680,
+          "date_text": "3/11",
+          "paid": true
+        },
+        {
+          "customer": "Anan",
+          "item": "nasi lemak + cili",
+          "amount_sen": 600,
+          "date_text": "3/11",
+          "paid": false
+        },
+        {
+          "customer": "Hafiz",
+          "item": "sabun + kopi o",
+          "amount_sen": 500,
+          "date_text": "4/11",
+          "paid": false
+        }
+      ]
+    },
+    {
+      "file": "page-06.jpg",
+      "rows": [
+        {
+          "customer": "Hafiz",
+          "item": "teh tarik",
+          "amount_sen": 220,
+          "date_text": "3/11",
+          "paid": false
+        },
+        {
+          "customer": "Raju",
+          "item": "bawang + milo",
+          "amount_sen": 750,
+          "date_text": "3/11",
+          "paid": false
+        },
+        {
+          "customer": "Mei Ling",
+          "item": "ais krim + minyak masak",
+          "amount_sen": 1470,
+          "date_text": "3/11",
+          "paid": true
+        },
+        {
+          "customer": "Kak Ros",
+          "item": "milo + air kotak",
+          "amount_sen": 440,
+          "date_text": "4/11",
+          "paid": false
+        },
+        {
+          "customer": "Ali",
+          "item": "tepung + kopi o",
+          "amount_sen": 900,
+          "date_text": "4/11",
+          "paid": false
+        },
+        {
+          "customer": "Boon",
+          "item": "ais krim",
+          "amount_sen": 180,
+          "date_text": "4/11",
+          "paid": false
+        },
+        {
+          "customer": "Kak Ros",
+          "item": "coklat",
+          "amount_sen": 250,
+          "date_text": "5/11",
+          "paid": false
+        }
+      ]
+    }
+  ]
+}

@@ -22,3 +22,6 @@ export function confirmLinkExpired(createdAt: string | null | undefined, now: Da
 export function confirmLinkCutoff(now: Date = new Date()): string {
   return new Date(now.getTime() - CONFIRM_LINK_DAYS * 24 * 60 * 60 * 1000).toISOString();
 }
+
+// Photos of 555 pages and orders are kept privately this many days, then removed.
+export const PHOTO_KEEP_DAYS = 90;

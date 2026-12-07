@@ -37,7 +37,7 @@ All money math (stored in integer sen), totals, balances and hashes are computed
 - `Mark paid` (`Dah bayar`) records the owner's own bank or e-wallet check — it is **not** a bank confirmation. A payment screenshot is never treated as proof.
 - A confirmation proves someone with the WhatsApp message tapped, not who they are.
 - This is a shared record, not a legal document. Not blockchain: no tokens, no wallets.
-- `Stats` (`/ukur`) tracks real usage counts, dispute rate, daily AI quotas, and recent events (it does not compute an automated OCR field-accuracy benchmark).
+- `Stats` (`/ukur`) tracks real usage counts, dispute rate, reading accuracy (fields the vision model had right before the owner's review, on every imported 555 page), payments within 7 days of a reminder, daily AI quotas, and recent events.
 
 ## Run it
 
@@ -46,7 +46,8 @@ Owner APIs (`/api/entries`, `/api/ocr`, `/api/parse`, `/api/reminder`, `/api/uku
 ```bash
 npm install
 npm run dev           # http://localhost:3000
-npm test              # unit + tamper + API-flow tests (vitest)
+npm test              # unit + tamper + API-flow tests, plus the offline evaluation sets (vitest)
+npm run eval          # ILMU evaluation on the labelled sets; writes tests/eval/results/latest.md
 npm run lint          # eslint
 npm run build         # production build
 npm run test:e2e      # Playwright E2E (desktop + mobile against local production build)
@@ -78,6 +79,9 @@ app/
   api/              ocr, parse, entries, confirm, reminder, ukur, quota, shop, shop/helpers, shop/select, auth/*
 lib/
   chain.ts          canonical JSON + SHA-256, shared by server and browser
+  prompts.ts        every ILMU prompt, shared by the routes and the evaluation
+  ilmu-read.ts      the app's ILMU reads with the code that checks them (items.ts makes items add up to the written total)
+  ukur.ts           reading accuracy and payments-after-reminder measures
   totals.ts         money in sen, never floats
   schemas.ts        zod schemas for every model output
   pengawal.ts       guardrails: tone check, IC/bank/phone privacy scrubbing
@@ -88,8 +92,9 @@ supabase/migrations/  tables, trigger blocking UPDATE/DELETE on entries, RLS clo
 tests/
   unit/             chain, totals, guardrails, roles, i18n, auth, API-flow tests
   e2e/              full-app.spec.ts (local) & live-prod.spec.ts (production smoke)
+  eval/             labelled sets: 33 one-line entries, 31 reminder drafts, 22 order photos, 6 555 pages (see tests/eval/README.md)
 ```
 
 ## Privacy
 
-Only nicknames, phone numbers, amounts, items, optional shop DuitNow QR, and uploaded photos (processed by ILMU, not stored as raw photo assets on the app server) are used. No IC numbers, no bank details, no credit scoring. Demos use a made-up shop. See `/privacy` in the app. Keys live only in environment variables, never in the repo.
+Only nicknames, phone numbers, amounts, items, optional shop DuitNow QR, and photos of 555 pages and orders are used. Photos are read by ILMU and kept in a private Supabase Storage bucket (no public URL) for 90 days to measure reading accuracy, then removed. An owner can delete their shop with everything in it from the Account page. No IC numbers, no bank details, no credit scoring. Demos use a made-up shop. See `/privacy` in the app. Keys live only in environment variables, never in the repo.

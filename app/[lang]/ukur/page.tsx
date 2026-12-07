@@ -13,12 +13,14 @@ interface Ukur {
   customer_count: number;
   ilmu_configured: boolean;
   quotas?: Record<QuotaBucket, Quota>;
+  reading?: { correct: number; total: number; rate: number | null; pages: number };
+  after_reminders?: { reminders: number; paid: number; waiting: number; window_days: number };
   recent: { kind: string; detail: string; created_at: string; name?: string; amount_sen?: number }[];
 }
 
 // "Ali · RM8.50" for entries; a new customer's name; nothing for the rest (internal codes).
 function eventDetail(ev: Ukur["recent"][number]): string {
-  if (ev.kind === "customer_created") return ev.detail;
+  if (ev.kind === "customer_created" || ev.kind === "import_accuracy") return ev.detail;
   return [ev.name, ev.amount_sen ? senToDisplay(ev.amount_sen) : ""].filter(Boolean).join(" · ");
 }
 
@@ -47,6 +49,10 @@ export default function UkurPage() {
     [u.disputeRate, data.dispute_rate == null ? "—" : `${(data.dispute_rate * 100).toFixed(0)}%`],
     [u.debts, data.counts["entry_debt"] ?? 0],
     [u.reminders, data.counts["reminder_drafted"] ?? 0],
+    // M9: what the proposal promised to report, as measured (no target).
+    [u.readingAccuracy, data.reading?.rate == null ? "—" : `${(data.reading.rate * 100).toFixed(0)}%`],
+    [fmt(u.paidAfterReminder, { days: data.after_reminders?.window_days ?? 7 }),
+      data.after_reminders?.reminders ? fmt(u.ofCount, { count: data.after_reminders.paid, total: data.after_reminders.reminders }) : "—"],
   ] : [];
 
   return (
@@ -54,7 +60,7 @@ export default function UkurPage() {
       {error && <p role="alert" className="mod-error-text">{error}</p>}
       {!data && !error && (
         <div aria-busy="true" aria-label={t.common.loading} className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton h-16" />)}
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <div key={i} className="skeleton h-16" />)}
         </div>
       )}
       {data && (
@@ -67,6 +73,14 @@ export default function UkurPage() {
               </div>
             ))}
           </div>
+          {data.reading && data.reading.total > 0 && (
+            <p className="mt-3 text-xs text-muted">
+              {fmt(u.readingNote, { correct: data.reading.correct, total: data.reading.total, pages: data.reading.pages })}
+            </p>
+          )}
+          {data.after_reminders && data.after_reminders.waiting > 0 && (
+            <p className="mt-1 text-xs text-muted">{fmt(u.remindersWaiting, { count: data.after_reminders.waiting })}</p>
+          )}
           <p className="mt-4 text-xs text-muted">{data.ilmu_configured ? u.ilmuOn : u.ilmuOff}</p>
           {data.quotas && (
             <>

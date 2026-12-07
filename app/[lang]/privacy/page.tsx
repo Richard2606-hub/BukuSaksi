@@ -5,7 +5,7 @@ import { getT, pageTitle } from "@/lib/i18n-server";
 
 export const generateMetadata = pageTitle((t) => t.privacy.title);
 
-const UPDATED = "2026-12-07T12:00:00"; // midday, so no time zone shows the day before
+const UPDATED = "2026-12-08T12:00:00"; // midday, so no time zone shows the day before
 // Privacy requests (PDPA access, correction, deletion) go to a private inbox, not a public page.
 const PRIVACY_EMAIL = "lrichardting@gmail.com";
 const PROCESSORS = [

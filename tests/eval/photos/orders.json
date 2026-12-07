@@ -1,0 +1,519 @@
+{
+  "about": "Synthetic: handwriting-style fonts on lined paper (tests/eval/make_photos.py). Made-up names and prices.",
+  "orders": [
+    {
+      "file": "order-01.jpg",
+      "items": [
+        {
+          "name": "mentega",
+          "qty": 4,
+          "price_sen": 790
+        },
+        {
+          "name": "milo",
+          "qty": 2,
+          "price_sen": 350
+        },
+        {
+          "name": "tepung",
+          "qty": 2,
+          "price_sen": 270
+        }
+      ],
+      "total_sen": 4400,
+      "style": "line total"
+    },
+    {
+      "file": "order-02.jpg",
+      "items": [
+        {
+          "name": "ubat gigi",
+          "qty": 2,
+          "price_sen": 590
+        },
+        {
+          "name": "coklat",
+          "qty": 3,
+          "price_sen": 250
+        }
+      ],
+      "total_sen": 1930,
+      "style": "unit price"
+    },
+    {
+      "file": "order-03.jpg",
+      "items": [
+        {
+          "name": "sabun",
+          "qty": 1,
+          "price_sen": 320
+        },
+        {
+          "name": "maggi",
+          "qty": 2,
+          "price_sen": 120
+        },
+        {
+          "name": "minyak masak",
+          "qty": 2,
+          "price_sen": 1290
+        },
+        {
+          "name": "air kotak",
+          "qty": 4,
+          "price_sen": 90
+        }
+      ],
+      "total_sen": 3500,
+      "style": "line total"
+    },
+    {
+      "file": "order-04.jpg",
+      "items": [
+        {
+          "name": "ais krim",
+          "qty": 1,
+          "price_sen": 180
+        },
+        {
+          "name": "air kotak",
+          "qty": 3,
+          "price_sen": 90
+        },
+        {
+          "name": "bawang",
+          "qty": 4,
+          "price_sen": 400
+        },
+        {
+          "name": "minyak masak",
+          "qty": 3,
+          "price_sen": 1290
+        },
+        {
+          "name": "coklat",
+          "qty": 4,
+          "price_sen": 250
+        }
+      ],
+      "total_sen": 6920,
+      "style": "unit price"
+    },
+    {
+      "file": "order-05.jpg",
+      "items": [
+        {
+          "name": "ubat gigi",
+          "qty": 1,
+          "price_sen": 590
+        },
+        {
+          "name": "nasi lemak",
+          "qty": 2,
+          "price_sen": 300
+        }
+      ],
+      "total_sen": 1190,
+      "style": "line total"
+    },
+    {
+      "file": "order-06.jpg",
+      "items": [
+        {
+          "name": "teh tarik",
+          "qty": 4,
+          "price_sen": 220
+        },
+        {
+          "name": "milo",
+          "qty": 2,
+          "price_sen": 350
+        },
+        {
+          "name": "telur",
+          "qty": 2,
+          "price_sen": 50
+        },
+        {
+          "name": "roti canai",
+          "qty": 1,
+          "price_sen": 150
+        }
+      ],
+      "total_sen": 1830,
+      "style": "unit price"
+    },
+    {
+      "file": "order-07.jpg",
+      "items": [
+        {
+          "name": "roti canai",
+          "qty": 1,
+          "price_sen": 150
+        },
+        {
+          "name": "telur",
+          "qty": 2,
+          "price_sen": 50
+        }
+      ],
+      "total_sen": 250,
+      "style": "line total"
+    },
+    {
+      "file": "order-08.jpg",
+      "items": [
+        {
+          "name": "air kotak",
+          "qty": 1,
+          "price_sen": 90
+        },
+        {
+          "name": "gula",
+          "qty": 1,
+          "price_sen": 290
+        },
+        {
+          "name": "coklat",
+          "qty": 1,
+          "price_sen": 250
+        },
+        {
+          "name": "roti gardenia",
+          "qty": 1,
+          "price_sen": 450
+        },
+        {
+          "name": "minyak masak",
+          "qty": 3,
+          "price_sen": 1290
+        }
+      ],
+      "total_sen": 4950,
+      "style": "unit price"
+    },
+    {
+      "file": "order-09.jpg",
+      "items": [
+        {
+          "name": "100plus",
+          "qty": 2,
+          "price_sen": 260
+        },
+        {
+          "name": "sabun",
+          "qty": 1,
+          "price_sen": 320
+        }
+      ],
+      "total_sen": 840,
+      "style": "line total"
+    },
+    {
+      "file": "order-10.jpg",
+      "items": [
+        {
+          "name": "sardin",
+          "qty": 1,
+          "price_sen": 650
+        },
+        {
+          "name": "cili",
+          "qty": 4,
+          "price_sen": 300
+        },
+        {
+          "name": "gula",
+          "qty": 3,
+          "price_sen": 290
+        },
+        {
+          "name": "kopi o",
+          "qty": 2,
+          "price_sen": 180
+        },
+        {
+          "name": "keropok",
+          "qty": 1,
+          "price_sen": 100
+        }
+      ],
+      "total_sen": 3180,
+      "style": "unit price"
+    },
+    {
+      "file": "order-11.jpg",
+      "items": [
+        {
+          "name": "100plus",
+          "qty": 1,
+          "price_sen": 260
+        },
+        {
+          "name": "maggi",
+          "qty": 2,
+          "price_sen": 120
+        },
+        {
+          "name": "sardin",
+          "qty": 1,
+          "price_sen": 650
+        },
+        {
+          "name": "coklat",
+          "qty": 4,
+          "price_sen": 250
+        }
+      ],
+      "total_sen": 2150,
+      "style": "line total"
+    },
+    {
+      "file": "order-12.jpg",
+      "items": [
+        {
+          "name": "100plus",
+          "qty": 2,
+          "price_sen": 260
+        },
+        {
+          "name": "roti canai",
+          "qty": 4,
+          "price_sen": 150
+        },
+        {
+          "name": "cili",
+          "qty": 2,
+          "price_sen": 300
+        },
+        {
+          "name": "milo",
+          "qty": 3,
+          "price_sen": 350
+        },
+        {
+          "name": "sabun",
+          "qty": 1,
+          "price_sen": 320
+        }
+      ],
+      "total_sen": 3090,
+      "style": "unit price"
+    },
+    {
+      "file": "order-13.jpg",
+      "items": [
+        {
+          "name": "telur",
+          "qty": 3,
+          "price_sen": 50
+        },
+        {
+          "name": "minyak masak",
+          "qty": 2,
+          "price_sen": 1290
+        },
+        {
+          "name": "sardin",
+          "qty": 2,
+          "price_sen": 650
+        },
+        {
+          "name": "kopi o",
+          "qty": 3,
+          "price_sen": 180
+        }
+      ],
+      "total_sen": 4570,
+      "style": "line total"
+    },
+    {
+      "file": "order-14.jpg",
+      "items": [
+        {
+          "name": "kaya",
+          "qty": 2,
+          "price_sen": 550
+        },
+        {
+          "name": "air kotak",
+          "qty": 2,
+          "price_sen": 90
+        },
+        {
+          "name": "beras 5kg",
+          "qty": 4,
+          "price_sen": 1890
+        }
+      ],
+      "total_sen": 8840,
+      "style": "unit price"
+    },
+    {
+      "file": "order-15.jpg",
+      "items": [
+        {
+          "name": "kaya",
+          "qty": 4,
+          "price_sen": 550
+        },
+        {
+          "name": "beras 5kg",
+          "qty": 1,
+          "price_sen": 1890
+        }
+      ],
+      "total_sen": 4090,
+      "style": "line total"
+    },
+    {
+      "file": "order-16.jpg",
+      "items": [
+        {
+          "name": "sabun",
+          "qty": 2,
+          "price_sen": 320
+        },
+        {
+          "name": "minyak masak",
+          "qty": 4,
+          "price_sen": 1290
+        },
+        {
+          "name": "mentega",
+          "qty": 1,
+          "price_sen": 790
+        },
+        {
+          "name": "coklat",
+          "qty": 4,
+          "price_sen": 250
+        }
+      ],
+      "total_sen": 7590,
+      "style": "unit price"
+    },
+    {
+      "file": "order-17.jpg",
+      "items": [
+        {
+          "name": "roti canai",
+          "qty": 4,
+          "price_sen": 150
+        },
+        {
+          "name": "100plus",
+          "qty": 1,
+          "price_sen": 260
+        },
+        {
+          "name": "bawang",
+          "qty": 3,
+          "price_sen": 400
+        },
+        {
+          "name": "air kotak",
+          "qty": 4,
+          "price_sen": 90
+        },
+        {
+          "name": "minyak masak",
+          "qty": 4,
+          "price_sen": 1290
+        }
+      ],
+      "total_sen": 7580,
+      "style": "line total"
+    },
+    {
+      "file": "order-18.jpg",
+      "items": [
+        {
+          "name": "tepung",
+          "qty": 1,
+          "price_sen": 270
+        },
+        {
+          "name": "air kotak",
+          "qty": 3,
+          "price_sen": 90
+        }
+      ],
+      "total_sen": 540,
+      "style": "unit price"
+    },
+    {
+      "file": "order-19.jpg",
+      "items": [
+        {
+          "name": "susu pekat",
+          "qty": 3,
+          "price_sen": 380
+        },
+        {
+          "name": "coklat",
+          "qty": 1,
+          "price_sen": 250
+        }
+      ],
+      "total_sen": 1390,
+      "style": "line total"
+    },
+    {
+      "file": "order-20.jpg",
+      "items": [
+        {
+          "name": "beras 5kg",
+          "qty": 4,
+          "price_sen": 1890
+        },
+        {
+          "name": "minyak masak",
+          "qty": 4,
+          "price_sen": 1290
+        },
+        {
+          "name": "gula",
+          "qty": 1,
+          "price_sen": 290
+        }
+      ],
+      "total_sen": 13010,
+      "style": "unit price"
+    },
+    {
+      "file": "order-21.jpg",
+      "items": [
+        {
+          "name": "beras 5kg",
+          "qty": 1,
+          "price_sen": 1890
+        },
+        {
+          "name": "keropok",
+          "qty": 2,
+          "price_sen": 100
+        }
+      ],
+      "total_sen": 2090,
+      "style": "line total"
+    },
+    {
+      "file": "order-22.jpg",
+      "items": [
+        {
+          "name": "ubat gigi",
+          "qty": 2,
+          "price_sen": 590
+        },
+        {
+          "name": "coklat",
+          "qty": 2,
+          "price_sen": 250
+        }
+      ],
+      "total_sen": 1680,
+      "style": "unit price"
+    }
+  ]
+}

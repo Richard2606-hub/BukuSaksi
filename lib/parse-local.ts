@@ -1,5 +1,6 @@
 // Deterministic fallback for Catat hutang when ILMU is off, failing or over its daily limit.
 import { ringgitToSen } from "./totals";
+import { fitItemsToTotal } from "./items";
 
 function parseItemsAndTotal(itemsRaw: string, totalRaw: string) {
   const totalSen = ringgitToSen(totalRaw.replace(/^rm/i, ""));
@@ -13,18 +14,8 @@ function parseItemsAndTotal(itemsRaw: string, totalRaw: string) {
     items.push({ name: im[2], qty: parseInt(im[1], 10), price_sen: 0 });
   }
   if (items.length === 0) return null;
-  // Total goes on the last item; code, not the model, owns the amount.
-  // If the total doesn't split evenly by its quantity (3 roti for RM10), keep the quantity
-  // in the name and bill it as one line, so the items always add up to the exact total.
-  const last = items[items.length - 1];
-  if (totalSen % last.qty === 0) {
-    last.price_sen = totalSen / last.qty;
-  } else {
-    last.name = `${last.qty} ${last.name}`;
-    last.qty = 1;
-    last.price_sen = totalSen;
-  }
-  return items;
+  // Total goes on the last item; code, not the model, owns the amount (lib/items.ts).
+  return fitItemsToTotal(items, totalSen);
 }
 
 // Plain code parses the common shape: leading name, trailing total.

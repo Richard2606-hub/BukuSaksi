@@ -6,8 +6,8 @@ import { sameShopName } from "@/lib/roles";
 import { fmt } from "@/lib/i18n";
 import { useT } from "@/app/i18n-provider";
 
-// Owner only, and only for an empty shop. Typing the name confirms it, since it can't be undone.
-export default function DeleteShop({ name }: { name: string }) {
+// Owner only. Deletes the shop with everything in it; typing the name confirms it, since it can't be undone.
+export default function DeleteShop({ name, hasRecords }: { name: string; hasRecords: boolean }) {
   const { t } = useT();
   const a = t.account;
   const router = useRouter();
@@ -45,7 +45,7 @@ export default function DeleteShop({ name }: { name: string }) {
         <div className="mod-error rounded-xl border p-3">
           <p className="text-sm font-semibold mod-error-text">{fmt(a.deleteTitle, { name })}</p>
           <p className="text-sm text-muted mt-1">
-            {a.deleteBody}
+            {hasRecords ? a.deleteBodyRecords : a.deleteBody}
           </p>
           <label htmlFor="confirm-shop-name" className="text-sm text-[var(--text)] block mt-3">
             {a.deleteType}

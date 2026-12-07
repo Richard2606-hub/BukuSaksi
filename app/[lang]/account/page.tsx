@@ -23,7 +23,8 @@ async function AccountCard() {
   const myShops = ctx ? await getMyShops() : [];
   const owned = myShops.filter((s) => s.role === "owner").length;
   const isOwner = ctx?.role === "owner";
-  const canDelete = Boolean(ctx && isOwner && supabaseEnabled() && (await shopIsEmpty(ctx.shop.id)));
+  const canDelete = Boolean(ctx && isOwner && supabaseEnabled());
+  const hasRecords = canDelete && ctx ? !(await shopIsEmpty(ctx.shop.id)) : false;
 
   return (
     <div className="account-sheet rounded-2xl surface border p-6">
@@ -44,10 +45,7 @@ async function AccountCard() {
               canCreate={isOwner && owned < MAX_OWNED_SHOPS}
             />
           )}
-          {canDelete && <DeleteShop name={ctx.shop.name} />}
-          {isOwner && supabaseEnabled() && !canDelete && (
-            <p className="text-xs text-muted mt-6">{a.noDelete}</p>
-          )}
+          {canDelete && <DeleteShop name={ctx.shop.name} hasRecords={hasRecords} />}
         </>
       ) : owner ? (
         <p className="text-lg">

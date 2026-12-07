@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "eval": "vitest run --config vitest.eval.config.mts",
+    "eval:photos": "python tests/eval/make_photos.py",
     "test:e2e": "playwright test tests/e2e/full-app.spec.ts",
     "test:e2e:live": "E2E_LIVE=1 playwright test tests/e2e/live-prod.spec.ts"
   },

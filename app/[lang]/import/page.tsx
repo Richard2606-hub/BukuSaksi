@@ -17,6 +17,8 @@ interface Row {
   paid: boolean;
   confidence: number;
   include?: boolean;
+  // Which row the model read, so the server can tell what the owner changed (M9 accuracy).
+  ai_index: number;
 }
 
 export default function ImportPage() {
@@ -28,6 +30,7 @@ export default function ImportPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [importId, setImportId] = useState<string | null>(null);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -59,7 +62,10 @@ export default function ImportPage() {
       const json = await res.json().catch(() => ({}));
       setQuota(json.quota);
       // A line marked paid in the book is not an outstanding balance: skipped unless the owner includes it.
-      if (res.ok && json.rows?.length) setRows((json.rows as Row[]).map((r) => ({ ...r, include: !r.paid })));
+      if (res.ok && json.rows?.length) {
+        setRows((json.rows as Row[]).map((r, i) => ({ ...r, include: !r.paid, ai_index: i })));
+        setImportId(typeof json.import_id === "string" ? json.import_id : null);
+      }
       else setError(json.error ?? m.noRows);
     } catch {
       setError(m.sendFailed);
@@ -80,7 +86,7 @@ export default function ImportPage() {
       const res = await fetch("/api/entries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "opening.import", rows: chosen }),
+        body: JSON.stringify({ action: "opening.import", rows: chosen, import_id: importId }),
       });
       if (res.ok) {
         setSaved(true);

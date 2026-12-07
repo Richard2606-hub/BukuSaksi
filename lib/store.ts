@@ -4,7 +4,7 @@
 // and in Postgres a database trigger additionally blocks UPDATE/DELETE.
 
 import { ChainEntry, EntryType, nextPrevHash, nextSeq, hashEntry } from "./chain";
-import { confirmLinkCutoff, confirmLinkExpired } from "./links";
+import { confirmLinkCutoff, confirmLinkExpired, PHOTO_KEEP_DAYS } from "./links";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import fs from "node:fs";
 import path from "node:path";
@@ -57,13 +57,26 @@ interface DB {
   usage: UsageEvent[];
   entry_flags: Record<string, EntryFlags>;
   members: Record<string, ShopMember>;
+  book_imports: BookImport[];
+}
+
+// One photo the vision model read (migration 0008). The photo itself is kept privately.
+export interface BookImport {
+  id: string;
+  shop_id: string;
+  kind: "page" | "order";
+  photo_path: string | null;
+  ocr_json: unknown;
+  status: string;
+  accuracy: unknown;
+  created_at: string;
 }
 
 const dataDir = () => process.env.BUKUSAKSI_DATA_DIR || path.join(process.cwd(), "data");
 const dataFile = () => path.join(dataDir(), "db.json");
 
 function emptyDB(): DB {
-  return { shops: [], customers: [], bills: [], entries: [], confirm_tokens: {}, usage: [], entry_flags: {}, members: {} };
+  return { shops: [], customers: [], bills: [], entries: [], confirm_tokens: {}, usage: [], entry_flags: {}, members: {}, book_imports: [] };
 }
 
 function loadLocal(): DB {
@@ -198,21 +211,29 @@ export async function shopIsEmpty(shopId: string): Promise<boolean> {
     && !db.entries.some((e) => e.shop_id === shopId);
 }
 
-type DeleteShopResult = "deleted" | "not_empty" | "not_found";
-
-// Deletes an empty shop with its members and usage log, in one transaction (migration 0005).
-export async function deleteEmptyShop(shopId: string): Promise<DeleteShopResult> {
+// Deletes a shop with every record in it (migration 0008): customers, entries, links, bills,
+// photo reads, helpers and usage log. Photos go first, so none is left behind by a shop that's gone.
+export async function deleteShopEverything(shopId: string): Promise<"deleted" | "not_found"> {
   if (isSupabaseEnabled()) {
-    const { data, error } = await sb().rpc("delete_empty_shop", { p_shop_id: shopId });
+    await removeShopPhotos(shopId);
+    const { data, error } = await sb().rpc("delete_shop_everything", { p_shop_id: shopId });
     if (error) throw new Error(`shop delete failed: ${error.message}`);
-    return data as DeleteShopResult;
+    return data as "deleted" | "not_found";
   }
   const db = getLocal();
   if (!db.shops.some((s) => s.id === shopId)) return "not_found";
-  if (!(await shopIsEmpty(shopId))) return "not_empty";
-  db.shops = db.shops.filter((s) => s.id !== shopId);
+  const customerIds = new Set(db.customers.filter((c) => c.shop_id === shopId).map((c) => c.id));
+  const entryIds = new Set(db.entries.filter((e) => e.shop_id === shopId).map((e) => e.id));
+  for (const [k, t] of Object.entries(db.confirm_tokens)) if (customerIds.has(t.customer_id)) delete db.confirm_tokens[k];
+  for (const id of entryIds) delete db.entry_flags[id];
+  db.entries = db.entries.filter((e) => e.shop_id !== shopId);
+  db.bills = db.bills.filter((b) => b.shop_id !== shopId);
+  db.customers = db.customers.filter((c) => c.shop_id !== shopId);
+  db.book_imports = db.book_imports.filter((b) => b.shop_id !== shopId);
   db.usage = db.usage.filter((u) => u.shop_id !== shopId);
   for (const [k, m] of Object.entries(db.members)) if (m.shop_id === shopId) delete db.members[k];
+  db.shops = db.shops.filter((s) => s.id !== shopId);
+  fs.rmSync(path.join(dataDir(), "photos", shopId), { recursive: true, force: true });
   saveLocal(db);
   return "deleted";
 }
@@ -819,6 +840,121 @@ export async function resetCustomerViewToken(customerId: string): Promise<string
   return token;
 }
 
+// ---------- kept photos and what the model read (M1, M10, M9) ----------
+// Photos live in a private Storage bucket (local: data/photos), never at a public URL,
+// and are removed after PHOTO_KEEP_DAYS. book_imports holds what the model read from each.
+
+const PHOTO_BUCKET = "photos";
+
+async function removeShopPhotos(shopId: string) {
+  const bucket = sb().storage.from(PHOTO_BUCKET);
+  // Photos sit at <shop>/<day>/<id>.jpg: list the day folders, then their files.
+  const { data: days, error } = await bucket.list(shopId, { limit: 1000 });
+  if (error) throw new Error(`photo list failed: ${error.message}`);
+  for (const day of days ?? []) {
+    const { data: files } = await bucket.list(`${shopId}/${day.name}`, { limit: 1000 });
+    const paths = (files ?? []).map((f) => `${shopId}/${day.name}/${f.name}`);
+    if (paths.length) {
+      const { error: rmError } = await bucket.remove(paths);
+      if (rmError) throw new Error(`photo delete failed: ${rmError.message}`);
+    }
+  }
+}
+
+// Keeps the photo and what the model read; returns the read's id. Never throws: a photo that
+// can't be kept must not stop the owner getting their bill or table.
+export async function keepPhotoRead(
+  shopId: string,
+  kind: "page" | "order",
+  imageBase64: string,
+  ocr: unknown
+): Promise<string | null> {
+  const id = randomUUID();
+  const now = new Date();
+  const photoPath = `${shopId}/${now.toISOString().slice(0, 10)}/${id}.jpg`;
+  try {
+    if (isSupabaseEnabled()) {
+      const { error: upError } = await sb().storage.from(PHOTO_BUCKET)
+        .upload(photoPath, Buffer.from(imageBase64, "base64"), { contentType: "image/jpeg" });
+      const { error } = await sb().from("book_imports").insert({
+        id, shop_id: shopId, kind, photo_path: upError ? null : photoPath, ocr_json: ocr, status: "read",
+      });
+      if (upError) console.warn(`photo not kept: ${upError.message}`);
+      if (error) throw new Error(error.message);
+      await forgetOldPhotos(shopId, now);
+      return id;
+    }
+    const file = path.join(dataDir(), "photos", photoPath);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, Buffer.from(imageBase64, "base64"));
+    const db = getLocal();
+    db.book_imports.push({
+      id, shop_id: shopId, kind, photo_path: photoPath, ocr_json: ocr, status: "read", accuracy: null,
+      created_at: now.toISOString(),
+    });
+    saveLocal(db);
+    await forgetOldPhotos(shopId, now);
+    return id;
+  } catch (e) {
+    console.warn(`photo read not kept: ${e instanceof Error ? e.message : e}`);
+    return null;
+  }
+}
+
+// Photos older than PHOTO_KEEP_DAYS are removed as new ones come; the read and its accuracy stay.
+async function forgetOldPhotos(shopId: string, now: Date) {
+  const cutoff = new Date(now.getTime() - PHOTO_KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  if (isSupabaseEnabled()) {
+    const { data } = await sb().from("book_imports").select("id, photo_path")
+      .eq("shop_id", shopId).lt("created_at", cutoff).not("photo_path", "is", null).limit(100);
+    const old = (data ?? []) as { id: string; photo_path: string }[];
+    if (!old.length) return;
+    const { error } = await sb().storage.from(PHOTO_BUCKET).remove(old.map((r) => r.photo_path));
+    if (error) return;
+    await sb().from("book_imports").update({ photo_path: null }).in("id", old.map((r) => r.id));
+    return;
+  }
+  const db = getLocal();
+  let changed = false;
+  for (const r of db.book_imports) {
+    if (r.shop_id === shopId && r.photo_path && r.created_at < cutoff) {
+      fs.rmSync(path.join(dataDir(), "photos", r.photo_path), { force: true });
+      r.photo_path = null;
+      changed = true;
+    }
+  }
+  if (changed) saveLocal(db);
+}
+
+export async function getBookImport(shopId: string, id: string): Promise<BookImport | undefined> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return undefined;
+  if (isSupabaseEnabled()) {
+    const { data } = await sb().from("book_imports").select("*").eq("id", id).eq("shop_id", shopId).maybeSingle();
+    return (data ?? undefined) as BookImport | undefined;
+  }
+  return getLocal().book_imports.find((b) => b.id === id && b.shop_id === shopId);
+}
+
+// Marks a page read as saved, with its accuracy. Only the first save of a read counts, so a
+// second tap or a second save of the same photo can't count its accuracy twice.
+export async function markImportSaved(shopId: string, id: string, accuracy: unknown): Promise<boolean> {
+  if (isSupabaseEnabled()) {
+    const { data, error } = await sb().from("book_imports")
+      .update({ status: "imported", accuracy })
+      .eq("id", id).eq("shop_id", shopId).eq("status", "read")
+      .select("id");
+    if (error) throw new Error(`import update failed: ${error.message}`);
+    return (data ?? []).length > 0;
+  }
+  const db = getLocal();
+  const row = db.book_imports.find((b) => b.id === id && b.shop_id === shopId && b.status === "read");
+  if (!row) return false;
+  row.status = "imported";
+  row.accuracy = accuracy;
+  saveLocal(db);
+  return true;
+}
+
 // ---------- usage log (M9 Ukur) ----------
 
 export async function logUsage(shopId: string, kind: string, detail = "") {
@@ -883,15 +1019,23 @@ export async function markSigninSent(id: string): Promise<void> {
   await sb().from("signin_requests").update({ sent: true }).eq("id", id);
 }
 
-export async function usageLog(shopId: string): Promise<UsageEvent[]> {
+// Newest first. Ukur counts from this, so it reads every event, a page at a time.
+export async function usageLog(shopId: string, max = 20000): Promise<UsageEvent[]> {
   if (isSupabaseEnabled()) {
-    const { data } = await sb()
-      .from("usage_events")
-      .select("*")
-      .eq("shop_id", shopId)
-      .order("created_at", { ascending: false })
-      .limit(200);
-    return (data ?? []) as UsageEvent[];
+    const page = 1000;
+    const all: UsageEvent[] = [];
+    for (let from = 0; from < max; from += page) {
+      const { data, error } = await sb()
+        .from("usage_events")
+        .select("*")
+        .eq("shop_id", shopId)
+        .order("created_at", { ascending: false })
+        .range(from, Math.min(from + page, max) - 1);
+      if (error) throw new Error(`usage read failed: ${error.message}`);
+      all.push(...((data ?? []) as UsageEvent[]));
+      if (!data || data.length < page) break;
+    }
+    return all;
   }
-  return getLocal().usage.filter((u) => u.shop_id === shopId).reverse();
+  return getLocal().usage.filter((u) => u.shop_id === shopId).reverse().slice(0, max);
 }

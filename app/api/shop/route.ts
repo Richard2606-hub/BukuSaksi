@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CURRENT_SHOP_COOKIE, SHOP_COOKIE_OPTIONS, getSessionUser, requireShop } from "@/lib/auth";
-import { createShopWithOwner, deleteEmptyShop, getShopById, listMemberships, renameShop, setShopDuitNowQr } from "@/lib/store";
+import { createShopWithOwner, deleteShopEverything, getShopById, listMemberships, renameShop, setShopDuitNowQr } from "@/lib/store";
 import { getMyShops, getShopContext } from "@/lib/auth";
 import { cleanShopName, MAX_OWNED_SHOPS, SHOP_NAME_MAX, sameShopName } from "@/lib/roles";
 import { routeT } from "@/lib/i18n-route";
@@ -84,8 +84,8 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({ shop: { id: guard.ctx.shop.id, name: shop?.name ?? name } });
 }
 
-// DELETE { confirm_name }: the owner deletes the shop they're working in, only while it's empty.
-// Shops with records can't be erased: entries are append-only and customers may still hold links.
+// DELETE { confirm_name }: the owner deletes the shop they're working in, with every record in it
+// (customers, entries, links, bills, photos, helpers, usage log). Typing the name confirms it.
 export async function DELETE(req: NextRequest) {
   const guard = await requireShop("shop.delete");
   if (!guard.ok) return guard.res;
@@ -99,13 +99,7 @@ export async function DELETE(req: NextRequest) {
   if (!sameShopName(typed, shop.name)) {
     return NextResponse.json({ error: t.errors.shopNameMismatch }, { status: 400 });
   }
-  const result = await deleteEmptyShop(shop.id);
-  if (result === "not_empty") {
-    return NextResponse.json(
-      { error: t.errors.shopHasRecords },
-      { status: 409 }
-    );
-  }
+  const result = await deleteShopEverything(shop.id);
   if (result === "not_found") return NextResponse.json({ error: t.errors.shopNotFound }, { status: 404 });
   // Forget the deleted shop; the next page falls back to another shop, or to setup.
   const res = NextResponse.json({ ok: true });

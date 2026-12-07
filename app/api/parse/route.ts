@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ilmuAvailable, ilmuJson, MODEL_MINI } from "@/lib/ilmu";
-import { parseResultSchema, billItemsSchema } from "@/lib/schemas";
+import { ilmuAvailable } from "@/lib/ilmu";
+import { readLine } from "@/lib/ilmu-read";
 import { parseBillLocally, parseLocally } from "@/lib/parse-local";
 import { requireShop } from "@/lib/auth";
 import { getQuota, spendQuota } from "@/lib/quota";
@@ -10,19 +10,6 @@ import { LIMITS } from "@/lib/input-limits";
 
 
 // M2 step 2: ilmu-mini-v3.3 turns one casual line into JSON. Amounts are never computed by the model.
-const PARSE_SYSTEM = `You parse casual Malaysian shop entries (BM, English or Manglish) into strict JSON.
-Input is one line like "Ali 2 roti 1 milo 8.50".
-Return JSON: {"customer":string,"items":[{"name":string,"qty":integer,"price_sen":integer}],"note":string}.
-price_sen is the UNIT price in sen. If the line gives one total instead of unit prices,
-put the whole amount on the last item's unit price so items sum correctly when quantity is 1.
-Never invent items or customers.`;
-
-const BILL_PARSE_SYSTEM = `You parse casual Malaysian shop order lines (BM, English or Manglish) into strict JSON.
-Input is a short order like "2 roti 1 milo 8.50".
-Return JSON: {"items":[{"name":string,"qty":integer,"price_sen":integer}]}.
-price_sen is the UNIT price in sen. If the line gives one total instead of unit prices,
-put the whole amount on the last item's unit price so items sum correctly when quantity is 1.
-Never invent items.`;
 
 export async function POST(req: NextRequest) {
   const guard = await requireShop("parse.line");
@@ -56,15 +43,7 @@ export async function POST(req: NextRequest) {
   const quota = await spendQuota(guard.ctx.shop.id, before, mode);
 
   try {
-    const result = await ilmuJson({
-      model: MODEL_MINI,
-      system: mode === "bill" ? BILL_PARSE_SYSTEM : PARSE_SYSTEM,
-      user: line,
-      validate: (raw) => {
-        const parsed = JSON.parse(raw);
-        return mode === "bill" ? billItemsSchema.parse(parsed) : parseResultSchema.parse(parsed);
-      },
-    });
+    const result = mode === "bill" ? await readLine(line, "bill") : await readLine(line, "debt");
     return NextResponse.json({ ...result, source: "ilmu", quota });
   } catch (e) {
     if (fallback) return NextResponse.json({ ...fallback, source: "local", quota });

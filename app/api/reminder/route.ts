@@ -10,6 +10,7 @@ import { belongsToShop } from "@/lib/roles";
 import { getQuota, spendQuota } from "@/lib/quota";
 import { routeT } from "@/lib/i18n-route";
 import { fmt } from "@/lib/i18n";
+import { REMINDER_SYSTEM, reminderPrompt } from "@/lib/prompts";
 
 
 // M4 Peringatan: flagship model drafts; M8 Pengawal checks; owner edits and presses send.
@@ -33,7 +34,8 @@ export async function POST(req: NextRequest) {
 
   const local = async (extra: Record<string, unknown> = {}) => {
     // Template drafts count on Ukur too (audit F6). This kind spends no ILMU quota.
-    await logUsage(shop.id, "reminder_drafted", `${tone}/${language}/local`);
+    // The customer id comes first, so Ukur can tell whether a payment followed.
+    await logUsage(shop.id, "reminder_drafted", `${customer_id}:${tone}/${language}/local`);
     return NextResponse.json({
       draft: fallback,
       tone_check: toneCheck(fallback, await otherNames(shop.id, customer_id)),
@@ -50,29 +52,17 @@ export async function POST(req: NextRequest) {
   if (before.exhausted) return local({ quota: before, notice: (await routeT()).t.quota.reminder });
   const quota = await spendQuota(shop.id, before, `${tone}/${language}`);
 
-  const langDesc =
-    language === "bm" ? "Bahasa Malaysia, warm but polite" :
-    language === "english" ? "simple English" :
-    language === "zh" ? "Simplified Chinese as written by Malaysian Chinese, warm and polite" :
-    "Manglish, casual Malaysian English with BM words mixed in naturally";
-  const toneDesc =
-    tone === "lembut" ? "very gentle and kind" :
-    tone === "biasa" ? "friendly and neutral" :
-    "firm but still respectful";
-
   try {
     const draft = await ilmuJson({
       model: MODEL_FLAGSHIP,
-      system: `You write short WhatsApp payment reminders for Malaysian small shops. Return strict JSON only: {"message": string}.
-Rules: max 4 short lines. Mention the amount and say thank you. Never threaten, never shame, never mention other customers, never give deadlines with consequences.`,
-      user: `Shop: ${shop.name}. Customer nickname: ${customer.nickname}. Amount owed: ${senToDisplay(balance)}.
-Tone: ${toneDesc}. Language: ${langDesc}. Write the reminder.`,
+      system: REMINDER_SYSTEM,
+      user: reminderPrompt({ shopName: shop.name, nickname: customer.nickname, amount: senToDisplay(balance), tone, language }),
       validate: (raw) => JSON.parse(raw) as { message: string },
     });
 
     const message = scrubForPrivacy(String(draft.message ?? "").slice(0, 600));
     const check = toneCheck(message, await otherNames(shop.id, customer_id));
-    await logUsage(shop.id, "reminder_drafted", `${tone}/${language}/ok=${check.ok}`);
+    await logUsage(shop.id, "reminder_drafted", `${customer_id}:${tone}/${language}/ok=${check.ok}`);
     return NextResponse.json({
       draft: message,
       tone_check: check,

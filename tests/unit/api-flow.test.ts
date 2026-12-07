@@ -8,6 +8,8 @@ import { GET as confirmGET, POST as confirmPOST, PUT as confirmPUT } from "@/app
 import { POST as reminderPOST } from "@/app/api/reminder/route";
 import { POST as parsePOST } from "@/app/api/parse/route";
 import { PATCH as shopPATCH } from "@/app/api/shop/route";
+import { GET as ukurGET } from "@/app/api/ukur/route";
+import { deleteShopEverything, keepPhotoRead, localDevShop } from "@/lib/store";
 
 // Route handlers read the language cookie; called directly there is no request, so no cookie.
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
@@ -358,5 +360,61 @@ describe("API flow (local store)", () => {
     );
     expect(qrClear.status).toBe(200);
     expect((await qrClear.json()).shop.duitnow_qr_path).toBeNull();
+  });
+
+  it("keeps a page photo, measures reading accuracy once, and counts a payment after a reminder", async () => {
+    const shop = await localDevShop();
+    const ai = { rows: [
+      { customer: "Mak Limah", item: "beras", amount_sen: 1250, date_text: "", paid: false, confidence: 0.9 },
+      { customer: "Raju", item: "gula", amount_sen: 800, date_text: "", paid: false, confidence: 0.5 },
+      { customer: "Siti", item: "minyak", amount_sen: 999, date_text: "", paid: true, confidence: 0.8 },
+    ] };
+    const importId = await keepPhotoRead(shop.id, "page", Buffer.from("fake jpeg").toString("base64"), ai);
+    expect(importId).toBeTruthy();
+    const photoDir = path.join(tmpDir, "photos", shop.id);
+    expect(fs.readdirSync(photoDir, { recursive: true }).some((f) => String(f).endsWith(".jpg"))).toBe(true);
+
+    // The owner fixes Raju's amount and skips Siti: 6 fields checked, 5 right.
+    const rows = [
+      { ...ai.rows[0], ai_index: 0 },
+      { ...ai.rows[1], amount_sen: 850, ai_index: 1 },
+    ];
+    const save = () => entriesPOST(jsonReq("http://localhost:3000/api/entries", "POST", { action: "opening.import", rows, import_id: importId }));
+    expect((await save()).status).toBe(200);
+    // Saving the same read again records the rows but doesn't count the accuracy twice.
+    expect((await save()).status).toBe(200);
+
+    let ukur = await (await ukurGET()).json();
+    expect(ukur.reading).toMatchObject({ correct: 5, total: 6, pages: 1 });
+    expect(ukur.reading.amount).toEqual({ correct: 1, total: 2 });
+
+    // A reminder, then a payment: one more reminder, and it was followed by a payment.
+    const customerId = (await (await entriesPOST(jsonReq("http://localhost:3000/api/entries", "POST", {
+      action: "debt.create", customer_nickname: "Kak Ros", customer_phone: "", items: [{ name: "telur", qty: 1, price_sen: 1500 }],
+    }))).json()).entry.customer_id;
+    const before = (await (await ukurGET()).json()).after_reminders;
+    expect((await reminderPOST(jsonReq("http://localhost:3000/api/reminder", "POST", { customer_id: customerId, tone: "lembut", language: "bm" }))).status).toBe(200);
+    ukur = await (await ukurGET()).json();
+    expect(ukur.after_reminders).toMatchObject({ reminders: before.reminders + 1, paid: before.paid, waiting: before.waiting + 1 });
+    expect(ukur.recent.find((e: { kind: string }) => e.kind === "reminder_drafted").name).toBe("Kak Ros");
+    expect((await entriesPOST(jsonReq("http://localhost:3000/api/entries", "POST", {
+      action: "payment.record", customer_id: customerId, amount_sen: 1500,
+    }))).status).toBe(200);
+    ukur = await (await ukurGET()).json();
+    expect(ukur.after_reminders).toMatchObject({ reminders: before.reminders + 1, paid: before.paid + 1, waiting: before.waiting });
+  });
+
+  it("deletes a shop with every record and photo in it", async () => {
+    const shop = await localDevShop();
+    await keepPhotoRead(shop.id, "order", Buffer.from("fake").toString("base64"), { items: [] });
+    expect(await deleteShopEverything(shop.id)).toBe("deleted");
+    const db = JSON.parse(fs.readFileSync(path.join(tmpDir, "db.json"), "utf8"));
+    for (const table of ["customers", "bills", "entries", "usage", "book_imports"]) {
+      expect(db[table].filter((r: { shop_id: string }) => r.shop_id === shop.id)).toEqual([]);
+    }
+    expect(db.shops.some((s: { id: string }) => s.id === shop.id)).toBe(false);
+    expect(Object.keys(db.confirm_tokens)).toEqual([]);
+    expect(fs.existsSync(path.join(tmpDir, "photos", shop.id))).toBe(false);
+    expect(await deleteShopEverything(shop.id)).toBe("not_found");
   });
 });
