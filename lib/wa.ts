@@ -1,5 +1,6 @@
 // wa.me click-to-chat links. No WhatsApp Business API, no approval. The owner presses send.
 import { fmt, itemsLine, type Locale } from "./i18n";
+import { senToDisplay } from "./totals";
 import { WA } from "./dictionaries/wa";
 
 export function waLink(phoneE164: string, message: string): string {
@@ -50,7 +51,7 @@ export function billMessage(opts: {
 }, lang: Locale): string {
   const w = WA[lang];
   // An unpriced item shows no amount rather than a misleading RM0.00.
-  const lines = opts.items.map((i) => `• ${itemsLine([i], lang)}` + (i.price_sen > 0 ? ` — RM${(i.price_sen * i.qty / 100).toFixed(2)}` : ""));
+  const lines = opts.items.map((i) => `• ${itemsLine([i], lang)}` + (i.price_sen > 0 ? ` — ${senToDisplay(i.price_sen * i.qty)}` : ""));
   return [
     fmt(w.billFrom, { shop: opts.shopName }),
     ``,

@@ -11,9 +11,14 @@ export function senToRinggit(sen: number): string {
   return (sen / 100).toFixed(2);
 }
 
+// For people: RM1,234.56, grouped in thousands the Malaysian way. Built by hand (not
+// toLocaleString) so it's the same on every phone and on the server, whatever the
+// screen language. senToRinggit stays plain for anything a machine reads.
 export function senToDisplay(sen: number): string {
   const sign = sen < 0 ? "-" : "";
-  return `${sign}RM${senToRinggit(Math.abs(sen))}`;
+  const [whole, cents] = senToRinggit(Math.abs(sen)).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${sign}RM${grouped}.${cents}`;
 }
 
 export function billTotalSen(items: { qty: number; price_sen: number }[]): number {

@@ -25,6 +25,16 @@ describe("senToRinggit / senToDisplay", () => {
     expect(senToDisplay(850)).toBe("RM8.50");
     expect(senToDisplay(-200)).toBe("-RM2.00");
   });
+  it("groups thousands for people to read", () => {
+    expect(senToDisplay(0)).toBe("RM0.00");
+    expect(senToDisplay(99999)).toBe("RM999.99");
+    expect(senToDisplay(100000)).toBe("RM1,000.00");
+    expect(senToDisplay(123456789)).toBe("RM1,234,567.89");
+    expect(senToDisplay(-1500000)).toBe("-RM15,000.00");
+    expect(senToRinggit(123456789)).toBe("1234567.89"); // machine form stays plain
+    // What the owner reads back can be typed in again.
+    expect(ringgitToSen(senToDisplay(123456789))).toBe(123456789);
+  });
 });
 
 describe("billTotalSen (computed in code, never the model)", () => {
