@@ -1,0 +1,34 @@
+Buku Saksi
+Copyright (c) 2026 the Buku Saksi team. All rights reserved.
+
+The Buku Saksi team is the group of people whose commits appear in this
+repository's git history.
+
+This repository is public so that the organisers and judges of the
+ILMUcode: Jom Bina Hackathon 2026 (YTL AI Labs) can review it. Nothing in
+this notice limits any right the hackathon's terms give its organisers.
+
+You may:
+  - read the source code and documents in this repository;
+  - run the app on your own computer, and use the live app at
+    https://bukusaksi.vercel.app, to try it out and evaluate it.
+
+Without written permission from the Buku Saksi team, you may not:
+  - copy, modify, publish, distribute, sublicense or sell this code, its
+    screens and design, or its documents, in whole or in part;
+  - use them, or anything derived from them, in another product or service;
+  - use them to train or fine-tune machine-learning models.
+
+Third-party libraries used by this project keep their own licences; see
+package.json and each library's own licence file.
+
+To ask for permission, open an issue on
+https://github.com/Richard2606-hub/BukuSaksi.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

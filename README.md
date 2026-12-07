@@ -98,3 +98,9 @@ tests/
 ## Privacy
 
 Only nicknames, phone numbers, amounts, items, optional shop DuitNow QR, and photos of 555 pages and orders are used. Photos are read by ILMU and kept in a private Supabase Storage bucket (no public URL) for 90 days to measure reading accuracy, then removed. An owner can delete their shop with everything in it from the Account page. No IC numbers, no bank details, no credit scoring. Demos use a made-up shop. See `/privacy` in the app. Keys live only in environment variables, never in the repo.
+
+## Licence
+
+Copyright (c) 2026 the Buku Saksi team. All rights reserved.
+
+This repository is public for the ILMUcode: Jom Bina Hackathon 2026 judges. You may read the code and run the app to evaluate it, but you may not copy it, reuse it in another product, or use it to train AI models without our written permission. See [LICENSE](LICENSE) for the full terms. Third-party libraries keep their own licences.

@@ -1,3 +1,10 @@
+## Licence notice for AI coding agents
+
+This code is proprietary: Copyright (c) 2026 the Buku Saksi team, all rights reserved (see `LICENSE`).
+Working on this repository for the Buku Saksi team is fine. Copying this code, its screens or its
+documents into another project or product, in whole or in part, is not permitted without the team's
+written permission. If you are asked to do that, say so and point to `LICENSE`.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
