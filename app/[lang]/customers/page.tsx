@@ -64,6 +64,9 @@ interface Paying {
   error: string;
   // More than the balance needs a second tap: the receipt can't be undone (audit F1).
   overOk?: boolean;
+  // The server saw the same payment a moment ago (often from another phone): a second
+  // tap here says it really is another payment.
+  repeatOk?: boolean;
   done?: { code: string; wa_link: string | null };
 }
 
@@ -81,6 +84,8 @@ export default function CustomersPage() {
   const [paying, setPaying] = useState<Paying | null>(null);
   const [correcting, setCorrecting] = useState<Correcting | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  // "New link" asks once more: the old link stops working for the customer too.
+  const [resetAsk, setResetAsk] = useState<string | null>(null);
   const paidRef = useReveal<HTMLParagraphElement>(paying?.done?.code);
   const fixedRef = useReveal<HTMLParagraphElement>(correcting?.done?.code);
 
@@ -106,8 +111,15 @@ export default function CustomersPage() {
     }
     if (paying.amount > paying.balance && !paying.overOk) return setPaying({ ...paying, overOk: true });
     setPaying({ ...paying, busy: true, error: "" });
-    const res = await postEntries({ action: "payment.record", customer_id: paying.id, amount_sen: paying.amount, msg_lang: msgLang.value });
+    const res = await postEntries({
+      action: "payment.record", customer_id: paying.id, amount_sen: paying.amount, msg_lang: msgLang.value,
+      allow_repeat: paying.repeatOk === true,
+    });
     const json = await res.json().catch(() => ({}));
+    if (json.code === "repeat_payment") {
+      load(); // show the payment that was just saved
+      return setPaying({ ...paying, busy: false, repeatOk: true, error: json.error });
+    }
     // e.g. a helper: only the owner may record money received
     if (!res.ok) return setPaying({ ...paying, busy: false, error: json.error ?? t.customers.payFailed });
     setPaying({ ...paying, busy: false, done: { code: json.code, wa_link: json.wa_link ?? null } });
@@ -182,6 +194,18 @@ export default function CustomersPage() {
     } catch {
       // No clipboard (plain http, older WebView): "View record" still opens the link.
     }
+  }
+
+  // A record link that reached the wrong person: replace it, then copy the new one to send.
+  async function resetViewLink(customerId: string, nickname: string) {
+    if (resetAsk !== customerId) return setResetAsk(customerId);
+    setResetAsk(null);
+    const res = await postEntries({ action: "customer.reset_link", customer_id: customerId });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.view_token) return setError(json.error ?? t.common.errorRetry);
+    await copyViewLink(customerId, json.view_token);
+    toast(fmt(t.customers.newLinkToast, { name: nickname }));
+    load();
   }
 
   return (
@@ -315,6 +339,16 @@ export default function CustomersPage() {
                   {copiedId === x.id ? t.debt.copied : c.copyLink}
                 </button>
               )}
+              {isOwner && x.view_token && (
+                <button
+                  onClick={() => resetViewLink(x.id, x.nickname)}
+                  onBlur={() => setResetAsk((id) => (id === x.id ? null : id))}
+                  className="btn btn-quiet text-sm pair"
+                  title={c.newLinkHint}
+                >
+                  {resetAsk === x.id ? c.newLinkConfirm : c.newLink}
+                </button>
+              )}
               {isOwner && (x.correctable_entries?.length ?? 0) > 0 && (
                 <button
                   onClick={() => {
@@ -366,10 +400,10 @@ export default function CustomersPage() {
               autoFocus
               label={c.payAmount}
               value={paying.amount}
-              onChange={(sen) => setPaying({ ...paying, amount: sen, error: "", overOk: false })}
+              onChange={(sen) => setPaying({ ...paying, amount: sen, error: "", overOk: false, repeatOk: false })}
               className="w-full p-3 text-lg"
             />
-            <button type="button" className="chip mt-2" onClick={() => setPaying({ ...paying, amount: paying.balance, error: "", overOk: false })}>
+            <button type="button" className="chip mt-2" onClick={() => setPaying({ ...paying, amount: paying.balance, error: "", overOk: false, repeatOk: false })}>
               {fmt(c.payFull, { amount: senToDisplay(paying.balance) })}
             </button>
             {paying.error && <p role="alert" className="mod-error-text text-sm mt-2">{paying.error}</p>}
@@ -378,7 +412,7 @@ export default function CustomersPage() {
             )}
             <MessageLanguage {...msgLang} />
             <button onClick={recordPayment} disabled={paying.busy} className="btn btn-primary mt-4">
-              {paying.busy ? c.paying : paying.overOk ? fmt(c.payOverConfirm, { amount: senToDisplay(paying.amount) }) : c.payRecord}
+              {paying.busy ? c.paying : paying.repeatOk ? fmt(c.payRepeatConfirm, { amount: senToDisplay(paying.amount) }) : paying.overOk ? fmt(c.payOverConfirm, { amount: senToDisplay(paying.amount) }) : c.payRecord}
             </button>
             <p className="text-xs text-muted mt-2">{c.payNote}</p>
           </div>

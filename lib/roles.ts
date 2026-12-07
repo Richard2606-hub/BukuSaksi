@@ -10,6 +10,7 @@ const OWNER_ONLY_ACTIONS = new Set<string>([
   "payment.record",
   "correction.create",
   "customer.update",
+  "customer.reset_link",
   "shop.rename",
   "shop.qr",
   "shop.delete",

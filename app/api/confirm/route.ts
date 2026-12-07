@@ -7,15 +7,17 @@ import { verifyChain, balanceSen, receiptCode } from "@/lib/chain";
 import { routeT } from "@/lib/i18n-route";
 
 
-// Resolve a link token to its customer. Two kinds (BUG 4):
-//  - confirm token: one-time, from a WhatsApp confirm message; also carries a pending entry
-//  - view token: permanent per-customer link for balance/history/Semak
+// Resolve a link token to its customer. Two kinds (BUG 4, lib/links.ts):
+//  - confirm token: one-time, from a WhatsApp confirm message; also carries a pending entry.
+//    Runs out CONFIRM_LINK_DAYS after it was sent.
+//  - view token: per-customer record link for balance/history/Semak; the owner can replace it.
 async function resolveCustomer(token: string) {
   const byView = await getCustomerByViewToken(token);
-  if (byView) return { customer: byView, isConfirmToken: false };
+  if (byView) return { customer: byView, isConfirmToken: false, expired: false };
   const byConfirm = await getCustomerByToken(token);
-  if (byConfirm) return { customer: byConfirm, isConfirmToken: true };
-  return { customer: undefined, isConfirmToken: false };
+  if (byConfirm === "expired") return { customer: undefined, isConfirmToken: true, expired: true };
+  if (byConfirm) return { customer: byConfirm, isConfirmToken: true, expired: false };
+  return { customer: undefined, isConfirmToken: false, expired: false };
 }
 
 // GET: customer page data (M6). The token is the key — no sign-in.
@@ -23,7 +25,8 @@ export async function GET(req: NextRequest) {
   const token = new URL(req.url).searchParams.get("token");
   if (!token) return NextResponse.json({ error: "token required" }, { status: 400 });
 
-  const { customer, isConfirmToken } = await resolveCustomer(token);
+  const { customer, isConfirmToken, expired } = await resolveCustomer(token);
+  if (expired) return NextResponse.json({ error: "link expired", expired: true }, { status: 410 });
   if (!customer) return NextResponse.json({ error: "invalid link" }, { status: 404 });
 
   // The customer's own shop, found through the link (option B: many shops).
@@ -35,8 +38,10 @@ export async function GET(req: NextRequest) {
     shop_name: shop?.name ?? "Kedai",
     duitnow_qr_path: shop?.duitnow_qr_path ?? null,
     customer: { id: customer.id, nickname: customer.nickname },
-    // View token so the page can keep working after confirmations are spent.
-    view_token: customer.view_token,
+    // The record link only to someone who already holds it. A confirm link must not hand
+    // it out: when the owner replaces a record link that reached the wrong person, an old
+    // confirm message would otherwise give away the new one. After a yes/no, POST returns it.
+    view_token: isConfirmToken ? null : customer.view_token,
     is_confirm_token: isConfirmToken,
     balance_sen: balanceSen(entries),
     entries,
@@ -59,9 +64,10 @@ export async function POST(req: NextRequest) {
 
   // The customer sees these, in the language of their page.
   const { t } = await routeT();
+  const customer = await getCustomerByToken(token);
+  if (customer === "expired") return NextResponse.json({ error: t.errors.linkExpired }, { status: 410 });
   const pending = await pendingConfirmEntry(token);
   if (!pending) return NextResponse.json({ error: t.errors.linkUsed }, { status: 410 });
-  const customer = await getCustomerByToken(token);
   if (!customer || customer.id !== pending.customer_id) {
     return NextResponse.json({ error: t.errors.linkInvalid }, { status: 404 });
   }

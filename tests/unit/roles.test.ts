@@ -15,7 +15,7 @@ describe("canDo (who may do what in a shop)", () => {
   });
 
   it("keeps money-in, corrections and shop admin with the owner", () => {
-    for (const a of ["payment.record", "correction.create", "shop.rename", "shop.qr", "helper.add", "helper.remove"]) {
+    for (const a of ["payment.record", "correction.create", "customer.update", "customer.reset_link", "shop.rename", "shop.qr", "helper.add", "helper.remove"]) {
       expect(canDo("helper", a)).toBe(false);
     }
   });

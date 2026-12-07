@@ -3,10 +3,11 @@ import {
   getCustomer, findCustomerByNickname, createCustomer,
   appendEntry, createBill, moveBillStatus, entriesForCustomer,
   issueConfirmToken, getEntry, getBill, customerViewToken,
-  updateCustomerContact,
+  updateCustomerContact, EntryRefused, resetCustomerViewToken,
   listCustomers, getEntryFlagsMap, setEntryFlags, entriesForShop,
 } from "@/lib/store";
 import type { Bill } from "@/lib/store";
+import type { ChainEntry } from "@/lib/chain";
 import { receiptCode, balanceSen } from "@/lib/chain";
 import { billTotalSen, senToDisplay } from "@/lib/totals";
 import { billMessage, confirmMessage, receiptMessage, waLinkOrNull } from "@/lib/wa";
@@ -47,6 +48,9 @@ async function customerFor(shopId: string, nickname: string, phone: string) {
   }
   return customer;
 }
+
+// Same amount, same customer, not tied to a bill, within this long: likely a second tap.
+const REPEAT_PAYMENT_MS = 2 * 60 * 1000;
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
@@ -99,6 +103,14 @@ export async function POST(req: NextRequest) {
       }
       const updated = await updateCustomerContact(customer.id, patch);
       return NextResponse.json({ customer: updated });
+    }
+
+    case "customer.reset_link": {
+      // A record link that reached the wrong person: replace it (owner only, lib/roles.ts).
+      const customer = await getCustomer(String(body.customer_id ?? ""));
+      if (!customer || !belongsToShop(customer, shop.id)) return NOT_FOUND();
+      const viewToken = await resetCustomerViewToken(customer.id);
+      return NextResponse.json({ view_token: viewToken });
     }
 
     case "debt.create": {
@@ -174,6 +186,14 @@ export async function POST(req: NextRequest) {
         }
         billBefore = paidBill.status;
       }
+      // A payment not tied to a bill has no status to claim, so the same amount for the same
+      // customer within a couple of minutes is taken as a second tap (often on another
+      // phone) and refused, unless the owner has said it really is another payment.
+      const sinceRepeat = Date.now() - REPEAT_PAYMENT_MS;
+      const repeatGuard = (prior: ChainEntry[]) =>
+        prior.some((e) => e.type === "payment" && e.amount_sen === amount && Date.parse(e.created_at) >= sinceRepeat)
+          ? "repeat_payment"
+          : null;
       let entry;
       try {
         entry = await appendEntry({
@@ -182,10 +202,17 @@ export async function POST(req: NextRequest) {
           type: body.bill_id ? "receipt" : "payment",
           amount_sen: amount,
           bill_id: body.bill_id ?? null,
+          guard: body.bill_id || body.allow_repeat === true ? undefined : repeatGuard,
         });
       } catch (e) {
         // No receipt was sealed: give the bill back its old status so it can be paid again.
         if (billBefore) await moveBillStatus(body.bill_id, ["paid"], billBefore);
+        if (e instanceof EntryRefused) {
+          return NextResponse.json(
+            { error: fmt(tr.errors.paymentRepeat, { amount: senToDisplay(amount), name: customer.nickname }), code: "repeat_payment" },
+            { status: 409 }
+          );
+        }
         throw e;
       }
       const wa = waLinkOrNull(
@@ -226,14 +253,26 @@ export async function POST(req: NextRequest) {
       }
       if (amount > 0 && !amountOk(amount)) return TOO_LARGE();
       // Reversal of the old entry, then the corrected one of the same kind; customer confirms both.
-      const reversal = await appendEntry({
-        shop_id: shop.id,
-        customer_id: ref.customer_id,
-        type: "correction",
-        amount_sen: addsToBalance ? -ref.amount_sen : ref.amount_sen,
-        ref_entry_id: ref.id,
-        note: `pembetulan untuk ${receiptCode(ref.hash)}`,
-      });
+      // The guard checks again as the reversal is added, so two taps at once (even on two
+      // phones) can't both correct the same entry.
+      let reversal;
+      try {
+        reversal = await appendEntry({
+          shop_id: shop.id,
+          customer_id: ref.customer_id,
+          type: "correction",
+          amount_sen: addsToBalance ? -ref.amount_sen : ref.amount_sen,
+          ref_entry_id: ref.id,
+          note: `pembetulan untuk ${receiptCode(ref.hash)}`,
+          guard: (prior) =>
+            prior.some((e) => e.type === "correction" && e.ref_entry_id === ref.id) ? "already_corrected" : null,
+        });
+      } catch (e) {
+        if (e instanceof EntryRefused) {
+          return NextResponse.json({ error: tr.errors.alreadyCorrected }, { status: 409 });
+        }
+        throw e;
+      }
       let corrected = null;
       if (amount > 0) {
         corrected = await appendEntry({

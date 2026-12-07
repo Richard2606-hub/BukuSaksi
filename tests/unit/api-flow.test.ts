@@ -67,11 +67,14 @@ describe("API flow (local store)", () => {
     const getJson = await getRes.json();
     expect(getJson.is_confirm_token).toBe(true);
     expect(getJson.balance_sen).toBe(700);
+    // A confirm link doesn't give away the record link; the answer does (below).
+    expect(getJson.view_token).toBeNull();
 
     const okConfirm = await confirmPOST(
       jsonReq("http://localhost:3000/api/confirm", "POST", { token: confirmToken, decision: "confirm" })
     );
     expect(okConfirm.status).toBe(200);
+    const viewToken = (await okConfirm.json()).view_url.split("/c/")[1];
 
     // One-time token cannot be reused.
     const replay = await confirmPOST(
@@ -80,12 +83,55 @@ describe("API flow (local store)", () => {
     expect(replay.status).toBe(410);
 
     const semakRes = await confirmPUT(
-      jsonReq("http://localhost:3000/api/confirm", "PUT", { token: getJson.view_token })
+      jsonReq("http://localhost:3000/api/confirm", "PUT", { token: viewToken })
     );
     expect(semakRes.status).toBe(200);
     const semak = await semakRes.json();
     expect(semak.server_ok).toBe(true);
     expect(semak.issues).toEqual([]);
+  });
+
+  it("runs out confirm links after 30 days, and replaces a record link that reached the wrong person", async () => {
+    const post = (body: unknown) => entriesPOST(jsonReq("http://localhost:3000/api/entries", "POST", body));
+    const get = (token: string) => confirmGET(new NextRequest(`http://localhost:3000/api/confirm?token=${token}`));
+    const answer = (token: string) =>
+      confirmPOST(jsonReq("http://localhost:3000/api/confirm", "POST", { token, decision: "confirm" }));
+
+    const first = await (await post({ action: "debt.create", customer_nickname: "Leaky", items: [{ name: "Gula", qty: 1, price_sen: 300 }] })).json();
+    const second = await (await post({ action: "debt.create", customer_nickname: "Leaky", items: [{ name: "Teh", qty: 1, price_sen: 200 }] })).json();
+    const answered = first.confirm_url.split("/c/")[1];
+    const waiting = second.confirm_url.split("/c/")[1];
+    const oldView = first.view_url.split("/c/")[1];
+    expect((await answer(answered)).status).toBe(200);
+
+    // 31 days on: an old confirm message neither shows the record nor takes an answer.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 31 * 24 * 60 * 60 * 1000);
+    try {
+      const late = await get(waiting);
+      expect(late.status).toBe(410);
+      expect((await late.json()).expired).toBe(true);
+      expect((await answer(waiting)).status).toBe(410);
+      // The record link itself doesn't run out.
+      expect((await get(oldView)).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // The owner replaces the record link: the old one and answered confirm links stop at once;
+    // a confirm link still waiting for an answer keeps working.
+    const customerId = first.entry.customer_id;
+    const reset = await post({ action: "customer.reset_link", customer_id: customerId });
+    expect(reset.status).toBe(200);
+    const newView = (await reset.json()).view_token;
+    expect(newView).not.toBe(oldView);
+    expect((await get(oldView)).status).toBe(404);
+    expect((await get(answered)).status).toBe(404);
+    expect((await get(newView)).status).toBe(200);
+    const stillWaiting = await get(waiting);
+    expect(stillWaiting.status).toBe(200);
+    expect((await stillWaiting.json()).view_token).toBeNull();
+    expect((await answer(waiting)).status).toBe(200);
   });
 
   it("drafts Manglish fallback reminders and omits wa_link without phone", async () => {
@@ -203,6 +249,39 @@ describe("API flow (local store)", () => {
       summary.customers.find((c: { nickname: string }) => c.nickname === name).balance_sen;
     expect(balanceOf("Twice Later")).toBe(0);
     expect(balanceOf("Twice Paid")).toBe(0);
+  });
+
+  it("saves one correction, and one payment not tied to a bill, when tapped twice at the same time", async () => {
+    const post = (body: unknown) => entriesPOST(jsonReq("http://localhost:3000/api/entries", "POST", body));
+    const debt = await (
+      await post({ action: "debt.create", customer_nickname: "Two Phones", items: [{ name: "Beras", qty: 1, price_sen: 5000 }] })
+    ).json();
+    const customerId = debt.entry.customer_id;
+
+    // Two phones correct the same entry at once: one correction, one "already corrected".
+    const fixes = await Promise.all(
+      Array.from({ length: 4 }, () => post({ action: "correction.create", ref_entry_id: debt.entry.id, amount_sen: 4000 }))
+    );
+    expect(fixes.map((r) => r.status).sort()).toEqual([200, 409, 409, 409]);
+
+    // Two phones save the same cash payment at once: one saved, the rest asked to check.
+    const pays = await Promise.all(
+      Array.from({ length: 4 }, () => post({ action: "payment.record", customer_id: customerId, amount_sen: 1000 }))
+    );
+    expect(pays.map((r) => r.status).sort()).toEqual([200, 409, 409, 409]);
+    const refused = await pays.find((r) => r.status === 409)!.json();
+    expect(refused.code).toBe("repeat_payment");
+    expect(refused.error).toContain("RM10.00");
+
+    // A different amount isn't a repeat; the same amount goes through once the owner says so.
+    expect((await post({ action: "payment.record", customer_id: customerId, amount_sen: 500 })).status).toBe(200);
+    expect(
+      (await post({ action: "payment.record", customer_id: customerId, amount_sen: 1000, allow_repeat: true })).status
+    ).toBe(200);
+
+    const summary = await (await post({ action: "summary" })).json();
+    const balance = summary.customers.find((c: { nickname: string }) => c.nickname === "Two Phones").balance_sen;
+    expect(balance).toBe(4000 - 1000 - 500 - 1000);
   });
 
   it("handles dispute -> correction.create -> customer confirm and DuitNow QR upload", async () => {

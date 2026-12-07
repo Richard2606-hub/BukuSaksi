@@ -4,6 +4,7 @@
 // and in Postgres a database trigger additionally blocks UPDATE/DELETE.
 
 import { ChainEntry, EntryType, nextPrevHash, nextSeq, hashEntry } from "./chain";
+import { confirmLinkCutoff, confirmLinkExpired } from "./links";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import fs from "node:fs";
 import path from "node:path";
@@ -52,7 +53,7 @@ interface DB {
   customers: Customer[];
   bills: Bill[];
   entries: ChainEntry[];
-  confirm_tokens: Record<string, { customer_id: string; entry_id: string; used: boolean }>;
+  confirm_tokens: Record<string, { customer_id: string; entry_id: string; used: boolean; created_at?: string }>;
   usage: UsageEvent[];
   entry_flags: Record<string, EntryFlags>;
   members: Record<string, ShopMember>;
@@ -458,6 +459,18 @@ export async function getEntry(id: string): Promise<ChainEntry | undefined> {
 }
 
 // The only way an entry is created. UPDATE/DELETE do not exist here.
+// Thrown when appendEntry's guard refuses: reason is the guard's own code.
+export class EntryRefused extends Error {
+  constructor(public reason: string) {
+    super(`entry refused: ${reason}`);
+  }
+}
+
+// guard: looks at the customer's entries and returns a reason to refuse, or null.
+// It runs again on every attempt, with the entries read fresh. Two requests for one
+// customer always race for the same next seq (unique per customer), so the loser
+// retries and its guard then sees the winner's entry: a check-then-add that two
+// taps at once (even on two phones) can't both get past.
 export async function appendEntry(input: {
   shop_id: string;
   customer_id: string;
@@ -467,9 +480,12 @@ export async function appendEntry(input: {
   ref_entry_id?: string | null;
   bill_id?: string | null;
   note?: string | null;
+  guard?: (prior: ChainEntry[]) => string | null;
 }): Promise<ChainEntry> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const prior = await entriesForCustomer(input.customer_id);
+    const refused = input.guard?.(prior);
+    if (refused) throw new EntryRefused(refused);
     const entry: Omit<ChainEntry, "hash"> & { hash: string } = {
       id: randomUUID(),
       shop_id: input.shop_id,
@@ -520,7 +536,13 @@ export async function appendEntry(input: {
       return data as ChainEntry;
     }
 
+    // Same rule as the database's unique (customer_id, seq): if another request took this
+    // slot while we were hashing, go round again (and let the guard look again).
     const db = getLocal();
+    if (db.entries.some((e) => e.customer_id === entry.customer_id && e.seq === entry.seq)) {
+      if (attempt < 2) continue;
+      break;
+    }
     db.entries.push(entry);
     saveLocal(db);
     void logUsage(input.shop_id, `entry_${input.type}`, usageDetail);
@@ -692,7 +714,7 @@ export async function issueConfirmToken(customerId: string, entryId: string): Pr
     return token;
   }
   const db = getLocal();
-  db.confirm_tokens[token] = { customer_id: customerId, entry_id: entryId, used: false };
+  db.confirm_tokens[token] = { customer_id: customerId, entry_id: entryId, used: false, created_at: new Date().toISOString() };
   saveLocal(db);
   return token;
 }
@@ -723,34 +745,35 @@ export async function customerViewToken(customerId: string): Promise<string | nu
   return c?.view_token ?? null;
 }
 
-export async function getCustomerByToken(token: string): Promise<Customer | undefined> {
-  if (isSupabaseEnabled()) {
-    const { data: t } = await sb().from("confirm_tokens").select("customer_id").eq("token", token).maybeSingle();
-    if (!t) return undefined;
-    const { data: c } = await sb().from("customers").select("*").eq("id", t.customer_id).maybeSingle();
-    return (c ?? undefined) as Customer | undefined;
-  }
-  const db = getLocal();
-  const t = db.confirm_tokens[token];
-  if (!t) return undefined;
-  return db.customers.find((c) => c.id === t.customer_id);
-}
-
-export async function pendingConfirmEntry(token: string): Promise<ChainEntry | undefined> {
+// A confirm link, if it exists and hasn't run out (lib/links.ts). Used ones still count
+// until then, so the customer can open the message again to see what they answered.
+async function liveConfirmToken(
+  token: string
+): Promise<{ customer_id: string; entry_id: string; used: boolean } | "expired" | undefined> {
   if (isSupabaseEnabled()) {
     const { data: t } = await sb()
       .from("confirm_tokens")
-      .select("entry_id, used")
+      .select("customer_id, entry_id, used, created_at")
       .eq("token", token)
       .maybeSingle();
-    if (!t || t.used) return undefined;
-    const { data: e } = await sb().from("entries").select("*").eq("id", t.entry_id).maybeSingle();
-    return (e ?? undefined) as ChainEntry | undefined;
+    if (!t) return undefined;
+    return confirmLinkExpired(t.created_at) ? "expired" : t;
   }
-  const db = getLocal();
-  const t = db.confirm_tokens[token];
-  if (!t || t.used) return undefined;
-  return db.entries.find((e) => e.id === t.entry_id);
+  const t = getLocal().confirm_tokens[token];
+  if (!t) return undefined;
+  return confirmLinkExpired(t.created_at) ? "expired" : t;
+}
+
+export async function getCustomerByToken(token: string): Promise<Customer | "expired" | undefined> {
+  const t = await liveConfirmToken(token);
+  if (!t || t === "expired") return t;
+  return getCustomer(t.customer_id);
+}
+
+export async function pendingConfirmEntry(token: string): Promise<ChainEntry | undefined> {
+  const t = await liveConfirmToken(token);
+  if (!t || t === "expired" || t.used) return undefined;
+  return getEntry(t.entry_id);
 }
 
 export async function consumeToken(token: string): Promise<boolean> {
@@ -760,16 +783,40 @@ export async function consumeToken(token: string): Promise<boolean> {
       .update({ used: true })
       .eq("token", token)
       .eq("used", false)
+      .gte("created_at", confirmLinkCutoff())
       .select();
     if (error) return false;
-    return (data?.length ?? 0) > 0; // 0 rows updated = already used or unknown
+    return (data?.length ?? 0) > 0; // 0 rows updated = already used, run out or unknown
   }
   const db = getLocal();
   const t = db.confirm_tokens[token];
-  if (!t || t.used) return false;
+  if (!t || t.used || confirmLinkExpired(t.created_at)) return false;
   t.used = true;
   saveLocal(db);
   return true;
+}
+
+// A new record link for a customer, when the old one reached the wrong person. The old
+// link stops working at once, and so do confirm links already answered (they show the
+// record too). Unanswered ones keep working, so a debt waiting for a yes or no can still
+// get one; they run out on their own (lib/links.ts).
+export async function resetCustomerViewToken(customerId: string): Promise<string> {
+  const token = newToken();
+  if (isSupabaseEnabled()) {
+    const { error } = await sb().from("customers").update({ view_token: token }).eq("id", customerId);
+    if (error) throw new Error(`link reset failed: ${error.message}`);
+    await sb().from("confirm_tokens").delete().eq("customer_id", customerId).eq("used", true);
+    return token;
+  }
+  const db = getLocal();
+  const c = db.customers.find((x) => x.id === customerId);
+  if (!c) throw new Error("link reset failed: no customer");
+  c.view_token = token;
+  for (const [k, t] of Object.entries(db.confirm_tokens)) {
+    if (t.customer_id === customerId && t.used) delete db.confirm_tokens[k];
+  }
+  saveLocal(db);
+  return token;
 }
 
 // ---------- usage log (M9 Ukur) ----------

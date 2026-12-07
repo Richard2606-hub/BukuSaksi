@@ -13,7 +13,7 @@ interface PageData {
   shop_name: string;
   duitnow_qr_path?: string | null;
   customer: { nickname: string };
-  view_token: string;
+  view_token: string | null; // null when opened from a confirm link
   is_confirm_token: boolean;
   balance_sen: number;
   entries: ChainEntry[];
@@ -40,7 +40,7 @@ export default function CustomerPage({ params }: { params: Promise<{ token: stri
   const load = useCallback(async (tok: string) => {
     const res = await fetch(`/api/confirm?token=${encodeURIComponent(tok)}`);
     if (!res.ok) {
-      setError(t.errors.linkInvalid);
+      setError(res.status === 410 ? t.errors.linkExpired : t.errors.linkInvalid);
       return;
     }
     const json: PageData = await res.json();
