@@ -479,6 +479,7 @@ const zh: Dict = {
       "店名，以及你加入的帮手电邮。每位帮手会收到一封邀请电邮。",
       "如果你上传 DuitNow QR，QR 图片会被保存，并显示在顾客的账单和记录页上。和所有 DuitNow QR 一样，它带有你的 DuitNow 名字和账户。",
       "每家店每天使用 ILMU 的次数（照片、文字行和提醒），用于每日上限。",
+      "有人请求电邮登录链接时，我们把电邮和请求来源网络转成无法还原的代码（不保存电邮或地址本身），保留一天，防止有人滥发登录链接。",
     ],
     customerTitle: "顾客的资料",
     customer: [
@@ -498,6 +499,7 @@ const zh: Dict = {
       vercel: "网站服务器，位于新加坡。",
       ilmu: "读取照片和文字，并撰写提醒草稿。",
       google: "只在你选择用 Google 登录时。",
+      cloudflare: "确认请求电邮登录链接的是真人而不是机器人。只在你使用电邮表格时才会加载。",
       whatsapp: "信息从店主自己的手机发出。Buku Saksi 不发送信息。",
     },
     storageTitle: "Cookie 和浏览器存储",
@@ -564,6 +566,10 @@ const zh: Dict = {
     linkCooldown: "链接刚刚已发送。请查看电邮，或等 {secs} 秒（也可以用 Google 登录）。",
     emailRateLimit: "电邮发送暂时达到上限。请等几分钟。可以在下面用 Google 登录，或稍后再试。",
     emailRateLimitSecs: "电邮发送暂时达到上限。请等 {secs} 秒。可以在下面用 Google 登录，或稍后再试。",
+    signinTooManyMins: "登录链接请求太多。请在 {mins} 分钟后再试，或用 Google 登录。",
+    signinTooManyHours: "登录链接请求太多。请在 {hours} 小时后再试，或用 Google 登录。",
+    captchaNeeded: "请等按钮上方的验证完成，然后再发送。",
+    captchaFailed: "验证没有通过。请再试一次，或用 Google 登录。",
   },
   quota: {
     photo: "今天的 ILMU 照片识别次数已用完。请手动输入商品，或明天再试。",

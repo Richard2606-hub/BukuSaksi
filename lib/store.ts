@@ -802,6 +802,40 @@ export async function countUsageSince(shopId: string, kind: string, since: Date)
   ).length;
 }
 
+// ---------- email sign-in requests (lib/signin-limits.ts) ----------
+// Only in Supabase: without it there is no email sign-in. Keys are keyed hashes, never
+// the email or address itself, and rows older than a day are removed as new ones come.
+
+export async function recentSigninRequests(
+  ipKey: string,
+  emailKey: string
+): Promise<{ ipAttempts: Date[]; emailSends: Date[] }> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const [ip, email] = await Promise.all([
+    sb().from("signin_requests").select("created_at").eq("ip_key", ipKey).gte("created_at", since).limit(100),
+    sb().from("signin_requests").select("created_at").eq("email_key", emailKey).eq("sent", true).gte("created_at", since).limit(100),
+  ]);
+  if (ip.error || email.error) throw new Error(`sign-in log read failed: ${(ip.error ?? email.error)!.message}`);
+  const dates = (rows: { created_at: string }[] | null) => (rows ?? []).map((r) => new Date(r.created_at));
+  return { ipAttempts: dates(ip.data), emailSends: dates(email.data) };
+}
+
+export async function logSigninRequest(ipKey: string, emailKey: string): Promise<string> {
+  const { data, error } = await sb()
+    .from("signin_requests")
+    .insert({ ip_key: ipKey, email_key: emailKey })
+    .select("id")
+    .single();
+  if (error) throw new Error(`sign-in log write failed: ${error.message}`);
+  // Keep the table to one day; a failure here only leaves old rows for the next request.
+  await sb().from("signin_requests").delete().lt("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+  return data.id as string;
+}
+
+export async function markSigninSent(id: string): Promise<void> {
+  await sb().from("signin_requests").update({ sent: true }).eq("id", id);
+}
+
 export async function usageLog(shopId: string): Promise<UsageEvent[]> {
   if (isSupabaseEnabled()) {
     const { data } = await sb()

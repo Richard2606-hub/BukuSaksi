@@ -6,7 +6,7 @@ export function classifyAuthSendError(
   message: string,
   status?: number,
   errors: Dict["errors"] = ms.errors
-): { status: number; error: string; code: "rate_limit" | "invalid_email" | "auth_error" } {
+): { status: number; error: string; code: "rate_limit" | "invalid_email" | "captcha" | "auth_error" } {
   const lower = message.toLowerCase();
   if (
     status === 429 ||
@@ -20,6 +20,10 @@ export function classifyAuthSendError(
       code: "rate_limit",
       error: secsMatch ? fmt(errors.emailRateLimitSecs, { secs: secsMatch[1] }) : errors.emailRateLimit,
     };
+  }
+  // Supabase's CAPTCHA check failed (expired, used twice, or missing).
+  if (lower.includes("captcha")) {
+    return { status: 400, code: "captcha", error: errors.captchaFailed };
   }
   if (lower.includes("invalid format") || lower.includes("unable to validate email")) {
     return {

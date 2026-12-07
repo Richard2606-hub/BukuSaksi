@@ -3,11 +3,14 @@ import { supabaseServer, isAllowedOwner, safeNextPath } from "@/lib/auth";
 import { routeT } from "@/lib/i18n-route";
 import { fmt } from "@/lib/i18n";
 import { classifyAuthSendError } from "@/lib/auth-errors";
+import { checkSigninLimits, clientNetwork, hashKey } from "@/lib/signin-limits";
+import { isSupabaseEnabled, logSigninRequest, markSigninSent, recentSigninRequests } from "@/lib/store";
 
-// Lightweight per-email cooldown (ms) to prevent accidental double-taps from
-// burning Supabase's shared built-in email quota.
-const COOLDOWN_MS = 60_000;
-const lastSentAt = new Map<string, number>();
+// Email sign-in is guarded twice, because Supabase's built-in mailer sends only a few
+// emails an hour for the whole project:
+// - a Cloudflare Turnstile CAPTCHA, shown when NEXT_PUBLIC_TURNSTILE_SITE_KEY is set and
+//   checked by Supabase itself (Auth > Bot and Abuse Protection), so scripts can't ask;
+// - limits per network and per email, counted in the database (lib/signin-limits.ts).
 
 export async function POST(req: NextRequest) {
   const { t } = await routeT();
@@ -17,7 +20,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null);
   const email: string = typeof body?.email === "string" ? body.email.trim() : "";
-  if (!email || !email.includes("@")) {
+  if (!email || !email.includes("@") || email.length > 254) {
     return NextResponse.json({ error: t.errors.emailInvalid }, { status: 400 });
   }
 
@@ -26,18 +29,42 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: t.errors.notAllowedEmail }, { status: 403 });
   }
 
-  const key = email.toLowerCase();
-  const prev = lastSentAt.get(key);
-  if (prev && Date.now() - prev < COOLDOWN_MS) {
-    const waitSecs = Math.ceil((COOLDOWN_MS - (Date.now() - prev)) / 1000);
-    return NextResponse.json(
-      {
-        error: fmt(t.errors.linkCooldown, { secs: waitSecs }),
-        code: "rate_limit",
-        retry_after: waitSecs,
-      },
-      { status: 429 }
-    );
+  const captchaToken = typeof body?.captcha_token === "string" ? body.captcha_token : "";
+  if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && (!captchaToken || captchaToken.length > 4096)) {
+    return NextResponse.json({ error: t.errors.captchaNeeded, code: "captcha" }, { status: 400 });
+  }
+
+  let requestId: string | null = null;
+  if (isSupabaseEnabled()) {
+    const secret = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+    const ipKey = hashKey("ip", clientNetwork(req.headers), secret);
+    const emailKey = hashKey("email", email, secret);
+    let recent: Awaited<ReturnType<typeof recentSigninRequests>> | null = null;
+    try {
+      recent = await recentSigninRequests(ipKey, emailKey);
+    } catch (e) {
+      // The log is a guard, not a gate: if it can't be read, the CAPTCHA and Supabase's
+      // own limit still apply, so sign-in keeps working.
+      console.error(e);
+    }
+    if (recent) {
+      const check = checkSigninLimits(recent.ipAttempts, recent.emailSends);
+      if (!check.ok) {
+        const secs = check.retryAfterSecs;
+        const error =
+          check.reason === "email_cooldown"
+            ? fmt(t.errors.linkCooldown, { secs })
+            : secs > 90 * 60
+              ? fmt(t.errors.signinTooManyHours, { hours: Math.ceil(secs / 3600) })
+              : fmt(t.errors.signinTooManyMins, { mins: Math.ceil(secs / 60) });
+        return NextResponse.json({ error, code: "rate_limit", retry_after: secs }, { status: 429 });
+      }
+      try {
+        requestId = await logSigninRequest(ipKey, emailKey);
+      } catch (e) {
+        console.error(e);
+      }
+    }
   }
 
   const origin = new URL(req.url).origin;
@@ -51,6 +78,7 @@ export async function POST(req: NextRequest) {
     options: {
       emailRedirectTo: redirect.toString(),
       shouldCreateUser: true, // creation itself is gated by the allowlist above
+      captchaToken: captchaToken || undefined,
     },
   });
 
@@ -58,7 +86,7 @@ export async function POST(req: NextRequest) {
     const mapped = classifyAuthSendError(error.message, error.status, t.errors);
     return NextResponse.json({ error: mapped.error, code: mapped.code }, { status: mapped.status });
   }
-  lastSentAt.set(key, Date.now());
+  if (requestId) await markSigninSent(requestId).catch((e) => console.error(e));
   return NextResponse.json({ ok: true, message: "Semak emel anda untuk pautan log masuk." });
 }
 

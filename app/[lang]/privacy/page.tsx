@@ -9,7 +9,7 @@ const UPDATED = "2026-12-07T12:00:00"; // midday, so no time zone shows the day 
 // Privacy requests (PDPA access, correction, deletion) go to a private inbox, not a public page.
 const PRIVACY_EMAIL = "lrichardting@gmail.com";
 const PROCESSORS = [
-  ["Supabase", "supabase"], ["Vercel", "vercel"], ["ILMU", "ilmu"], ["Google", "google"], ["WhatsApp", "whatsapp"],
+  ["Supabase", "supabase"], ["Vercel", "vercel"], ["ILMU", "ilmu"], ["Google", "google"], ["Cloudflare Turnstile", "cloudflare"], ["WhatsApp", "whatsapp"],
 ] as const;
 
 const h2 = "font-semibold mt-6 mb-2";

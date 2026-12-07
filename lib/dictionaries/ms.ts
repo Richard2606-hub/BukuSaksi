@@ -488,6 +488,7 @@ const ms = {
       "Nama kedai, dan emel pembantu yang anda tambah. Pembantu menerima satu emel jemputan.",
       "Jika anda memuat naik QR DuitNow, imej QR itu disimpan dan ditunjukkan kepada pelanggan anda pada halaman bil dan rekod mereka. Seperti semua QR DuitNow, ia membawa nama dan akaun DuitNow anda.",
       "Kiraan penggunaan harian ILMU bagi setiap kedai (bilangan foto, baris dan peringatan), untuk had harian.",
+      "Apabila pautan log masuk emel diminta, kod rawak daripada emel dan rangkaian yang meminta (bukan emel atau alamat itu sendiri) disimpan selama satu hari supaya tiada sesiapa boleh membanjiri log masuk.",
     ],
     customerTitle: "Data pelanggan kedai",
     customer: [
@@ -507,6 +508,7 @@ const ms = {
       vercel: "pelayan laman web, di Singapura.",
       ilmu: "membaca foto dan teks, dan mendraf peringatan.",
       google: "hanya jika anda memilih log masuk dengan Google.",
+      cloudflare: "memastikan orang, bukan bot, yang meminta pautan log masuk emel. Ia dimuatkan hanya apabila anda menggunakan borang emel.",
       whatsapp: "mesej dihantar dari telefon pemilik sendiri. Buku Saksi tidak menghantar mesej.",
     },
     storageTitle: "Kuki dan storan pelayar",
@@ -573,6 +575,10 @@ const ms = {
     linkCooldown: "Pautan baru sahaja dihantar. Semak emel anda, atau tunggu {secs} saat (atau log masuk dengan Google).",
     emailRateLimit: "Had penghantaran emel dicapai buat sementara waktu. Sila tunggu beberapa minit. Cuba log masuk dengan Google di bawah, atau cuba lagi sebentar lagi.",
     emailRateLimitSecs: "Had penghantaran emel dicapai buat sementara waktu. Sila tunggu {secs} saat. Cuba log masuk dengan Google di bawah, atau cuba lagi sebentar lagi.",
+    signinTooManyMins: "Terlalu banyak pautan log masuk diminta. Cuba lagi dalam {mins} minit, atau log masuk dengan Google.",
+    signinTooManyHours: "Terlalu banyak pautan log masuk diminta. Cuba lagi dalam {hours} jam, atau log masuk dengan Google.",
+    captchaNeeded: "Tunggu semakan di atas butang selesai, kemudian hantar semula.",
+    captchaFailed: "Semakan tidak berjaya. Cuba lagi, atau log masuk dengan Google.",
   },
   // Daily ILMU limit reached, per quota bucket.
   quota: {

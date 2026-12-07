@@ -17,6 +17,13 @@ describe("classifyAuthSendError", () => {
     expect(res.error).toContain("52 saat");
   });
 
+  it("maps a failed CAPTCHA check to 400 with its own code", () => {
+    const res = classifyAuthSendError("captcha protection: request disallowed (timeout-or-duplicate)", 400);
+    expect(res.status).toBe(400);
+    expect(res.code).toBe("captcha");
+    expect(res.error).toContain("Google");
+  });
+
   it("maps invalid email format errors to 400", () => {
     const res = classifyAuthSendError("Unable to validate email address: invalid format", 400);
     expect(res.status).toBe(400);

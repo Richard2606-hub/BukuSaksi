@@ -4,17 +4,21 @@ const isDev = process.env.NODE_ENV === "development";
 
 // Content Security Policy without nonces (node_modules/next/dist/docs/app/guides/content-security-policy.md):
 // nonces would make every page dynamic, which Partial Prerendering can't do, so inline
-// scripts stay allowed. Everything else is locked to this site: the pages load nothing from
+// scripts stay allowed. Everything else is locked to this site: apart from Turnstile below, the pages load nothing from
 // other origins (fonts are self-hosted, the DuitNow QR is a data: URL, photo previews are
 // blob: URLs, ILMU is called from the server), and no page may be framed by another site,
 // so a customer's confirm page can't be overlaid by a look-alike (clickjacking).
+// The one outside origin is Cloudflare Turnstile, the bot check on the email sign-in form
+// (app/[lang]/login/turnstile.tsx): its script and its framed check box.
+const TURNSTILE = "https://challenges.cloudflare.com";
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' ${TURNSTILE}${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
   "connect-src 'self'",
+  `frame-src ${TURNSTILE}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

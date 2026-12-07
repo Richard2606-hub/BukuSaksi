@@ -478,6 +478,7 @@ const en: Dict = {
       "The shop name, and the emails of helpers you add. Each helper gets one invitation email.",
       "If you upload a DuitNow QR, the QR image is stored and shown to your customers on their bill and record page. Like any DuitNow QR, it carries your DuitNow name and account.",
       "A daily count of ILMU use per shop (photos, lines and reminders), for the daily limits.",
+      "When an email sign-in link is asked for, a scrambled code of the email and of the network it came from (not the email or address itself), kept for one day so nobody can flood sign-in.",
     ],
     customerTitle: "Shop customers",
     customer: [
@@ -497,6 +498,7 @@ const en: Dict = {
       vercel: "web hosting, in Singapore.",
       ilmu: "reads photos and text, and drafts reminders.",
       google: "only if you choose to sign in with Google.",
+      cloudflare: "checks that a person, not a bot, is asking for an email sign-in link. It loads only when you use the email form.",
       whatsapp: "messages are sent from the owner's own phone. Buku Saksi doesn't send messages.",
     },
     storageTitle: "Cookies and browser storage",
@@ -563,6 +565,10 @@ const en: Dict = {
     linkCooldown: "A link was just sent. Check your email, or wait {secs} seconds (or sign in with Google).",
     emailRateLimit: "The email sending limit is reached for now. Please wait a few minutes. Try signing in with Google below, or try again shortly.",
     emailRateLimitSecs: "The email sending limit is reached for now. Please wait {secs} seconds. Try signing in with Google below, or try again shortly.",
+    signinTooManyMins: "Too many sign-in links were asked for. Try again in {mins} minutes, or sign in with Google.",
+    signinTooManyHours: "Too many sign-in links were asked for. Try again in {hours} hours, or sign in with Google.",
+    captchaNeeded: "Wait for the check above the button to finish, then send again.",
+    captchaFailed: "The check didn't go through. Try again, or sign in with Google.",
   },
   quota: {
     photo: "Today's ILMU photo reads are used up. Type the items in by hand, or try again tomorrow.",
